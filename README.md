@@ -29,10 +29,22 @@ The principles, borrowed from Factory's *Missions* and hardened over six mission
 - **The intent sets the reference.** Feature and bugfix: the contract; refactor: frozen tests that don't change by a line; maintenance: today's code.
 - **Agents can't do harm.** A command guard blocks dangerous tool calls live and scrubs secrets from their environment; a patch guard rejects unsafe changes deterministically.
 - **Agnostic machinery, owned content.** No language or framework baked in; practices arrive as content the roles read.
+- **A change is a claim until it is measured.** The same cases, one variable, the noise known, an interval on the result. The next section is the method.
 
 ## How it measures and improves itself
 
-A factory built on non-deterministic parts is only as good as what it measures. Everything below runs on your machine; transcripts and retros stay private, outside every repository.
+Agents give a different result on every run. One good mission proves nothing, and one bad mission proves nothing. So the factory treats every change to itself as a claim: a model, a brief, a gate. It tests the claim before it believes it.
+
+The method, in four steps:
+
+1. **Fix the cases.** Every finished ticket, passed or escalated, becomes a benchmark case on its own (D146). The escalated ones stay in: a benchmark of successes flatters the factory.
+2. **Measure the noise first.** Run the same setup twice. The gap between the two runs is the noise. A change smaller than that gap is not a result.
+3. **Change one thing, on the same cases.** `bench.sh paired` compares two arms case by case. It reports the median change with a 95% confidence interval, and McNemar's test on pass and fail. A comparison that changes two things at once gets a warning, or a refusal with `--strict`.
+4. **Say what the numbers allow.** An interval that includes zero means "no change shown". With fewer than 5 paired cases, read the rows, not the interval.
+
+**Not done yet:** this README reports no benchmark result. The instruments exist; the first noise measurement and the first paired comparison are the next step. Until then, the figures under "Where this stands" are counts from single missions.
+
+The instruments. Everything below runs on your machine; transcripts and retros stay private, outside every repository.
 
 | Instrument | What it answers | Where |
 |---|---|---|
@@ -42,13 +54,13 @@ A factory built on non-deterministic parts is only as good as what it measures. 
 | `measure.sh` | What is this project (API, bot, batch, library), how strong are its tests, where is change risky? | D105, D106 |
 | `verify.sh` | Does the mission meet its done condition, by command? | D106 |
 | `metrics.sh` | Rounds, first-pass rate, decisions, cost per mission | D85 |
-| Benchmark | Is this model or brief better on our own past tickets? Paired, with a confidence interval | `bench.sh` (D98) |
+| Benchmark | Is this model, brief or factory version better on our own past tickets? Paired, with a confidence interval; every mission adds its cases | `bench.sh` (D98, D146) |
 | Retro | What went wrong, with evidence; after the merge, what the team found that the gates missed | `retro.sh pack`, `save`, `close` |
 | `factory learn` | Which findings recur across missions and projects? Scrubbed to share | P15 groundwork |
 
-The rule for every improvement: count before judging, measure before and after, and trust a judge only once it has been checked against labelled cases.
+The rule for every improvement: count before judging, compare on the same cases, and trust a judge only once it has been checked against labelled cases.
 
-> **Where this stands:** v1.4 (release candidates), six missions run on real projects. The last three: 12 tickets at 66% first-pass review and 14 human decisions; then 8 tickets at 100% and 2; then 4 tickets at 100%, zero questions, and one defect that every gate missed. Step 2 on Boris Cherny's adoption ladder; Step 3 waits on item 3 above. See [docs/LADDER.md](docs/LADDER.md) and the [next release plan](docs/proposals/P23-gates-that-cannot-be-fooled.md#release-plan-what-goes-into-the-next-release).
+> **Where this stands:** v1.4 (release candidates), six missions run on real projects. The last three: 12 tickets at 66% first-pass review and 14 human decisions; then 8 tickets at 100% and 2; then 4 tickets at 100%, zero questions, and one defect that every gate missed. These counts are small: 4 of 4 fits a true rate anywhere from 51% to 100%, so they show no trend yet. Step 2 on Boris Cherny's adoption ladder; Step 3 waits on item 3 above. See [docs/LADDER.md](docs/LADDER.md) and the [next release plan](docs/proposals/P23-gates-that-cannot-be-fooled.md#release-plan-what-goes-into-the-next-release).
 
 **Start here:** [INTENT.md](docs/INTENT.md) (why it exists and how we measure the gain) · [DESIGN.md](docs/DESIGN.md) (how it works and why, one idea per section) · [CHEATSHEET.md](CHEATSHEET.md) (everything you type) · [ADR-001](docs/adr/ADR-001-agentic-factory.md) (every decision, in order) · [proposals](docs/proposals/README.md) (what comes next, with evidence) · [mission 1 case study](docs/case-studies/mission-01.md)
 
