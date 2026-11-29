@@ -381,6 +381,9 @@ expect_step approve "critique present, not approved"
 mkdir -p $m/workflows; touch $m/workflows/20260101-000000-contract.js
 printf '**Critique result:** FINDINGS\n\n- [non-blocking] wording\n' > $m/contract-critique.md
 expect_step approve "a critique with only [non-blocking] findings goes to G1 (D140)"
+# request-after-unbind-961: the critic added its own summary line, and it counted as a finding.
+printf '**Critique result:** FINDINGS\n**Findings:** 0 [blocking], 1 [non-blocking]\n\n- [non-blocking] wording\n' > $m/contract-critique.md
+expect_step approve "the critic's summary line '**Findings:** 0 [blocking]' is not a blocking finding (request-after-unbind-961)"
 printf '**Critique result:** FINDINGS\n\n- [blocking] VAL-HELLO-001: a hole.\n  Passes wrongly: a bot that never greets.\n' > $m/contract-critique.md
 out="$(bash scripts/factory/next.sh demo 2>&1)"
 [ "$(head -1 <<<"$out")" = "STEP: contract" ] && grep -q 'Critic round 1 of 2 left \[blocking\] findings: the author applies them in round 2, no person needed' <<<"$out" \

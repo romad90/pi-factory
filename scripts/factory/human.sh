@@ -154,7 +154,7 @@ case "$cmd" in
     if contract_approved "$spec"; then
       echo "G1 is already approved (on $(approval_date "$spec" Contract)): nothing to do."; exit 0
     fi
-    if [ -f "$dir/contract-critique.md" ] && grep -q '\[blocking\]' "$dir/contract-critique.md"; then
+    if [ -f "$dir/contract-critique.md" ] && [ "$(critique_blocking "$dir/contract-critique.md")" -gt 0 ]; then
       echo "Note: the critique still lists [blocking] findings. Approving means you accept them as they are."
     fi
     who="$(approver)"

@@ -385,6 +385,14 @@ done_commands() {                      # <spec>
     | grep -o '`[^`]*`' | sed 's/^`//; s/`$//' | awk 'NF' || true
 }
 
+# The critique's [blocking] findings, counted. A critic's own summary line
+# ("**Findings:** 2 [blocking], 1 [non-blocking]", request-after-unbind-961)
+# is not a finding: it made 2 findings 3, and "0 [blocking]" would read as one.
+critique_blocking() {                  # <contract-critique.md>
+  [ -f "$1" ] || { echo 0; return 0; }
+  grep -v '^\*\*Findings:\*\*' "$1" | grep -c '\[blocking\]' || true
+}
+
 # --- verdicts ----------------------------------------------------------------
 
 # verdict_field <file> <Field>  → value of "**Field:** value" (first word)
