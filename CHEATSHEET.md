@@ -49,7 +49,7 @@ The goal is not more code, faster: it is the day correction and maintenance run 
 | A change made by hand needs a second pair of eyes | **Light review** | `/factory-light <slug> <base>` | a verdict from another model family, checked by the MR gate | available |
 | You don't know where a repo is weak | **Audit and gaps** (read-only) | the `audit-gaps.md` prompt, with any agent | findings with evidence, the characterization test and acceptance criteria for each, questions | prompt available; becomes the discovery phase of proposal P3 |
 | Secrets or personal data could leak | **Security audit** (read-only) | gitleaks or trufflehog first, then the `security-audit.md` prompt | leaks with evidence (never the value), secrets to rotate | prompt available; scanners in the gates planned (proposal P7) |
-| "Done", but does the service start? | **Launch gate** (G6) | `FACTORY_BUILD_CMD`, `FACTORY_LAUNCH_CMD` | build, boot and smoke in a sandbox before `/pr` | planned (proposal P7) |
+| "Done", but does the service start? | **Launch gate** (G6) | none yet | build, boot and smoke in a sandbox before `/pr` | planned (proposal P7) |
 | The code erodes slowly | **Continuous improvement** | the strategist, between missions | draft MRs for one improvement at a time, never merged by the factory | planned (proposal P5) |
 | An alert in production | **Incident lane** | a labeled issue (`factory:incident`) | a test that reproduces it, a fix, a draft MR; deploying stays human | planned (proposal P6) |
 | The same change across many repos | **Cross-repo** | one plan, one mission per repo | one MR per repo | planned (proposal P4) |
@@ -356,7 +356,6 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `STEP: health-fix` after a refactor | a metric got worse | fix tickets, or a justified new baseline committed by you |
 | Gate: "no explanation for: …" | steward skipped a changed file | rerun the steward (`workflow.sh steward`) |
 | Red band "workflow: true needs one fenced block" | lead pasted a script | playbook passes `WORKFLOW_FILE` paths; if it persists, update the factory |
-| `Builtin override 'factory-…'` | models in `agentOverrides` | `node scripts/factory/migrate-models.mjs` |
 | Skills listed as agents, builtins visible | repo has no `.pi/`, discovery walked up to `~/.agents` | install the factory in the repo |
 | `skills-pin` fails after `npx skills add` | it installs `main`, not v1.3.1 | install from the v1.3.1 tag; `skills-pin.sh check-global` |
 | Worker returns no patch | run ended on a thinking-only turn, or ticket too big | recorded automatically as a round; round 2 goes to the heavy worker |

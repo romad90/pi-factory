@@ -30,7 +30,7 @@ const pattern = (p) => p.replace(/[\\*?[\]!#]/g, "\\$&");   // gitignore-style s
 const instrument = process.env.FACTORY_INSTRUMENT_DIR || "instrument";
 const base = Number(process.env.FACTORY_PORT_BASE || 8100);
 
-// FACTORY_X from the environment, else the last FACTORY_X=... line of commands.env.
+// A setting from the environment, else its last NAME=... line in commands.env.
 const commandsEnv = (() => {
   try { return readFileSync(join(input.repoRoot, prefix, ".factory/commands.env"), "utf8"); } catch { return ""; }
 })();
