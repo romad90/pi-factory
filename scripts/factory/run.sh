@@ -309,6 +309,10 @@ $nxt"
     review)
       wave review-wave "$feature"; [ "$WAVE_OK" = 1 ] || failed review
       must collect.sh "$feature" ;;
+    # request-after-unbind-961: the run died between a review wave and its
+    # collect. The next run met STEP: collect and stopped on "unknown step".
+    collect)
+      must collect.sh "$feature" ;;
     pr)
       must metrics.sh "$feature"
       printf '%s\n' "$nxt"; echo "WAITING: human (pr)"; exit 0 ;;
