@@ -195,7 +195,7 @@ done
 # round, with no person between, until the critic has had its rounds.
 crounds="$(contract_rounds "$dir")"; reround=""
 if has_contract "$spec" && critique_written "$critique" && [ ${#open_amendments[@]} -eq 0 ] && ! contract_approved "$spec" \
-   && grep -q '\[blocking\]' "$critique" && [ "$crounds" -lt "$FACTORY_CONTRACT_ROUNDS" ] && critique_current "$dir" "$critique"; then
+   && [ "$(critique_blocking "$critique")" -gt 0 ] && [ "$crounds" -lt "$FACTORY_CONTRACT_ROUNDS" ] && critique_current "$dir" "$critique"; then
   reround=1
   STATUS="Critic round $crounds of $FACTORY_CONTRACT_ROUNDS left [blocking] findings: the author applies them in round $((crounds + 1)), no person needed."$'\n'
 fi
@@ -214,7 +214,7 @@ if ! contract_approved "$spec"; then
   # the critic used its rounds (D140); an open question stopped us above.
   critique_current "$dir" "$critique" || STATUS+="The critic of round $crounds hasn't written its critique yet: its wave still runs, or stopped before the critic. Wait for it, or run the contract wave again. G1 doesn't approve itself on the older critique (D144)."$'\n'
   if auto_approve_on "$spec" && critique_current "$dir" "$critique"; then
-    nb="$(grep -c '\[blocking\]' "$critique" || true)"; cr="$(contract_rounds "$dir")"
+    nb="$(critique_blocking "$critique")"; cr="$(contract_rounds "$dir")"
     if [ "${nb:-0}" -eq 0 ] || [ "$cr" -ge "$FACTORY_CONTRACT_ROUNDS" ]; then
       why="critic round $cr: no [blocking] finding"
       [ "${nb:-0}" -eq 0 ] || why="critic rounds used ($cr of $FACTORY_CONTRACT_ROUNDS), $nb [blocking] finding(s) left open in contract-critique.md"
@@ -223,11 +223,11 @@ if ! contract_approved "$spec"; then
     fi
   fi
   hint=""
-  grep -q '\[blocking\]' "$critique" && hint=" The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /factory-amend $feature \"<change>\" for another round."
+  [ "$(critique_blocking "$critique")" -gt 0 ] && hint=" The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /factory-amend $feature \"<change>\" for another round."
   # D126: from the third round on, say which blocking findings name a wrong
   # change that would pass (deps-node-22: 6 critiques, 5 amendments, 63 min).
   shopt -s nullglob; am=("$(dirname "$spec")"/amendments/*.md); shopt -u nullglob
-  if [ ${#am[@]} -ge 2 ] && grep -q '\[blocking\]' "$critique"; then
+  if [ ${#am[@]} -ge 2 ] && [ "$(critique_blocking "$critique")" -gt 0 ]; then
     nb="$(grep -cE '^(### .*|(- )?)\[blocking\]' "$critique" || true)"; np="$(grep -cE '^(- )?Passes wrongly:' "$critique" || true)"
     hint="$hint Contract round $(( ${#am[@]} + 1 )): $np of $nb blocking finding(s) name a wrong change that would pass. Approving accepts the others; it is recorded."
   fi

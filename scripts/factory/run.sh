@@ -251,7 +251,7 @@ critique_check() {
   if [ ! "$c" -nt "$WAVE_FILE" ] || [ "$spec" -nt "$c" ]; then
     stop 2 "$c was not rewritten in this wave (last written $when, before the contract it should critique). Run the contract wave again (B6)"
   fi
-  nb="$(grep -c '\[blocking\]' "$c" || true)"
+  nb="$(critique_blocking "$c")"
   sum="$(node -e 'let j; try { j = JSON.parse(process.argv[1]); } catch { process.exit(0); }
     const v = (j && (j.value || j)) || []; const it = (Array.isArray(v) ? v : []).find((x) => x && x.key === "contract-critic");
     if (it && !String(it.output ?? "").trim()) console.log(" (the critic\x27s summary in the workflow result was empty)");' "$RESULT" 2>/dev/null || true)"
