@@ -75,11 +75,19 @@ for f in "$dir/pr.md" "/tmp/pr-body-$feature.md"; do [ -s "$f" ] && { body_file=
 # record; /pr writes the real one later (mr.sh again updates the PR).
 if [ -z "$body_file" ] && [ -n "$draft" ] && [ -f "$dir/spec.md" ]; then
   body_file="$dir/pr.md"
-  { printf 'Draft opened by the factory with no person'"'"'s step (D141): every gate passed, and each approval the factory gave itself is in `%s/decisions.tsv` as `factory (auto)`. A person writes the description with /pr (then `scripts/factory/mr.sh %s` updates this PR) and decides the merge.\n\n## Validation contract\n\n' "$dir" "$feature"
+  # examples-passwd-v3: the body said "no person's step" after a person had
+  # amended the contract and sent a ticket back to review. The body now says
+  # how many steps a person took and lists them, from decisions.tsv.
+  person="$(awk -F'\t' 'NR > 1 && $7 !~ /^factory \(/ { a = $5; if (length(a) > 200) a = substr(a, 1, 200) "…"; printf "- %s %s%s (%s): %s\n", $1, $3, ($2 == "-" ? "" : " " $2), $7, a }' "$dir/decisions.tsv" 2>/dev/null || true)"
+  if [ -n "$person" ]; then steps="after $(grep -c . <<<"$person") step(s) by a person, listed below"; else steps="with no person's step"; fi
+  { printf 'Draft opened by the factory %s (D141): every gate passed, and each approval the factory gave itself is in `%s/decisions.tsv` as `factory (auto)`. A person writes the description with /pr (then `scripts/factory/mr.sh %s` updates this PR) and decides the merge.\n\n## Validation contract\n\n' "$steps" "$dir" "$feature"
     sed -n 's/^### \(VAL-[A-Z0-9]*-[0-9]*\): */- \1: /p' "$dir/spec.md"
     if grep -q $'\tfactory (auto)\t' "$dir/decisions.tsv" 2>/dev/null; then
       printf '\n## Approved by the factory\n\n'
       awk -F'\t' 'NR > 1 && $7 == "factory (auto)" { printf "- %s %s: %s\n", $1, $3, $5 }' "$dir/decisions.tsv"
+    fi
+    if [ -n "$person" ]; then
+      printf '\n## Steps a person took\n\n%s\n\nA file a person edited by hand between two steps is not listed here.\n' "$person"
     fi; } > "$body_file"
 fi
 [ -n "$body_file" ] || die "no PR body: run /pr first (it writes $dir/pr.md)"
