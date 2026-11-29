@@ -40,17 +40,29 @@ while IFS= read -r -d '' p; do skip+=("$p"); done < <(
 # changes someone staged outside the mission stay staged and uncommitted.
 idx="$(mktemp)"; trap 'rm -f "$idx"' EXIT
 GIT_INDEX_FILE="$idx" git read-tree HEAD
-excl=()
+excl=(); left=(); xf="$(git rev-parse --git-path info/exclude)"
 for p in ${skip[@]+"${skip[@]}"}; do
   [ -z "$(GIT_INDEX_FILE="$idx" git ls-files -- ":(literal)$p" | head -1)" ] || GIT_INDEX_FILE="$idx" git rm -r -q --cached -- ":(literal)$p"
   ! git check-ignore -q -- "$p" || continue
+  xl="/$(git rev-parse --show-prefix)$p/"
+  if grep -qxF -- "$xl" "$xf" 2>/dev/null; then              # ignored here by an earlier checkpoint
+    echo "Copy left out of the mission state, ignored in this clone: $p"; continue
+  fi
   # D158: an npm cache is never needed again, and left untracked it makes the
   # tree dirty, which stops the next pre-flight and build wave (D156).
   case "${p##*/}" in _cacache|.npm|npm-cache|.npm-cache) rm -rf -- "$p"; echo "Cache removed: $p"; continue ;; esac
   excl+=(":(exclude,literal)$p")
-  echo "Copy left out of the mission state: $p (keep copies under $FACTORY_DIR/<mission>/tmp/copies/)"
+  # dn-unescape-968: left untracked, a copy makes the tree dirty for Pi's
+  # worktree admission, and the build wave's own check (B7) doesn't look
+  # inside the mission folder: two build waves failed at their start. Ignored
+  # in this clone only (.git/info/exclude), the copy stays on disk.
+  # Written after the `git add` below, which refuses an ignored path it is told to leave out.
+  left+=("$xl")
+  echo "Copy left out of the mission state, ignored in this clone: $p (keep copies under $FACTORY_DIR/<mission>/tmp/copies/)"
 done
 GIT_INDEX_FILE="$idx" git add -A -- "$dir" ${excl[@]+"${excl[@]}"}
+mkdir -p "$(dirname "$xf")"
+for xl in ${left[@]+"${left[@]}"}; do grep -qxF -- "$xl" "$xf" 2>/dev/null || printf '%s\n' "$xl" >> "$xf"; done
 if GIT_INDEX_FILE="$idx" git diff --cached --quiet; then
   echo "State already committed."
 else

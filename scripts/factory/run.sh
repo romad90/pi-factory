@@ -213,6 +213,12 @@ build() {
         stop 3 "provider error on $t, mission paused (no round): $line"
       fi
     fi
+    # dn-unescape-968: Pi refused to start the worker (a tree that isn't clean).
+    # No worker ran, so it is no round: two were recorded as "no patch" in 6 seconds.
+    if [ "$ok" = no ] && grep -q 'Worktree admission failed' <<<"$out"; then
+      stop 2 "Pi refused to start the worker for $t (no round recorded): $(grep -m1 'Worktree admission failed' <<<"$out")
+Files that make the tree dirty: $(dirty_names "$(worktree_dirty)")"
+    fi
     if grep -q 'DECISION NEEDED:' <<<"$out"; then
       q="$(sed -n 's/.*DECISION NEEDED: *//p' <<<"$out" | head -1)"
       printf '%s\n' "$q" | bash "$here/human.sh" ask "$feature" "$t" --stdin > "$logs/ask-$t.log" 2>&1 \

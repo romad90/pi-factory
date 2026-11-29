@@ -842,6 +842,8 @@ tracked="$(git ls-files -- "$m/tmp")"
   && t "a checkpoint never commits a copy of the project, a node_modules or an npm cache; evidence files go in" || fail "checkpoint copies" "$tracked"
 [ ! -e "$m/tmp/cache/_cacache" ] && [ -d "$m/tmp/stray/node_modules" ] && grep -q 'Cache removed: .*tmp/cache/_cacache' "$work/ck.log" \
   && t "a checkpoint deletes an npm cache, so it can't leave the tree dirty; a node_modules stays (D158)" || fail "checkpoint cache" "$(cat "$work/ck.log")"
+[ -z "$(git status --porcelain -- "$m/tmp")" ] && grep -qxF "/$(git rev-parse --show-prefix)$m/tmp/review-01-r2/" "$(git rev-parse --git-path info/exclude)" \
+  && t "a copy left out of a checkpoint is ignored in this clone, so the tree stays clean for Pi's worktrees (dn-unescape-968)" || fail "checkpoint ignores copies" "$(git status --porcelain -- "$m/tmp"; cat "$(git rev-parse --git-path info/exclude)")"
 git add -f -- "$cp_dir/package.json" && git commit -q -m "chore: an older checkpoint" -- "$cp_dir/package.json"
 bash scripts/factory/checkpoint.sh demo > "$work/ck.log" 2>&1
 [ -z "$(git ls-files -- "$cp_dir")" ] && [ -f "$cp_dir/package.json" ] && t "a copy an older checkpoint committed leaves the index, never the disk" || fail "checkpoint untracks copies" "$(git ls-files -- "$cp_dir")"
@@ -2053,7 +2055,8 @@ case "$wf" in
   *-design*.js) printf '# Design: runner\n\n## Slices\n1. run end to end — VAL-RUN-001\n' > $r/design.md; echo '{"output":"design"}' ;;
   *-tickets*.js) printf '# 01 run\n**Size:** S\n## Covers\nVAL-RUN-001\n' > $r/issues/01-run.md; echo '{"output":"1 ticket"}' ;;
   *-build-wave*.js)
-    if [ ! -f "$FAKE_STATE.429" ]; then touch "$FAKE_STATE.429"; echo '[{"ticket":"01-run","patch":null,"ok":false,"error":"429 Too Many Requests: rate limit"}]'
+    if [ ! -f "$FAKE_STATE.adm" ]; then touch "$FAKE_STATE.adm"; echo "[{\"ticket\":\"01-run\",\"patch\":null,\"ok\":false,\"error\":\"Worktree admission failed for '01-run' at /x: worktree isolation requires a clean git working tree.\"}]"
+    elif [ ! -f "$FAKE_STATE.429" ]; then touch "$FAKE_STATE.429"; echo '[{"ticket":"01-run","patch":null,"ok":false,"error":"429 Too Many Requests: rate limit"}]'
     else echo "[{\"ticket\":\"01-run\",\"patch\":\"$FAKE_PATCH\",\"ok\":true}]"; fi ;;
   *-review-wave*.js)
     if [ ! -f "$FAKE_STATE.proc" ]; then touch "$FAKE_STATE.proc"
@@ -2080,6 +2083,9 @@ bash scripts/factory/human.sh approve runner design >/dev/null
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh tickets" "$out"
 echo "$out" | grep -q 'WAITING: human (approve-tickets)' && [ -f $r/issues/01-run.md ] && t "run.sh: tickets wave, then stops for the human's approval" || fail "run.sh tickets" "$out"
 bash scripts/factory/human.sh approve runner tickets >/dev/null
+rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+[ "$rc" = 2 ] && echo "$out" | grep -q 'Pi refused to start the worker for 01-run (no round recorded)' && [ ! -f $r/verdicts/01-run-code.md ] \
+  && t "run.sh: a worker Pi refused to start (tree not clean) is no round: the run stops and says why (dn-unescape-968)" || fail "run.sh admission" "rc=$rc $out"
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
 [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ ! -f $r/verdicts/01-run-code.md ] && echo "$out" | grep -q 'provider error' \
   && t "run.sh: a 429 from a worker pauses the mission, no round, exit 3 (D58)" || fail "run.sh provider" "rc=$rc $out"
