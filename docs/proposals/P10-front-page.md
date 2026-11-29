@@ -1,5 +1,7 @@
 # P10. Front page: every subagent, at every stage, on one page
 
+Built as `scripts/factory/cockpit.html`, served by `cockpit.sh` (D90). This page keeps the first name, `front.html`.
+
 **Status:** done (cockpit D119–D123, gate page D130, reports D133); more gate pages when a mission asks (see the [November assessment](assessment-2026-11.md)) · **Effort:** M · **Depends on:** nothing to start; P2 makes the events complete
 
 ## Problem
