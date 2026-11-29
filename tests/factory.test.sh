@@ -1394,6 +1394,13 @@ out="$(bash scripts/factory/coverage.sh demo 2>&1)" && fail "a ticket naming a m
 grep -q '09-fix-dup: names `lib/client/request-queue/enqueue.test.js`, which does not exist here' <<<"$out" && ! grep -q 'fresh-check\|coverage.sh`, which\|docs/\*' <<<"$out" \
   && t "G2 refuses a ticket that names a missing file as a fact; a file it creates, an existing one or a pattern pass" || fail "coverage paths" "$out"
 rm -f $m/issues/09-fix-dup.md
+# request-after-unbind-961: "new `test/x`" on one line, and the same path on an
+# assertion's line copied from the contract. Both tickets were refused.
+printf '# 09-fix-dup\n**Size:** S\n\n- **VAL-X-001:** `npm test` reports the passes of `tests/fresh-check.test.js`.\n\n**Test file**: new `tests/fresh-check.test.js`, written with tap.\nIt also reads `tests/never-made.test.js`.\n\n## Covers\nQB-CLEAR-01\n\n## Blocked by\nNone.\n' > $m/issues/09-fix-dup.md
+out="$(bash scripts/factory/coverage.sh demo 2>&1)" || true
+grep -q '09-fix-dup: names `tests/never-made.test.js`, which does not exist here' <<<"$out" && ! grep -q 'fresh-check' <<<"$out" \
+  && t "G2: a file the ticket says it creates on one line is not missing on another line that names it (request-after-unbind-961)" || fail "coverage new file twice" "$out"
+rm -f $m/issues/09-fix-dup.md
 git rm -q -r src/lib; git commit -q -m "fix: remove duplication"
 bash scripts/factory/human.sh approve demo tickets >/dev/null
 expect_step health "fix built, health checked again"
