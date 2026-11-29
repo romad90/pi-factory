@@ -24,6 +24,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 mode="${1:?usage: workflow.sh <architect|strategy-critic|investigate|contract|design|tickets|build-wave|review-wave|validate|steward|light> <feature> ...}"
 feature="${2:?usage: workflow.sh <mode> <feature> ...}"
+[ "$mode" = "light" ] || note_hand_edits "$feature"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 items="$tmp/items.tsv"; : > "$items"
@@ -293,6 +294,8 @@ done < "$items"
 # untracked file makes the tree dirty and worktree admission refuses to run.
 if [ "$mode" = "light" ]; then bash "$here/checkpoint.sh" --light "$feature" >/dev/null
 else bash "$here/checkpoint.sh" "$feature" >/dev/null; fi
+# P32: from here the agents of this wave write the contract or the tickets.
+[ "$mode" = "light" ] || : > "$(wave_marker "$feature")"
 
 echo "WORKFLOW_FILE: ./$wf_file"
 echo "Pass it as: subagent({ workflow: \"./$wf_file\", context: \"fresh\", async: false })"

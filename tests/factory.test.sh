@@ -872,6 +872,26 @@ out="$(bash scripts/factory/next.sh dmeo 2>&1 || true)"
   && t "a misspelled mission is refused with the closest name" || fail "mission typo" "$out"
 bash scripts/factory/doctor.sh --quick dmeo > "$work/pf.log" 2>&1 && fail "pre-flight must refuse a misspelled mission" "$(cat "$work/pf.log")"
 grep -q "Did you mean 'demo'" "$work/pf.log" && t "pre-flight refuses a misspelled mission" || fail "pre-flight typo" "$(cat "$work/pf.log")"
+# P32, first part (examples-passwd-v3, request-after-unbind-961): a ticket or
+# the contract changed by hand was committed by the next checkpoint as the
+# factory's own work. It is now a decision row and a commit of its own.
+bash scripts/factory/checkpoint.sh demo >/dev/null; cp $m/issues/01-hello.md "$work/01-hello.keep"
+printf '\nA line a person added.\n' >> $m/issues/01-hello.md
+nx="$(bash scripts/factory/next.sh demo 2>&1)"
+grep -q $'\thand-edit\tChanged by hand: .*issues/01-hello.md\tno reason given yet\t' $m/decisions.tsv \
+  && grep -q 'Changed by hand, no reason given yet: .*issues/01-hello.md. Give it: scripts/factory/human.sh why demo' <<<"$nx" \
+  && git log -1 --format=%s | grep -q '^chore(demo): changed by hand: .*01-hello.md' && ! git log -1 --format=%B | grep -q 'Factory-Script' \
+  && [ -z "$(git status --porcelain -- $m/issues)" ] \
+  && t "a ticket changed by hand is a decision row, a line of next.sh and a commit without the factory's trailer (P32)" || fail "hand edit" "$nx $(tail -2 $m/decisions.tsv; git log -2 --format=%s)"
+bash scripts/factory/human.sh why demo "a typo in the ticket" >/dev/null
+grep -q $'\thand-edit\tChanged by hand: .*issues/01-hello.md\ta typo in the ticket\t' $m/decisions.tsv && ! bash scripts/factory/next.sh demo 2>&1 | grep -q 'no reason given yet' \
+  && t "human.sh why gives the reason, and next.sh stops asking (P32)" || fail "hand edit reason" "$(tail -2 $m/decisions.tsv)"
+# What a wave's agents write is not a person's: workflow.sh leaves a marker, and the change is committed as state.
+n0="$(grep -c $'\thand-edit\t' $m/decisions.tsv)"; : > "$(bash -c '. scripts/factory/lib.sh; wave_marker demo')"
+cp "$work/01-hello.keep" $m/issues/01-hello.md; bash scripts/factory/next.sh demo >/dev/null 2>&1
+[ "$(grep -c $'\thand-edit\t' $m/decisions.tsv)" = "$n0" ] && [ ! -f "$(bash -c '. scripts/factory/lib.sh; wave_marker demo')" ] && [ -z "$(git status --porcelain -- $m/issues)" ] \
+  && git log -1 --format=%B | grep -q 'Factory-Script: checkpoint' \
+  && t "a change made after workflow.sh prepared a wave is the agents': committed as state, no hand-edit row (P32)" || fail "wave marker" "$(tail -2 $m/decisions.tsv; git log -2 --format=%s)"
 # examples-passwd-v3: verify.sh runs every backticked text under "## Done when"; one that is not a command is refused before any wave.
 cp $m/spec.md "$work/spec.keep"
 printf '\n## Done when\n\n`true && npm run lint`\n\nWithout the fix it fails with `OperationsError: boom`. Also `FOO=1 lint:ci` and `./no/such/path x`.\n' >> $m/spec.md

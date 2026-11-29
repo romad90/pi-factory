@@ -403,6 +403,42 @@ decision_question() {
        f' | head -30
 }
 
+# P32, first part: a change a person makes by hand to the contract or a ticket
+# is recorded. In examples-passwd-v3 and request-after-unbind-961, three of
+# four such edits were committed by the next checkpoint and looked like the
+# factory's own work.
+#
+# workflow.sh leaves a marker when it prepares a wave. With the marker, a
+# changed spec.md or ticket is the agents' work: it is committed and the marker
+# goes. Without it, the change is a person's: a row in decisions.tsv (kind
+# hand-edit) and a commit of its own, with no factory trailer (D89 counts it).
+# Called at the start of every script a lead or a person runs on a mission.
+# ponytail: an edit made by hand while a wave's marker is there is taken for the
+# agents'; closing that needs the guard to log each agent write.
+wave_marker() { git rev-parse --git-path "pi-factory-wave-$1"; }
+note_hand_edits() {                    # <feature>
+  local dir marker changed f paths=()
+  dir="$(mission_dir "$1")"; [ -f "$dir/spec.md" ] || return 0
+  git rev-parse HEAD >/dev/null 2>&1 || return 0
+  marker="$(wave_marker "$1")"
+  if [ -f "$marker" ]; then
+    rm -f "$marker"; bash "$FACTORY_LIB_DIR/checkpoint.sh" "$1" >/dev/null 2>&1 || true; return 0
+  fi
+  paths=("$dir/issues"); ! has_contract "$dir/spec.md" || paths+=("$dir/spec.md")
+  changed="$(git diff --name-only --relative HEAD -- "${paths[@]}" 2>/dev/null || true)"
+  [ -n "$changed" ] || return 0
+  while IFS= read -r f; do
+    decision_log "$1" - hand-edit "Changed by hand: $f" "no reason given yet" mission
+  done <<<"$changed"
+  # shellcheck disable=SC2046
+  git add -- "$dir/decisions.tsv" $(printf '%s\n' "$changed") 2>/dev/null \
+    && git commit -q -m "chore($1): changed by hand: $(paste -sd' ' - <<<"$changed")" -- "$dir/decisions.tsv" $(printf '%s\n' "$changed") 2>/dev/null || true
+}
+# The hand edits nobody has explained yet, one file per line.
+hand_edits_open() {                    # <feature>
+  awk -F'\t' 'NR > 1 && $3 == "hand-edit" && $5 == "no reason given yet" { sub(/^Changed by hand: /, "", $4); print $4 }' "$(mission_dir "$1")/decisions.tsv" 2>/dev/null || true
+}
+
 # --- verdicts ----------------------------------------------------------------
 
 # verdict_field <file> <Field>  → value of "**Field:** value" (first word)

@@ -21,7 +21,7 @@ spec="$dir/spec.md"
 critique="$dir/contract-critique.md"
 # D101: an approval line with no human.sh row in decisions.tsv approves nothing.
 UNRECORDED="The approval line has no /factory-approve record in decisions.tsv (written by hand or by an agent): it does not count. Approve with /factory-approve."
-STATUS=""
+STATUS=""; HAND=""
 shopt -s nullglob
 
 
@@ -31,12 +31,17 @@ step() {                                  # <code> <human explanation>
   printf 'STEP: %s\n' "$code"
   printf 'Mission: %s (%s)\n' "$feature" "$dir"
   [ -n "$STATUS" ] && printf '%s' "$STATUS"
+  [ -n "$HAND" ] && printf '%s' "$HAND"       # its own variable: several steps set STATUS anew
   printf '\nNEXT → %s\n' "$*"
   exit 0
 }
 
 # D67: a misspelled name or a switched branch stops here, before any step.
 if ! why="$(mission_guard "$feature")"; then step blocked "$why"; fi
+# P32: a change made by hand since the last step is recorded before anything commits over it.
+note_hand_edits "$feature"
+he="$(hand_edits_open "$feature")"
+[ -z "$he" ] || HAND="Changed by hand, no reason given yet: $(paste -sd' ' - <<<"$he"). Give it: scripts/factory/human.sh why $feature \"<reason>\"."$'\n'
 # get-port-7: run beside integrate.sh, next.sh read the state before its
 # commit and said build again. Wait for it (a dead process's lock is ignored).
 lock="$(integrate_lock "$feature")"; waited=""
