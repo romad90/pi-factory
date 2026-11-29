@@ -470,6 +470,9 @@ FACTORY_APPROVER="Test Human" bash scripts/factory/human.sh approve demo design 
 sed -n 2p $m/design.md | grep -qE '^\*\*Design approved:\*\* [0-9-]+ — by Test Human' && grep -q $'\tapprove-design\t' $m/decisions.tsv \
   && [ -z "$(git status --porcelain -- .scratch)" ] && t "/factory-approve <f> design writes the line under the title, logs it, checkpoints" || fail "approve design" "$(head -3 $m/design.md)"
 expect_step tickets "approved, no tickets"
+tw="$(bash scripts/factory/brief.sh ticket-writer demo all)"
+grep -q 'Copy into the ticket, word for word, every text or code block the spec fixes' <<<"$tw" && grep -q 'Ask a worker only for files its patch may hold' <<<"$tw" \
+  && t "the ticket writer's brief: the ticket carries the spec's fixed text, and asks a worker only for files its patch may hold (dn-unescape-968, guide-add-943)" || fail "ticket carries text" "$tw"
 grep -q 'design.md if it exists (approved' <<<"$(bash scripts/factory/brief.sh ticket-writer demo all)" && grep -q 'Write vertical slices' <<<"$(bash scripts/factory/brief.sh ticket-writer demo all)" \
   && grep -q 'design.md exists, it is approved' <<<"$(bash scripts/factory/brief.sh reviewer demo 01-hello)" \
   && t "ticket writer follows the design in vertical slices; the reviewer checks commits against it (D94, D95)" || fail "design briefs"
