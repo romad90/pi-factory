@@ -211,6 +211,11 @@ bash scripts/factory/patch-guard.sh "$work/fz.patch" >/dev/null && t "without a 
 printf 'diff --git a/src/tools/a.test.js b/src/tools/a.test.js\nnew file mode 100644\n--- /dev/null\n+++ b/src/tools/a.test.js\n@@ -0,0 +1 @@\n+it("a", () => {});\n' > "$work/fz.patch"
 bash scripts/factory/patch-guard.sh "$work/fz.patch" --mission maint >/dev/null && t "frozen: a characterization test next to the code is allowed" || fail "frozen test" "$(bash scripts/factory/patch-guard.sh "$work/fz.patch" --mission maint)"
 printf '# Frz\n**Intent:** maintenance\n\n## Frozen paths\n- `deploy/` — infra, owned elsewhere\n- *.lock\n\n## Validation contract\n' > .scratch/frz/spec.md
+# request-after-unbind-961: the worker's options were a list under its DECISION NEEDED line; the person saw none of them.
+q="$(printf 'Done.\n\nDECISION NEEDED: Which one? The options are:\n- **(a)** amend the ticket.\n- **(b)** amend the contract.\n\nLast self-check line: FAIL\n' | bash -c '. scripts/factory/lib.sh; decision_question')"
+[ "$q" = $'Which one? The options are:\n- **(a)** amend the ticket.\n- **(b)** amend the contract.' ] \
+  && [ "$(printf 'x\nDECISION NEEDED: Keep the alias? (yes, or no)\n' | bash -c '. scripts/factory/lib.sh; decision_question')" = 'Keep the alias? (yes, or no)' ] \
+  && t "an agent's question keeps the options listed under its DECISION NEEDED line, up to the first empty line (request-after-unbind-961)" || fail "decision question" "$q"
 [ "$(bash -c '. scripts/factory/lib.sh; frozen_paths .scratch/frz/spec.md' | paste -sd' ' -)" = 'deploy/ *.lock' ] && t "frozen: the spec section replaces the default (prefix and glob)" || fail "frozen parse"
 printf '%b' "$src_patch" > "$work/fz.patch"
 bash scripts/factory/patch-guard.sh "$work/fz.patch" --mission frz >/dev/null && t "frozen: src/ is free when the section doesn't list it" || fail "frozen section"

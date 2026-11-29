@@ -393,6 +393,16 @@ critique_blocking() {                  # <contract-critique.md>
   grep -v '^\*\*Findings:\*\*' "$1" | grep -c '\[blocking\]' || true
 }
 
+# An agent's question, from its final answer on stdin: the text after
+# "DECISION NEEDED:" and the lines that follow it, up to the first empty line.
+# request-after-unbind-961: the worker listed its two options under that line,
+# and the person was shown "The options are:" with nothing after it.
+decision_question() {
+  awk 'f && /^[[:space:]]*$/ { exit }
+       !f && /DECISION NEEDED:/ { sub(/.*DECISION NEEDED: */, ""); f = 1 }
+       f' | head -30
+}
+
 # --- verdicts ----------------------------------------------------------------
 
 # verdict_field <file> <Field>  → value of "**Field:** value" (first word)

@@ -220,7 +220,7 @@ build() {
 Files that make the tree dirty: $(dirty_names "$(worktree_dirty)")"
     fi
     if grep -q 'DECISION NEEDED:' <<<"$out"; then
-      q="$(sed -n 's/.*DECISION NEEDED: *//p' <<<"$out" | head -1)"
+      q="$(decision_question <<<"$out")"
       printf '%s\n' "$q" | bash "$here/human.sh" ask "$feature" "$t" --stdin > "$logs/ask-$t.log" 2>&1 \
         || stop 2 "human.sh ask failed for $t: $(cat "$logs/ask-$t.log")"
       cat "$logs/ask-$t.log"
