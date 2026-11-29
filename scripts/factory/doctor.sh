@@ -61,6 +61,18 @@ if [ "${1:-}" = "--quick" ]; then
   if [ -n "${2:-}" ]; then
     if why="$(mission_guard "$2")"; then ok "mission $2 on branch $(git branch --show-current)"; else bad "$why"; fi
   fi
+  # verify.sh runs every text in backticks under "## Done when". One that is
+  # not a command (an error text, an npm script's name) fails the mission at
+  # its last step, after every model run (examples-passwd-v3). A bare first
+  # word must be a command here; a path is left to verify.sh.
+  if [ -n "${2:-}" ]; then
+    while IFS= read -r c; do
+      w="$(awk '{ for (i = 1; i <= NF; i++) if ($i !~ /^[A-Za-z_][A-Za-z0-9_]*=/) { print $i; exit } }' <<<"$c")"
+      case "$w" in ''|*/*) continue ;; esac
+      command -v -- "$w" >/dev/null 2>&1 \
+        || bad "\"## Done when\" in $(mission_dir "$2")/spec.md has \`$c\` in backticks: \"$w\" is not a command, and verify.sh runs every backticked text there (use quotes for a text that is not a command)"
+    done < <(done_commands "$(mission_dir "$2")/spec.md")
+  fi
   load_commands
   [ -n "$FACTORY_TEST_CMD" ] && ok "tests configured" || bad "FACTORY_TEST_CMD empty in .factory/commands.env"
   # Pi's worktrees (pi-subagents) refuse any change or untracked file in the
