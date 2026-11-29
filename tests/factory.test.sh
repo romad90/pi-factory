@@ -570,6 +570,13 @@ out="$(FACTORY_MR_TARGET=production bash scripts/factory/mr.sh auto --draft --dr
 grep -q "body:  $a/pr.md" <<<"$out" && grep -q '^Draft opened by the factory' $a/pr.md && grep -q '^- VAL-AUTO-002: two$' $a/pr.md \
   && grep -q '^- [0-9-]* approve-tickets: approved: 2 ticket(s)' $a/pr.md && grep -q 'title: Draft: fix(auto): Auto' <<<"$out" \
   && t "mr.sh --draft without pr.md writes a body from the record: contract and the factory's approvals (D141)" || fail "draft body" "$out$(cat $a/pr.md 2>&1)"
+# examples-passwd-v3: the draft said "no person's step" after an amendment and a rereview by a person.
+grep -q "with no person's step" $a/pr.md && ! grep -q '^## Steps a person took' $a/pr.md || fail "draft body with no person" "$(cat $a/pr.md)"
+rm -f $a/pr.md; printf '2026-01-02\t-\tamend\tAmend the contract\tdrop the message\tcontract\tAda\tunreviewed\n2026-01-02\t01-x\trereview\treview again\tcontract amended\tticket\tAda\tunreviewed\n' >> $a/decisions.tsv
+FACTORY_MR_TARGET=production bash scripts/factory/mr.sh auto --draft --dry-run >/dev/null 2>&1
+grep -q '^Draft opened by the factory after 2 step(s) by a person, listed below (D141)' $a/pr.md && ! grep -q "no person's step" $a/pr.md \
+  && grep -q '^- 2026-01-02 amend (Ada): drop the message$' $a/pr.md && grep -q '^- 2026-01-02 rereview 01-x (Ada): contract amended$' $a/pr.md \
+  && t "the draft body counts and lists the steps a person took, and says 'no person's step' only when there is none (examples-passwd-v3)" || fail "draft body person steps" "$(cat $a/pr.md 2>&1)"
 git reset -q --hard "$auto0"; rm -rf $a
 
 echo "Mission: build and review"
