@@ -36,6 +36,7 @@ fi
 
 feature="${1:?usage: collect.sh <feature> | --light <slug>}"
 dir="$(mission_dir "$feature")"
+note_hand_edits "$feature"
 mkdir -p "$dir/verdicts" "$dir/state"
 echo "Verdicts: $feature"
 shopt -s nullglob

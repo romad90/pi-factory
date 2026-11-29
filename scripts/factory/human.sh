@@ -25,7 +25,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
-cmd="${1:?usage: human.sh <job|approve|ask|decide|amend|accept-unverified|deps|deliver> <feature> ...}"
+cmd="${1:?usage: human.sh <job|approve|ask|decide|amend|accept-unverified|deps|deliver|why> <feature> ...}"
 text_arg_early() { if [ "${1:-}" = --stdin ]; then tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//'; else printf '%s' "$*"; fi; }
 feature="${2:?usage: human.sh $cmd <feature> ...}"
 shift 2
@@ -37,6 +37,8 @@ if [ ! -f "$(mission_dir "$feature")/spec.md" ] && [ -f "$(mission_dir "light/${
   case "$cmd" in ask|decide) ;; *) die "$cmd needs a mission; $light is a fix (fix lane: ask and decide only)" ;; esac
 fi
 dir="$(mission_dir "$feature")"; spec="$dir/spec.md"
+# P32: a change made by hand before this command is recorded on its own.
+[ -n "$light" ] || [ "$cmd" = job ] || note_hand_edits "$feature"
 # P22, the architect step: a job is one line from a person; the factory
 # measures, the architect plans, the person approves the plan once.
 if [ "$cmd" = job ]; then
@@ -218,6 +220,15 @@ case "$cmd" in
     tmp="$(mktemp)"; grep -v '^\*\*Contract approved:\*\*' "$spec" > "$tmp"; mv "$tmp" "$spec"
     decision_log "$feature" - amend "Amend the contract" "$*" contract
     echo "Amendment recorded ($a). Approval removed: the contract wave rewrites, the critic re-reads, you approve again."
+    ;;
+
+  why)
+    # P32: the reason for the changes made by hand that have none yet.
+    [ $# -gt 0 ] || die "usage: human.sh why <feature> <reason...>"
+    [ -n "$(hand_edits_open "$feature")" ] || { echo "No change made by hand waits for a reason."; exit 0; }
+    reason="$(printf '%s' "$*" | tr '\t\n' '  ')"; tmp="$(mktemp)"
+    awk -F'\t' -v OFS='\t' -v r="$reason" 'NR > 1 && $3 == "hand-edit" && $5 == "no reason given yet" { $5 = r } { print }' "$dir/decisions.tsv" > "$tmp" && mv "$tmp" "$dir/decisions.tsv"
+    echo "Reason recorded in $dir/decisions.tsv."
     ;;
 
   accept-unverified)
