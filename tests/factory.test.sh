@@ -168,7 +168,7 @@ bash "$root/scripts/factory/install-into.sh" "$repo2/kid" --no-branch --ci child
 grep -q "old factory rules" "$repo2/kid/AGENTS.md" && ! grep -q "docs/agents/factory.md" "$repo2/kid/AGENTS.md" && grep -q "older install" "$work/install4.log" \
   && t "an old full factory section is left alone, with a note to replace it" || fail "old AGENTS section" "$(cat "$repo2/kid/AGENTS.md")"
 ci="$repo2/kid/.factory/ci/factory.gitlab-ci.yml"
-[ "$(grep -c 'parent_pipeline" && \$FACTORY_MR_TARGET$' "$ci")" = 4 ] && ! grep -q 'merge_request_event' "$ci" && grep -q 'strategy: depend' "$ci" \
+[ "$(grep -c 'parent_pipeline" && \$FACTORY_MR_TARGET$' "$ci")" = 3 ] && ! grep -q 'merge_request_event' "$ci" && grep -q 'strategy: depend' "$ci" \
   && grep -q 'FACTORY_MR_LABELS' "$root/scripts/factory/gate.sh" \
   && t "--ci child: jobs run in the child pipeline the parent starts, with the MR passed down" || fail "child CI" "$(head -40 "$ci")"
 git add -A; git commit -q -m "chore: models"; base0="$(git rev-parse HEAD)"
@@ -2807,7 +2807,7 @@ cp "$work/env.new" .factory/commands.env
   && t "factory scripts, briefs and docs are local links, excluded from git (monorepo folder)" || fail "links" "$(ls -la scripts; cat "$pk/.git/info/exclude")"
 [ "$(cat .factory/VERSION)" = "$(cat "$root/.factory/VERSION")" ] && ! grep -q '<' .pi/settings.json \
   && [ "$(cat .factory/package-sha)" = "$(git -C "$root" rev-parse HEAD)" ] \
-  && [ "$(grep -c 'scripts/factory/link.sh' .factory/ci/factory.gitlab-ci.yml)" = 3 ] && grep -q 'models-lint.mjs --per-machine-ok' .factory/ci/factory.gitlab-ci.yml \
+  && [ "$(grep -c 'scripts/factory/link.sh' .factory/ci/factory.gitlab-ci.yml)" = 2 ] && grep -q 'models-lint.mjs --per-machine-ok' .factory/ci/factory.gitlab-ci.yml \
   && grep -q 'cd "apps/svc"' .factory/ci/factory.gitlab-ci.yml && ! grep -qE 'FACTORY_PACKAGE_GIT: *"?http' .factory/ci/factory.gitlab-ci.yml \
   && t "project expects this factory version and commit; CI has no default fetch URL; no placeholder model scope" || fail "onboard files" "$(cat .pi/settings.json .factory/ci/factory.gitlab-ci.yml)"
 # The CI fetch line, run as a job would: a fresh checkout without the links.
