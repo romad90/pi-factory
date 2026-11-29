@@ -33,7 +33,6 @@ A refactor's assertions are `Kind: code`: the structure it must reach, and each 
 
 ```markdown
 ## Validation contract
-**Contract approved:** 2026-10-06
 
 ### VAL-<AREA>-<NNN>: <short title>
 - **Given:** <starting state>
@@ -52,7 +51,7 @@ Rules:
 - Withdrawn: `### ~~VAL-ROUTE-003~~: <title>` plus `- **Withdrawn:** <date>, <reason>`. Never delete.
 - Amended: keep the ID, add `- **Amended:** <date>, <reason>`, set the approval line to `pending re-approval`.
 - `Kind: behavior` → checked by `/verify-behavior`, black box. `Kind: code` → checked by `/code-review` on its Spec axis.
-- Only the human writes the dated `**Contract approved:**` line (gate G1).
+- Only the human writes the dated `**Contract approved:**` line (gate G1): `/factory-approve` adds it under `## Validation contract`. The skeleton has no line for it; leave no placeholder, the guard refuses one (D163).
 
 ## Example
 
