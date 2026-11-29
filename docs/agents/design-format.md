@@ -4,9 +4,10 @@ Lives at `.scratch/<feature>/design.md`. Written by the designer after the contr
 
 The design is the shape of the code, not the code: every decision here is one the reviewer would otherwise make in code review, the most expensive moment to change your mind (D94). Keep it short enough to read in ten minutes.
 
+The approval line is not in the skeleton: `/factory-approve <feature> design` writes `**Design approved:** <date> — by <name>` under the title. The designer leaves no line or placeholder for it; the guard refuses one (D163).
+
 ```markdown
 # Design: <mission>
-**Design approved:** <date> — by <name>        (written by /factory-approve, never by the designer)
 
 ## Call stacks
 ```diff
