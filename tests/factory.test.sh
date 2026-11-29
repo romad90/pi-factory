@@ -2789,7 +2789,7 @@ cp "$work/env.new" .factory/commands.env
   && t "factory scripts, briefs and docs are local links, excluded from git (monorepo folder)" || fail "links" "$(ls -la scripts; cat "$pk/.git/info/exclude")"
 [ "$(cat .factory/VERSION)" = "$(cat "$root/.factory/VERSION")" ] && ! grep -q '<' .pi/settings.json \
   && [ "$(cat .factory/package-sha)" = "$(git -C "$root" rev-parse HEAD)" ] \
-  && [ "$(grep -c 'scripts/factory/link.sh' .factory/ci/factory.gitlab-ci.yml)" = 3 ] && grep -q 'models-lint.mjs --per-machine-ok' .factory/ci/factory.gitlab-ci.yml \
+  && [ "$(grep -c 'scripts/factory/link.sh' .factory/ci/factory.gitlab-ci.yml)" = 2 ] && grep -q 'models-lint.mjs --per-machine-ok' .factory/ci/factory.gitlab-ci.yml \
   && grep -q 'cd "apps/svc"' .factory/ci/factory.gitlab-ci.yml && ! grep -qE 'FACTORY_PACKAGE_GIT: *"?http' .factory/ci/factory.gitlab-ci.yml \
   && t "project expects this factory version and commit; CI has no default fetch URL; no placeholder model scope" || fail "onboard files" "$(cat .pi/settings.json .factory/ci/factory.gitlab-ci.yml)"
 # The CI fetch line, run as a job would: a fresh checkout without the links.
