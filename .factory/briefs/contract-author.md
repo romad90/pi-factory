@@ -8,3 +8,4 @@ If .scratch/{{FEATURE}}/investigation.md exists (D99), its approved "## Conclusi
 Check every file, command or option an assertion names: ls, find, grep, or the tool's own files under node_modules. An assertion about a file the change creates says so. Mark what you can't check "(unchecked)".
 Edit only .scratch/{{FEATURE}}/spec.md. Leave the approval line to the human.
 Write no assertion about the MR's text, a release note, or anything else that exists only after the reviews. A reviewer judges each ticket at its commit and can't check it. A fact the MR must carry (a breaking change) stays in the spec's own text.
+A Then clause states what a Known fact of the spec establishes, or what the mission's change creates. You can't run the code. A detail you only read in it is a guess: a text a client receives, an order, which callback gets an error. Leave it out. In examples-passwd-v3 two assertions named a message the client never receives, and the ticket escalated.

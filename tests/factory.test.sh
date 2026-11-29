@@ -417,6 +417,9 @@ grep -q 'This is critic round 2 of 2\.' <<<"$cb" && grep -q 'From round 2 on, a 
   && t "the critic's brief carries its round and the round-2 rule; the author's says to apply the findings (D140)" || fail "round briefs" "$cb"
 grep -q "Write no assertion about the MR's text" <<<"$ab" && grep -q "an assertion about the MR's text" <<<"$cb" \
   && t "both contract briefs refuse an assertion about the MR's text: no reviewer can check it at a ticket's commit (page-event-921)" || fail "mr assertion briefs" "$ab $cb"
+grep -q 'A detail you only read in it is a guess' <<<"$ab" && grep -q 'a detail that no Known fact of the spec backs' <<<"$cb" \
+  && grep -q 'A detail the author only read in the code stays out' docs/agents/contract-format.md \
+  && t "the contract briefs and format keep out a detail no Known fact backs: a text a client receives, an order (examples-passwd-v3)" || fail "unbacked detail briefs" "$ab $cb"
 grep -q 'End your last message with one plain sentence outside any code block' <<<"$cb" \
   && t "the critic's brief asks for a plain last sentence: a last message that is only a report block came back empty (4 of 11 waves, batch 2026-11-28)" || fail "critic summary brief" "$cb"
 touch $m/workflows/20260101-000001-contract.js
