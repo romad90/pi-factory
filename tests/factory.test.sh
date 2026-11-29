@@ -829,7 +829,7 @@ tracked="$(git ls-files -- "$m/tmp")"
   && t "a checkpoint never commits a copy of the project, a node_modules or an npm cache; evidence files go in" || fail "checkpoint copies" "$tracked"
 [ ! -e "$m/tmp/cache/_cacache" ] && [ -d "$m/tmp/stray/node_modules" ] && grep -q 'Cache removed: .*tmp/cache/_cacache' "$work/ck.log" \
   && t "a checkpoint deletes an npm cache, so it can't leave the tree dirty; a node_modules stays (D158)" || fail "checkpoint cache" "$(cat "$work/ck.log")"
-[ -z "$(git status --porcelain -- "$m/tmp")" ] && grep -qxF "/$m/tmp/review-01-r2/" "$(git rev-parse --git-path info/exclude)" \
+[ -z "$(git status --porcelain -- "$m/tmp")" ] && grep -qxF "/$(git rev-parse --show-prefix)$m/tmp/review-01-r2/" "$(git rev-parse --git-path info/exclude)" \
   && t "a copy left out of a checkpoint is ignored in this clone, so the tree stays clean for Pi's worktrees (dn-unescape-968)" || fail "checkpoint ignores copies" "$(git status --porcelain -- "$m/tmp"; cat "$(git rev-parse --git-path info/exclude)")"
 git add -f -- "$cp_dir/package.json" && git commit -q -m "chore: an older checkpoint" -- "$cp_dir/package.json"
 bash scripts/factory/checkpoint.sh demo > "$work/ck.log" 2>&1
