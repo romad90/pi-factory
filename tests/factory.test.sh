@@ -761,6 +761,15 @@ bash scripts/factory/reset-ticket.sh demo 01-hello --review "contract amended" >
 [ ! -f $m/state/01-hello.stuck ] && [ ! -f $m/state/01-hello.not-run ] && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: review" ] \
   && t "reset-ticket --review clears a stuck ticket whose verdict was set aside (D158)" || fail "rereview stuck" "$(cat "$work/rr.log"; ls $m/state)"
 rm -f $m/state/01-hello.not-run-verdict.md
+# add-example-908: every assertion passed or was unverified, and the reviewer
+# asked for an amendment. No FAIL line: the grep found nothing and collect.sh
+# ended there, exit 1, with the escalation half written.
+printf '# Verdict: 01-hello\n**Result:** FAIL\n**Commit:** %s\n**Cause:** process\n\n## Assertions\n- VAL-HELLO-001: UNVERIFIED — the base run was refused\n- VAL-HELLO-002: PASS — x\n\n## Issues\n- [amendment] the ticket promises more than its lines\n' "$c1" > $m/verdicts/01-hello-code.md
+rc=0; out="$(bash scripts/factory/collect.sh demo 2>&1)" || rc=$?
+[ "$rc" = 0 ] && grep -q 'asks to amend the contract: escalated' <<<"$out" && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] \
+  && t "a review asking to amend with no FAIL line escalates, and collect.sh still ends well (add-example-908)" || fail "amendment without FAIL" "rc=$rc $out"
+bash scripts/factory/reset-ticket.sh demo 01-hello --review "ticket narrowed" >"$work/rr.log" 2>&1
+rm -f $m/state/01-hello.not-run-verdict.md
 # P25 (1): a review run that leaves no file is not a verdict: back to review once, then escalated.
 out="$(bash scripts/factory/collect.sh demo)"
 grep -q '01-hello-code.md .*no verdict file at /.*/verdicts/01-hello-code.md: the review run left none' <<<"$out" && [ ! -f $m/state/01-hello.stuck ] \
