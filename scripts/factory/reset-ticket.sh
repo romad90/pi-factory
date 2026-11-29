@@ -46,7 +46,8 @@ if [ "${3:-}" = "--review" ]; then
   if [ -f "$q" ] && grep -q "^\*\*Ticket:\*\* $ticket\$" "$q"; then
     if git ls-files --error-unmatch -- "$q" >/dev/null 2>&1; then git rm -q -- "$q"; else rm -f -- "$q"; fi
   fi
-  decision_log "$feature" "$ticket" rereview "review the integrated ticket again, no rebuild" "$why"
+  # FACTORY_DECISION_WHO: next.sh, when it sends a ticket back by itself after an amendment.
+  decision_log "$feature" "$ticket" rereview "review the integrated ticket again, no rebuild" "$why" ticket "${FACTORY_DECISION_WHO:-}"
   git add -A -- "$dir"
   git commit -q -m "chore($feature): review $ticket again" -m "Factory-Script: reset-ticket" -- "$dir"
   echo "$ticket goes back to review, its integration kept: $(git rev-parse --short HEAD). The old verdict is in state/$ticket.superseded-verdict.md."

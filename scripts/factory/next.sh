@@ -337,6 +337,20 @@ if [ ${#T_HAND[@]} -gt 0 ]; then
   step hand "human: ${T_HAND[*]} change(s) only paths reserved for people ($(for n in "${T_HAND[@]}"; do sed -n 's/^\*\*Files:\*\* //p' "$dir/state/$n.by-hand"; done | paste -sd';' - | sed 's/;/; /g')). Make the change, commit it, then ${cmds%; }."
 fi
 if [ ${#T_ESCALATE[@]} -gt 0 ]; then
+  # examples-passwd-v3: the reviewer asked for an amendment, the person
+  # amended, the contract wave applied it, and the lead stopped again for the
+  # /factory-rereview the stuck file itself names. An amendment written after
+  # that stuck file is the person's answer: the review runs again by itself.
+  # Once: the next stuck file would be newer than the amendment.
+  for n in "${T_ESCALATE[@]}"; do
+    grep -qs '^the reviewer says the contract must change' "$dir/state/$n.stuck" || continue
+    for a in "$dir"/amendments/*.md; do
+      [ -f "$a" ] && [ "$a" -nt "$dir/state/$n.stuck" ] || continue
+      FACTORY_DECISION_WHO="factory (amended contract)" bash "$here/reset-ticket.sh" "$feature" "$n" --review \
+        "the contract was amended after this review asked for it (amendments/$(basename "$a"))" >/dev/null 2>&1 \
+        && exec bash "$0" "$feature"
+    done
+  done
   # D158: a stuck ticket didn't fail its rounds (it may be at round 0); its file says why.
   why=""; for n in "${T_ESCALATE[@]}"; do
     if [ -f "$dir/state/$n.stuck" ]; then why+="$n is stuck: $(head -1 "$dir/state/$n.stuck") (state/$n.stuck). "
