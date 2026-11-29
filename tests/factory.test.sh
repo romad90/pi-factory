@@ -150,7 +150,7 @@ bash "$root/scripts/factory/install-into.sh" "$repo2/kid" --no-branch --ci child
 grep -q "old factory rules" "$repo2/kid/AGENTS.md" && ! grep -q "docs/agents/factory.md" "$repo2/kid/AGENTS.md" && grep -q "older install" "$work/install4.log" \
   && t "an old full factory section is left alone, with a note to replace it" || fail "old AGENTS section" "$(cat "$repo2/kid/AGENTS.md")"
 ci="$repo2/kid/.factory/ci/factory.gitlab-ci.yml"
-[ "$(grep -c 'parent_pipeline" && \$FACTORY_MR_TARGET$' "$ci")" = 4 ] && ! grep -q 'merge_request_event' "$ci" && grep -q 'strategy: depend' "$ci" \
+[ "$(grep -c 'parent_pipeline" && \$FACTORY_MR_TARGET$' "$ci")" = 3 ] && ! grep -q 'merge_request_event' "$ci" && grep -q 'strategy: depend' "$ci" \
   && grep -q 'FACTORY_MR_LABELS' "$root/scripts/factory/gate.sh" \
   && t "--ci child: jobs run in the child pipeline the parent starts, with the MR passed down" || fail "child CI" "$(head -40 "$ci")"
 git add -A; git commit -q -m "chore: models"; base0="$(git rev-parse HEAD)"
