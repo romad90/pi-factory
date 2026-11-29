@@ -389,6 +389,8 @@ cb="$(bash scripts/factory/brief.sh contract-critic demo)"; ab="$(bash scripts/f
 grep -q 'This is critic round 2 of 2\.' <<<"$cb" && grep -q 'From round 2 on, a wrong change that nobody wrote or saw is only imagined' <<<"$cb" \
   && grep -q 'Apply every \[blocking\] finding of the critique yourself' <<<"$ab" \
   && t "the critic's brief carries its round and the round-2 rule; the author's says to apply the findings (D140)" || fail "round briefs" "$cb"
+grep -q "Write no assertion about the MR's text" <<<"$ab" && grep -q "an assertion about the MR's text" <<<"$cb" \
+  && t "both contract briefs refuse an assertion about the MR's text: no reviewer can check it at a ticket's commit (page-event-921)" || fail "mr assertion briefs" "$ab $cb"
 touch $m/workflows/20260101-000001-contract.js
 out="$(bash scripts/factory/next.sh demo 2>&1)"
 [ "$(head -1 <<<"$out")" = "STEP: approve" ] && grep -q 'The critic used its 2 rounds and still lists \[blocking\] findings' <<<"$out" \

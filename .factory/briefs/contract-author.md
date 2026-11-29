@@ -7,3 +7,4 @@ If the intent is refactor: keep the spec's `## Frozen tests` section, write one 
 If .scratch/{{FEATURE}}/investigation.md exists (D99), its approved "## Conclusion" is input: each line of "### Assertions for the fix" becomes an assertion about this repo's behavior toward its callers, and the reproduction ticket's test is the evidence of the first. Assert nothing about the context repos: they change through their own teams.
 Check every file, command or option an assertion names: ls, find, grep, or the tool's own files under node_modules. An assertion about a file the change creates says so. Mark what you can't check "(unchecked)".
 Edit only .scratch/{{FEATURE}}/spec.md. Leave the approval line to the human.
+Write no assertion about the MR's text, a release note, or anything else that exists only after the reviews. A reviewer judges each ticket at its commit and can't check it. A fact the MR must carry (a breaking change) stays in the spec's own text.
