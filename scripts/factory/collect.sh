@@ -99,6 +99,19 @@ for v in "$dir"/verdicts/*-code.md; do
      && { [ "$n" -eq 0 ] || ! cmp -s "$v" "${v%.md}.r$n.md"; }; then
     read -r vp vf vu < <(verdict_evidence_counts "$v")
     proc=""; [ "$(verdict_field "$v" Cause)" != process ] || proc=1
+    # request-after-unbind-961: the reviewer failed two assertions and wrote an
+    # [amendment] naming both (the contract described today's behaviour
+    # wrongly). The FAIL counted as a code failure: two more builds and one
+    # more review before the worker asked a person. When every failed
+    # assertion is named in an [amendment], no patch can pass: same path as D158.
+    if [ -z "$proc" ] && [ "$vf" -gt 0 ]; then
+      amended="$(grep -E '^- \[amendment\]' "$v" || true)"
+      failed="$(grep -oE '^- [A-Z]+-[A-Z0-9-]+: FAIL' "$v" | sed 's/^- //; s/: FAIL$//' || true)"
+      if [ -n "$amended" ] && [ -n "$failed" ]; then
+        proc=1
+        while IFS= read -r id; do grep -qw -- "$id" <<<"$amended" || proc=""; done <<<"$failed"
+      fi
+    fi
     if { [ "$vf" -eq 0 ] && [ "$vu" -gt "$vp" ]; } || [ -n "$proc" ]; then
       nr="$dir/state/$ticket.not-run"; k=$(( $(cat "$nr" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$nr"
       mv "$v" "$dir/state/$ticket.not-run-verdict.md"
