@@ -804,6 +804,15 @@ grep -q 'asks to amend the contract: escalated' <<<"$out" && grep -q 'VAL-HELLO-
   && t "a FAIL whose failed assertions are all named in an [amendment] escalates at once, not a build round (request-after-unbind-961)" || fail "amendment on failed assertions" "$out"
 bash scripts/factory/reset-ticket.sh demo 01-hello --review "contract amended" >"$work/rr.log" 2>&1
 rm -f $m/state/01-hello.not-run-verdict.md
+# request-after-unbind-961: a run that died after a review wave left a verdict
+# written and not recorded. The scripted lead had no case for STEP: collect.
+printf '# Verdict: 01-hello\n**Result:** FAIL\n**Commit:** %s\n**Cause:** process\n\n## Assertions\n- VAL-HELLO-001: UNVERIFIED — the base run was refused\n- VAL-HELLO-002: PASS — x\n\n## Issues\n- [amendment] the ticket promises more than its lines\n' "$c1" > $m/verdicts/01-hello-code.md
+[ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: collect" ] || fail "a written verdict gives STEP: collect" "$(bash scripts/factory/next.sh demo 2>&1 | head -3)"
+out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=/bin/false bash scripts/factory/run.sh demo --no-preflight --max-steps 1 2>&1)" || true
+grep -q 'step 1: collect' <<<"$out" && grep -q 'asks to amend the contract: escalated' <<<"$out" && ! grep -q "unknown step" <<<"$out" \
+  && t "the scripted lead records a verdict a dead run left behind (STEP: collect), not 'unknown step' (request-after-unbind-961)" || fail "run.sh collect" "$out"
+bash scripts/factory/reset-ticket.sh demo 01-hello --review "ticket narrowed" >"$work/rr.log" 2>&1
+rm -f $m/state/01-hello.not-run-verdict.md
 # P25 (1): a review run that leaves no file is not a verdict: back to review once, then escalated.
 out="$(bash scripts/factory/collect.sh demo)"
 grep -q '01-hello-code.md .*no verdict file at /.*/verdicts/01-hello-code.md: the review run left none' <<<"$out" && [ ! -f $m/state/01-hello.stuck ] \
