@@ -796,6 +796,14 @@ nx="$(bash scripts/factory/next.sh demo 2>&1)"
   && t "an amendment written after a review asked for one sends the ticket back to review, logged as the factory's (examples-passwd-v3)" || fail "rereview after amendment" "$nx $(tail -2 $m/decisions.tsv)"
 git rm -rq -- $m/amendments && git commit -q -m "test: drop the amendment" -- $m/amendments
 rm -f $m/state/01-hello.not-run-verdict.md
+# request-after-unbind-961: a code FAIL whose every failed assertion is named
+# in an [amendment]. It counted as a build round, twice, before a person saw it.
+printf '# Verdict: 01-hello\n**Result:** FAIL\n**Commit:** %s\n**Cause:** code\n\n## Assertions\n- VAL-HELLO-001: FAIL — the first callback gets an error\n- VAL-HELLO-002: PASS — x\n\n## Issues\n- [blocking] VAL-HELLO-001: the test expects the error\n- [amendment] VAL-HELLO-001 conflicts with the edits the ticket allows\n' "$c1" > $m/verdicts/01-hello-code.md
+out="$(bash scripts/factory/collect.sh demo 2>&1)"
+grep -q 'asks to amend the contract: escalated' <<<"$out" && grep -q 'VAL-HELLO-001 conflicts' $m/state/01-hello.stuck && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] \
+  && t "a FAIL whose failed assertions are all named in an [amendment] escalates at once, not a build round (request-after-unbind-961)" || fail "amendment on failed assertions" "$out"
+bash scripts/factory/reset-ticket.sh demo 01-hello --review "contract amended" >"$work/rr.log" 2>&1
+rm -f $m/state/01-hello.not-run-verdict.md
 # P25 (1): a review run that leaves no file is not a verdict: back to review once, then escalated.
 out="$(bash scripts/factory/collect.sh demo)"
 grep -q '01-hello-code.md .*no verdict file at /.*/verdicts/01-hello-code.md: the review run left none' <<<"$out" && [ ! -f $m/state/01-hello.stuck ] \
