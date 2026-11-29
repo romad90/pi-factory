@@ -89,6 +89,7 @@ The nightly loop keeps fixing factory bugs from the records (its backlog is in t
 | P30 gate yield, P32 hand touches as events | early: they are the measure the rest waits on; the hand-commit count is fixed first |
 | P34 drift report (was C10) | early for mission drift: two stale values are on the gym's master |
 | P29 ticket scope check | 10 flags |
+| P35 before and after | evidence in hand (about half of review runs compare by hand); step 1 is the next build |
 | P31 scripted install | steps 1 and 2 built for npm (D140); the clean-copy proof and audit wait on a dependency mission that needs them |
 | P23 seeded-fault bench (with X2) | 3 more missions |
 | P20 token budget | a mission that stops on a token limit |
