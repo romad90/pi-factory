@@ -1239,6 +1239,9 @@ printf 'Role: factory-worker.\n\nbrief-id: 6666666666aa\n\nTask: mission other, 
 out="$(FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect demo)"
 [ ! -e "$adir/r6oth_factory-worker" ] && grep -q '1 run(s) of another mission ignored' <<<"$out" \
   && t "archive collect leaves out a run of this checkout whose brief names another mission (D155)" || fail "archive other mission" "$out $(ls "$adir")"
+FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null
+! grep -q r6oth $m/usage.tsv && grep -q r1abc $m/usage.tsv \
+  && t "usage.sh leaves out a run whose brief names another mission, and keeps a run with no brief (batch 2026-11-28)" || fail "usage other mission" "$(cat $m/usage.tsv)"
 r5="$adir/r5mov_factory-worker"; mkdir -p "$r5"
 printf '{"run":"r5mov","agent":"factory-worker","briefId":"5555555555aa","start":"2026-01-01T00:00:00.000Z","durationMs":1000,"calls":0}' > "$r5/run.json"
 printf 'Role: factory-worker.\n\nbrief-id: 5555555555aa\n\nTask: mission other, ticket 01-x, base commit abc123.\n' > "$r5/brief.md"
