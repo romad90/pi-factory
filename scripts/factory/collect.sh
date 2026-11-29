@@ -106,15 +106,17 @@ for v in "$dir"/verdicts/*-code.md; do
       # D158: a reviewer's [amendment] says the contract asks what no code can
       # give (bind-req-dn-944: a handler must run where frozen routing never
       # calls one). Reviewing again can't change that: escalate at once.
+      # The greps below may match nothing (add-example-908: an [amendment]
+      # with no FAIL line ended collect.sh here, and run.sh said it failed).
       amend="$(grep -E '^- \[amendment\]' "$dir/state/$ticket.not-run-verdict.md" | head -4 || true)"
       if [ -n "$amend" ]; then
         { printf 'the reviewer says the contract must change before any code can pass; amend it (/factory-amend), then /factory-rereview:\n%s\n' "$amend"
-          grep -E '^- [A-Z]+-[A-Z0-9-]+: FAIL' "$dir/state/$ticket.not-run-verdict.md" | head -4; } > "$dir/state/$ticket.stuck"
+          grep -E '^- [A-Z]+-[A-Z0-9-]+: FAIL' "$dir/state/$ticket.not-run-verdict.md" | head -4 || true; } > "$dir/state/$ticket.stuck"
         printf '  %-40s asks to amend the contract: escalated, see state/%s.stuck\n' "$(basename "$v")" "$ticket"
       elif [ "$k" -ge 2 ]; then
         { printf 'two reviews in a row judged too little (no assertion failed, most unverified); the reviewer said:\n'
-          sed -n '/^## Assertions/,/^## [^A]/p' "$dir/state/$ticket.not-run-verdict.md" | grep -E '^- ' | head -8
-          grep -E '^- \[(blocking|process)\]' "$dir/state/$ticket.not-run-verdict.md" | head -4; } > "$dir/state/$ticket.stuck"
+          sed -n '/^## Assertions/,/^## [^A]/p' "$dir/state/$ticket.not-run-verdict.md" | grep -E '^- ' | head -8 || true
+          grep -E '^- \[(blocking|process)\]' "$dir/state/$ticket.not-run-verdict.md" | head -4 || true; } > "$dir/state/$ticket.stuck"
         printf '  %-40s judged too little again: escalated, see state/%s.stuck\n' "$(basename "$v")" "$ticket"
       else
         why="judged too little ($vp pass, 0 fail, $vu unverified)"; [ -z "$proc" ] || why="failed on the process, not the code (**Cause:** process)"
