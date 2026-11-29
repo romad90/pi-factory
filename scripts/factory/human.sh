@@ -275,7 +275,7 @@ case "$cmd" in
     named="$(ticket_files "$tf")"
     [ -n "$named" ] || die "$tk names no file in backticks, so no commit can be matched to it: name its files in the ticket, then run this again"
     hit="$(git show --name-only --relative --format= "$commit" | grep -Fx -f <(printf '%s\n' "$named") | paste -sd, - | sed 's/,/, /g' || true)"
-    [ -n "$hit" ] || die "commit $c touches none of the files $tk names ($(paste -sd' ' <<<"$named")): commit the ticket's change, then run this (or name that commit)"
+    [ -n "$hit" ] || die "commit $c touches none of the files $tk names ($(paste -sd' ' - <<<"$named")): commit the ticket's change, then run this (or name that commit)"
     mkdir -p "$dir/state"
     git rev-parse "$commit" > "$dir/state/$tk.integrated"
     [ -f "$dir/state/$tk.by-hand" ] || printf '**Files:** %s\n**Why:** delivered by hand (human.sh deliver)\n' "$hit" > "$dir/state/$tk.by-hand"

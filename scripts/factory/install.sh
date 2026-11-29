@@ -21,7 +21,7 @@ if grep -q $'\tdeps\t' "$dir/decisions.tsv" 2>/dev/null; then echo "Dependencies
 # Paths relative to this project (a monorepo folder), unquoted: ls-files, not status.
 changed() { git ls-files --modified --others --exclude-standard | grep -E "$DEPS_FILES_RE" || true; }
 dirty="$(changed)"
-[ -z "$dirty" ] || die "uncommitted changes to $(paste -sd' ' <<<"$dirty"): commit or discard them first"
+[ -z "$dirty" ] || die "uncommitted changes to $(paste -sd' ' - <<<"$dirty"): commit or discard them first"
 
 # Only what the spec names: npm's save flags and name@version, nothing a shell
 # would read. The spec is a person's (or a trigger's) words, never an agent's.
@@ -42,8 +42,8 @@ files="$(changed | sort -u)"
 [ -n "$files" ] || die "the install changed no manifest or lockfile: is the version already there?"
 mapfile -t fl <<<"$files"
 git add -- "${fl[@]}"
-git commit -q --author="$FACTORY_AUTHOR" -m "build($feature): $(paste -sd';' <<<"$cmds" | sed 's/;/; /g')" -m "Factory-Script: install" -- "${fl[@]}"
-c="$(git rev-parse --short HEAD)"; list="$(paste -sd, <<<"$files" | sed 's/,/, /g')"
-decision_log "$feature" - deps "Dependencies installed by the factory (D140)" "commit $c: $list — $(paste -sd';' <<<"$cmds" | sed 's/;/; /g') (--ignore-scripts)" mission "factory (auto)"
+git commit -q --author="$FACTORY_AUTHOR" -m "build($feature): $(paste -sd';' - <<<"$cmds" | sed 's/;/; /g')" -m "Factory-Script: install" -- "${fl[@]}"
+c="$(git rev-parse --short HEAD)"; list="$(paste -sd, - <<<"$files" | sed 's/,/, /g')"
+decision_log "$feature" - deps "Dependencies installed by the factory (D140)" "commit $c: $list — $(paste -sd';' - <<<"$cmds" | sed 's/;/; /g') (--ignore-scripts)" mission "factory (auto)"
 bash "$here/checkpoint.sh" "$feature" >/dev/null
 echo "Installed and committed in $c ($list). Reviewers count these files as delivered (D124); test-on-base skips a base older than $c."
