@@ -386,6 +386,8 @@ Pick models, thinking levels and factory changes on your own tickets, not on pub
 
 Replays cost tokens: a suite of 10 cases × 3 configurations is 30 worker runs. Run it before changing a model or a brief, not after every mission.
 
+Every other `FACTORY_*` setting, with its default and when to set it: [docs/settings.md](docs/settings.md).
+
 ## 14. Where things live
 
 ```
