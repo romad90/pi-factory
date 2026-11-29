@@ -252,6 +252,10 @@ export function stripHeredocs(cmd) {
 // (`RUN=$(mktemp -d "$TMP/copies/x-XXXXXX")` is under $TMP), else in the temp
 // folder. E75: a cd to a variable the command set is a cd to its value
 // (`cd "$copy" && npm test > ../../x.log`). Another $(...) stays unknown.
+// E80: `run=$(cat .scratch/m/tmp/x-current)` is that file's one line, read
+// now, when the file is under the working folder's .scratch/ and only plain
+// assignments come before it (a command placed earlier could rewrite the
+// file). The value is then judged like any other path.
 export function resolveTargets(cmd, cwd = process.cwd()) {
   const vars = { TMPDIR: tmpdir(), PWD: cwd };
   const sub = (t) => t.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (all, n) => (Object.hasOwn(vars, n) ? vars[n] : all));
@@ -269,8 +273,17 @@ export function resolveTargets(cmd, cwd = process.cwd()) {
     return join(dir ? sub(dir) : tmpdir(), "mktemp");
   };
   const expand = (t) => sub(t.replace(/\$\(mktemp\b([^)]*)\)/g, (all, args) => mktemp(args)));
-  for (const m of String(cmd).matchAll(/(?:^|[;&|\n(]|\s)([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*)"|'([^']*)'|(\$\(mktemp\b[^()]*\))|([^\s;&|'"()]+))/g)) {
-    vars[m[1]] = m[3] ?? expand(m[2] ?? m[4] ?? m[5] ?? "");
+  const ONLY_ASSIGNMENTS = /^(?:\s*[A-Za-z_][A-Za-z0-9_]*=(?:"[^"`(]*"|'[^']*'|[^\s;&|()`$'"]*)\s*[;\n])*\s*$/;
+  const catFile = (arg, before) => {
+    const w = arg.trim().match(/^(?:"([^"]*)"|'([^']*)'|([^\s"']+))$/);
+    if (!w || !ONLY_ASSIGNMENTS.test(before)) return null;
+    const abs = resolve(cwd, sub(w[1] ?? w[2] ?? w[3]));
+    if (!abs.startsWith(join(cwd, ".scratch") + "/")) return null;
+    try { const v = readFileSync(abs, "utf8").trim(); return /^[^\s$`]+$/.test(v) ? v : null; } catch { return null; }
+  };
+  for (const m of String(cmd).matchAll(/(?:^|[;&|\n(]|\s)([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*)"|'([^']*)'|(\$\(mktemp\b[^()]*\))|\$\(cat\s([^()]*)\)(?=[\s;&|)]|$)|([^\s;&|'"()]+))/g)) {
+    const read = m[5] == null ? null : catFile(m[5], String(cmd).slice(0, m.index));
+    vars[m[1]] = m[3] ?? read ?? expand(m[2] ?? m[4] ?? (m[5] == null ? m[6] : "$") ?? "");
   }
   return String(cmd)
     .replace(/(\d?(?:>>?|>\|)\s*|\btee\s+(?:-a\s+)?|(?:^|[;&|\n(]\s*)(?:cd|pushd)\s+)(["'])([^"'\n]*)\2/g, (all, op, _q, t) => (/\s/.test(t) ? all : op + expand(t)))
