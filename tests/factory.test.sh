@@ -777,7 +777,16 @@ printf '# Verdict: 01-hello\n**Result:** FAIL\n**Commit:** %s\n**Cause:** proces
 rc=0; out="$(bash scripts/factory/collect.sh demo 2>&1)" || rc=$?
 [ "$rc" = 0 ] && grep -q 'asks to amend the contract: escalated' <<<"$out" && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] \
   && t "a review asking to amend with no FAIL line escalates, and collect.sh still ends well (add-example-908)" || fail "amendment without FAIL" "rc=$rc $out"
-bash scripts/factory/reset-ticket.sh demo 01-hello --review "ticket narrowed" >"$work/rr.log" 2>&1
+# examples-passwd-v3: the person amended what the reviewer asked, the contract
+# wave applied it, and the lead stopped again for the rereview. An amendment
+# newer than the stuck file sends the ticket back to review by itself.
+mkdir -p $m/amendments; printf '# Amendment request\n**Status:** sent 2026-01-01\n**Spec at send:** 000000000000\n\nnarrow the ticket\n' > $m/amendments/20260101-000000.md
+touch -t 203001010000 $m/amendments/20260101-000000.md
+nx="$(bash scripts/factory/next.sh demo 2>&1)"
+[ "$(head -1 <<<"$nx")" = "STEP: review" ] && [ ! -f $m/state/01-hello.stuck ] \
+  && tail -1 $m/decisions.tsv | grep -q $'\trereview\t.*amendments/20260101-000000.md.*\tfactory (amended contract)\t' \
+  && t "an amendment written after a review asked for one sends the ticket back to review, logged as the factory's (examples-passwd-v3)" || fail "rereview after amendment" "$nx $(tail -2 $m/decisions.tsv)"
+git rm -rq -- $m/amendments && git commit -q -m "test: drop the amendment" -- $m/amendments
 rm -f $m/state/01-hello.not-run-verdict.md
 # P25 (1): a review run that leaves no file is not a verdict: back to review once, then escalated.
 out="$(bash scripts/factory/collect.sh demo)"
