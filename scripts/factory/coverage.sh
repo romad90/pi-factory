@@ -31,6 +31,13 @@ for t in "${tickets[@]}"; do
   # P3: a path the ticket names exists here, or the ticket says the change
   # creates it (new, create, add, rename on its line). deps-node-22's writer
   # stated a test file under lib/ that never existed.
+  # request-after-unbind-961: the ticket said "new `test/x.test.js`" on one
+  # line, and an assertion copied from the contract named the same file on
+  # another, with no such word. A path the ticket says it creates anywhere is
+  # not missing on its other lines.
+  pathre='`[A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_.-]+\.[A-Za-z0-9]+`'
+  made="$(sed '/^## Covers/,$d' "$t" | grep -iwE '(new|creates?|created|creating|adds?|added|renames?|renamed|generates?|generated|writes?|written)' \
+    | grep -oE "$pathre" | tr -d '`' | sed 's|^\./||' || true)"
   while IFS= read -r line; do
     while IFS= read -r p; do
       [ -n "$p" ] || continue
@@ -38,10 +45,10 @@ for t in "${tickets[@]}"; do
       [ -e "$p" ] && continue
       case "$p" in "$FACTORY_DIR"/*) continue ;; esac              # mission records, written as the mission runs
       git check-ignore -q -- "$p" 2>/dev/null && continue          # outputs (coverage/, .tap/): generated, never committed
-      grep -qiwE '(new|creates?|created|creating|adds?|added|renames?|renamed|generates?|generated|writes?|written)' <<<"$line" && continue
+      grep -qxF -- "$p" <<<"$made" && continue
       echo "VIOLATION  $name: names \`$p\`, which does not exist here; check it, or say the change creates it"
       violations=$((violations + 1))
-    done < <(grep -oE '`[A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_.-]+\.[A-Za-z0-9]+`' <<<"$line" | tr -d '`')
+    done < <(grep -oE "$pathre" <<<"$line" | tr -d '`')
   done < <(sed '/^## Covers/,$d' "$t")
 
   if [ -z "$covers" ]; then
