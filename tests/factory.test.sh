@@ -3,19 +3,37 @@
 # factory into a throwaway repo, then plays a mission by writing the files
 # agents would write, and checks every STEP, gate and record on the way.
 #
-# Usage: bash tests/factory.test.sh        (needs bash, git, node)
+# Usage: bash tests/factory.test.sh        (needs bash 4 or later, git, node, perl)
+#        KEEP_GOING=1 bash tests/factory.test.sh   count failures and go on
+# Runs on Linux and macOS with their own sed, grep and paste: no GNU-only call.
 set -euo pipefail
 export FACTORY_COLLECT_WAIT=0   # P25: collect waits for late verdicts; tests write theirs first
 export FACTORY_MISSION_BRANCHES=0   # D116: the demo missions stay on one branch; the D116 checks turn it on
 root="$(cd "$(dirname "$0")/.." && pwd)"
-work="$(mktemp -d)"; [ -n "${KEEP:-}" ] || trap 'rm -rf "$work"' EXIT
+# The physical path: on macOS the temp folder is behind a symlink (/var), and
+# the factory compares folders by their physical paths.
+work="$(mktemp -d)"; work="$(cd "$work" && pwd -P)"; [ -n "${KEEP:-}" ] || trap 'rm -rf "$work"' EXIT
 export FACTORY_NOTIFY=0 GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=t@t
 export PI_CODING_AGENT_DIR="$work/pi-agent"   # never this machine's Pi providers (D79)
+# Never this machine's ~/.pi-factory either: a developer's models.json gave the
+# agents real models, and "onboard from a mirror" expected none.
+export HOME="$work/no-home"; mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
 
-pass=0
+# macOS has no timeout(1): the same call with perl's alarm (the command dies of SIGALRM).
+# macOS has no setsid(1): perl starts the command in a session of its own.
+command -v setsid >/dev/null 2>&1 || setsid() { perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "$!\n"' "$@"; }
+# touch_ago <seconds> <file>: set the file's time that far back (GNU touch -d "@N" has no BSD form).
+touch_ago() { perl -e 'my $t = time - shift; utime $t, $t, @ARGV' "$@"; }
+# perms <file>: its permission string, as ls prints it (GNU stat -c %A has no BSD form).
+perms() { ls -ld "$1" | cut -c1-10; }
+command -v timeout >/dev/null 2>&1 || timeout() { perl -e 'alarm shift; exec @ARGV or die "$!\n"' "$@"; }
+
+# KEEP_GOING=1: a failed check is counted and the suite goes on, to see every
+# failure of a run at once. Later checks may fail because an earlier one did.
+pass=0; fails=0
 t()      { printf '  ✓ %s\n' "$1"; pass=$((pass + 1)); }
-fail()   { printf '  ✗ %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/      /'; exit 1; }
+fail()   { printf '  ✗ %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/      /'; fails=$((fails + 1)); [ -n "${KEEP_GOING:-}" ] || exit 1; }
 expect_step() {                           # <code> <label>
   local out; out="$(bash scripts/factory/next.sh demo 2>&1 || true)"
   [ "$(head -1 <<<"$out")" = "STEP: $1" ] && t "$2 → STEP: $1" || fail "$2: expected STEP: $1" "$out"
@@ -602,7 +620,7 @@ tb() { printf '# t\n## Blocked by\n%b\n## Notes\n12\n' "$1" > "$work/tb.md"; bas
 [ -z "$(tb 'None. It needs the hand commit: package.json line 35 still holds ^5.1.1')" ] && [ -z "$(tb 'It needs package.json line 35.')" ] \
   && [ "$(tb '01, #2 and 03-slug')" = 01,02,03 ] && [ "$(tb '- 04: the parser\n1. `05-x`')" = 04,05 ] \
   && t "Blocked by: None, or a number in prose, is no blocker; 01, #2, 03-slug and list items are (get-port-7)" || fail "ticket_blockers" "$(tb 'It needs line 35.')|$(tb '- 04: the parser\n1. `05-x`')"
-cp $m/issues/02-count.md "$work/02-count.md"; sed -i 's/^01$/01\n- 35: the parser/' $m/issues/02-count.md
+cp $m/issues/02-count.md "$work/02-count.md"; perl -pi -e 's/^01$/01\n- 35: the parser/' $m/issues/02-count.md
 mt="$(bash -c '. scripts/factory/lib.sh; compute_ticket_state demo; echo "${T_MISSING[02-count]:-}|${T_BLOCKED[*]}"')"
 cp "$work/02-count.md" $m/issues/02-count.md
 [ "$mt" = "35|02-count" ] && t "a blocker naming a ticket that doesn't exist is reported as missing, not as a cycle (get-port-7)" || fail "missing blocker" "$mt"
@@ -1100,7 +1118,7 @@ grep -q '^## After the merge' "$saved" && grep -q '^- \[ \] @lead src/op.ts:145:
   && ! grep -q -e 'LGTM' -e 'thanks' -e '(note 1)' "$saved" && grep -q 'Reverts of the merged change: [0-9a-f]\{8\} "Revert the change"' "$saved" \
   && grep -q 'merged on 2026-11-02 by lead' "$saved" && grep -q '1 review comment(s) to label' <<<"$out" \
   && t "retro close: human review comments as candidate misses (no system, bot or author notes), reverts found, appended to the private retro" || fail "retro close" "$out"$'\n'"$(cat "$saved")"
-sed -i 's/^- \[ \] @lead/- [miss] @lead/; s/^- none recorded/- types: inferred return type widened, caught by the API report after validation/' "$saved"
+sed -i.bak 's/^- \[ \] @lead/- [miss] @lead/; s/^- none recorded/- types: inferred return type widened, caught by the API report after validation/' "$saved" && rm -f "$saved.bak"
 PATH="$work/glab2:$PATH" FACTORY_DATA_DIR="$rdata" FACTORY_MR_URL=https://gitlab.example/g/p/-/merge_requests/9 bash scripts/factory/retro.sh close demo >/dev/null 2>&1
 lout="$(HOME="$work/lhome" FACTORY_DATA_DIR="$rdata" node scripts/factory/learn.mjs --raw 2>&1)"
 [ "$(grep -c '^## After the merge' "$saved")" = 1 ] && grep -q '^- \[miss\] @lead' "$saved" && grep -q '^- types: inferred' "$saved" \
@@ -1191,7 +1209,7 @@ process.exit(r.calls === 1 && run && run.role === "worker" && run.calls === 1 &&
 printf '{"model":"gw/author-1","usage":{"input":1000,"output":100,"cost":0,"turns":3},"durationMs":30000,"cwd":"%s"}' "$(git rev-parse --show-toplevel)" > "$work/usage/run/c9ctr_factory-contract-author_meta.json"
 printf '{"type":"tool","name":"read","args":"spec.md"}\n' > "$work/usage/run/c9ctr_factory-contract-author_transcript.jsonl"
 touch -r "$m/spec.md" "$work/spec.mtime"; touch "$m/spec.md"   # the amendment's rewrite, after the run
-touch -d "@$(( $(date +%s) - 5 ))" "$work/usage/run/c9ctr_factory-contract-author_meta.json"
+touch_ago 5 "$work/usage/run/c9ctr_factory-contract-author_meta.json"
 out="$(FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect demo)"
 [ -f "$(dirname "$arch")/c9ctr_factory-contract-author/run.json" ] \
   && t "archive: a contract run before an amendment's rewrite of spec.md is still archived (F10)" || fail "archive contract run" "$out / $(ls "$(dirname "$arch")")"
@@ -1199,7 +1217,7 @@ out="$(FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect 
 # contract run and the ticket writer finished before the last spec.md write.
 mkdir -p "$work/usage/other"
 printf '{"model":"gw/author-1","usage":{"input":5,"output":1,"cost":0,"turns":1},"durationMs":1000,"cwd":"/elsewhere/clone"}' > "$work/usage/other/f0rgn_factory-contract-author_meta.json"
-touch -d "@$(( $(date +%s) - 5 ))" "$work/usage/other/f0rgn_factory-contract-author_meta.json"
+touch_ago 5 "$work/usage/other/f0rgn_factory-contract-author_meta.json"
 FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null
 grep -q 'c9ctr' $m/usage.tsv && ! grep -q 'f0rgn' $m/usage.tsv \
   && t "usage: a contract run before an amendment's rewrite of spec.md is counted; another clone's run is not (search-attrs-case)" || fail "usage contract run" "$(cat $m/usage.tsv)"
@@ -1802,7 +1820,7 @@ process.exit(ok ? 0 : 1);' "$work/status.json" && t "status.sh --json: the step 
 # never a "quiet" card (eslint-10: two for runs done 87 minutes earlier).
 rd="$work/runs/r-done"; mkdir -p "$rd"
 printf 'Mission demo\nfactory-contract-critic\n[tool] read spec.md\nWrote the critique.\n```json\n{"reviewFindings": ["blocking: a"], "manualNotes": "n"}\n```\n' > "$rd/output-1.log"
-touch -d '-90 minutes' "$rd/output-1.log" 2>/dev/null || touch -t "$(date -v-90M +%Y%m%d%H%M 2>/dev/null)" "$rd/output-1.log"
+touch_ago 5400 "$rd/output-1.log"
 FACTORY_RUN_DIRS="$work/runs" bash scripts/factory/status.sh demo --json > "$work/status2.json" || fail "status.sh runs" "$(cat "$work/status2.json")"
 node -e '
 const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).missions[0]; const w = m.workers[0] || {};
@@ -1964,7 +1982,7 @@ tob_int refactor pins || fail "tob refactor ok" "$(cat "$work/tob.log")"
 if tob_int refactor wrong; then fail "refactor: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 t "refactor: new tests must pass on the code before the refactor"
 tob_int feature pins 02-b && grep -q 'skipped by the ticket (the fixture regenerates a snapshot)' "$work/tob.log" \
-  && grep -qP '\t02-b\ttest-on-base\t.*\tYes: the fixture regenerates a snapshot\t' .scratch/tob-feature/decisions.tsv \
+  && grep -qE $'\t02-b\ttest-on-base\t.*\tYes: the fixture regenerates a snapshot\t' .scratch/tob-feature/decisions.tsv \
   && t "a ticket can opt out with a reason, recorded as a decision" || fail "tob opt-out" "$(cat "$work/tob.log" .scratch/tob-feature/decisions.tsv 2>&1)"
 git reset -q --hard "$tobbase"
 out="$(bash scripts/factory/test-on-base.sh tob-feature 01-a "$work/tob-pins.patch" "$tobbase")" && fail "test-on-base.sh must exit 1 on a mismatch" "$out"
@@ -2176,7 +2194,7 @@ echo "$out" | grep -q 'more than 0 steps' && t "run.sh: a step budget stops a lo
 # error-codes-970: run.sh stopped at "unknown step 'verify'"; its human steps are next.sh's list now.
 cp $r/spec.md "$work/runner-spec.md"; printf '\n## Done when\n\n`false`\n' >> $r/spec.md; bash scripts/factory/checkpoint.sh runner >/dev/null
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh verify-failed" "$out"
-vfail="$out"; sed -i 's/^`false`$/`true`/' $r/spec.md; rm -f $r/verify.md; bash scripts/factory/checkpoint.sh runner >/dev/null
+vfail="$out"; sed -i.bak 's/^`false`$/`true`/' $r/spec.md && rm -f $r/spec.md.bak; rm -f $r/verify.md; bash scripts/factory/checkpoint.sh runner >/dev/null
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh verify" "$out"
 grep -q 'run: step 1: verify' <<<"$vfail" && grep -q 'WAITING: human (verify-failed)' <<<"$vfail" \
   && grep -q 'run: step 1: verify' <<<"$out" && grep -q 'WAITING: human (pr)' <<<"$out" && grep -q '^\*\*Result:\*\* PASS' $r/verify.md \
@@ -2229,7 +2247,7 @@ before="$(git rev-parse HEAD)"; bash scripts/factory/checkpoint.sh runner >/dev/
 bash scripts/factory/bench.sh list missions | grep -qE '^runner--01-run[[:space:]]' && [ ! -f .factory/bench/cases.tsv ] \
   && t "bench list shows captured cases without any bench add" || fail "bench list captured" "$(bash scripts/factory/bench.sh list missions 2>&1)"
 out="$(bash scripts/factory/bench.sh run missions --config "$work/p1.json" --label cap --case runner--01-run 2>&1)" || fail "bench run captured" "$out"
-grep -qP '^runner--01-run\teasy\t[^\t]*\tyes\t-\t' .factory/bench/results/cap.tsv && [ "$(git rev-parse HEAD)" = "$before" ] && [ ! -e tests/bench.test.js ] \
+grep -qE $'^runner--01-run\teasy\t[^\t]*\tyes\t-\t' .factory/bench/results/cap.tsv && [ "$(git rev-parse HEAD)" = "$before" ] && [ ! -e tests/bench.test.js ] \
   && t "bench run replays a captured case from its fork plus the earlier tickets' patch" || fail "bench run captured" "$out
 $(cat .factory/bench/results/cap.tsv 2>&1)"
 rm -rf .factory/bench
@@ -2241,14 +2259,14 @@ c=.factory/bench/cases/runner--01-run
   && t "bench add: a case snapshots its ticket, starts before its first integration, easy because it passed first time" || fail "bench add" "$(cat .factory/bench/cases.tsv $c/case.json)"
 out="$(bash scripts/factory/bench.sh add runner 01-run 2>&1)" && fail "bench add must refuse a duplicate"
 out="$(bash scripts/factory/bench.sh run default --config "$work/p1.json" --label m1 2>&1)" || fail "bench run m1" "$out"
-grep -qP '^runner--01-run\teasy\ttooling\tyes\t-\t7\t1200\t0.5\t' .factory/bench/results/m1.tsv && grep -q 'worker runner--01-run gw/maker-1 medium' "$BENCH_LOG" \
+grep -qE $'^runner--01-run\teasy\ttooling\tyes\t-\t7\t1200\t0.5\t' .factory/bench/results/m1.tsv && grep -q 'worker runner--01-run gw/maker-1 medium' "$BENCH_LOG" \
   && [ "$(git rev-parse HEAD)" = "$head_before" ] && [ "$(git rev-parse --abbrev-ref HEAD)" = "$branch_before" ] && [ ! -e tests/bench.test.js ] \
   && [ -z "$(git worktree list | grep 'pi-factory/bench/wt-')" ] \
   && t "bench run: the case passes the gates in a throwaway worktree; the real branch is untouched" || fail "bench run" "$out
 $(cat .factory/bench/results/m1.tsv)"
 bash scripts/factory/bench.sh run default --config "$work/p2.json" --label m2 >/dev/null 2>&1 || fail "bench run m2"
 out="$(bash scripts/factory/bench.sh run default --config "$work/p3.json" --label m3 2>&1)" || fail "bench run m3" "$out"
-grep -qP '^runner--01-run\teasy\ttooling\tno\tguard\t' .factory/bench/results/m3.tsv && echo "$out" | grep -q '0/1 passed' \
+grep -qE $'^runner--01-run\teasy\ttooling\tno\tguard\t' .factory/bench/results/m3.tsv && echo "$out" | grep -q '0/1 passed' \
   && t "bench run: a patch the guard refuses fails the case, with the gate named" || fail "bench gate" "$out"
 out="$(bash scripts/factory/bench.sh run default --config "$work/p1.json" --label dbg --case runner--01-run --debug 2>&1)" || fail "bench debug" "$out"
 kept="$(sed -n 's/^bench: kept \(.*\) (transcript.*/\1/p' <<<"$out")"
@@ -2256,12 +2274,12 @@ kept="$(sed -n 's/^bench: kept \(.*\) (transcript.*/\1/p' <<<"$out")"
   && t "bench run --case --debug: one case, worktree kept for inspection" || fail "bench debug" "$out"
 printf '{"agents":{"factory-worker":{"model":"gw/maker-1","thinking":"medium"},"factory-reviewer":{"model":"gw/judge-2"}}}' > "$work/p4.json"
 bash scripts/factory/bench.sh run default --config "$work/p4.json" --label rv --review >/dev/null 2>&1 || fail "bench review"
-grep -qP '^runner--01-run\teasy\ttooling\tno\treview\t' .factory/bench/results/rv.tsv && grep -q 'reviewer runner--01-run gw/judge-2' "$BENCH_LOG" \
+grep -qE $'^runner--01-run\teasy\ttooling\tno\treview\t' .factory/bench/results/rv.tsv && grep -q 'reviewer runner--01-run gw/judge-2' "$BENCH_LOG" \
   && t "bench run --review: a case that passes the gates is reviewed; a FAIL verdict fails it" || fail "bench review" "$(cat .factory/bench/results/rv.tsv)"
 out="$(bash scripts/factory/bench.sh compare m1 m2 m3 --name trio 2>&1)" || fail "bench compare" "$out"
 head -1 <<<"$out" | grep -q '^3 configurations on suite default, 1 cases each, against the default m1; one variable changed in m2 (worker model: gw/maker-2)' \
   && grep -q '^highest quality  m2' <<<"$out" && grep -q '^most efficient   m2' <<<"$out" && grep -q '^lowest cost      m2' <<<"$out" \
-  && grep -q 'Below the floor, never recommended: m3 (0%)' <<<"$out" && grep -qP '^m3\t0%\t\$0.10\t7\t\d+\tbelow the floor' <<<"$out" \
+  && grep -q 'Below the floor, never recommended: m3 (0%)' <<<"$out" && grep -qE $'^m3\t0%\t\$0.10\t7\t[0-9]+\tbelow the floor' <<<"$out" \
   && grep -q '⚠ m3 differs from m1 by 2 variables (worker model, worker thinking)' <<<"$out" \
   && node -e 'const c=require(process.argv[1]),p=(l)=>c.points.find(x=>x.label===l);process.exit(c.points.length===3&&p("m2").pareto&&!p("m1").pareto&&!p("m3").pareto&&p("m3").below_floor&&Math.abs(c.floor-0.9)<1e-9&&c.axes.includes("cost_per_trial")?0:1)' "$PWD/.factory/bench/compare/trio.json" \
   && t "bench compare: the answer first, cost recommendations only above the quality floor, a warning when two variables changed, the cockpit's points" || fail "bench compare" "$out"
@@ -2290,7 +2308,7 @@ printf '# 02 follow-up\n**Size:** S\n## Covers\nVAL-RUN-001\nAdd a second line t
 bash scripts/factory/bench.sh add-file "$work/02-followup.md" runner --area tooling >/dev/null
 out="$(bash scripts/factory/bench.sh probe default --config "$work/p2.json" 2>&1)" || fail "bench probe" "$out"
 lab="probe-$(git rev-parse --short HEAD)-p2"
-grep -qP '^runner--02-followup\tmedium\ttooling\tyes\t' ".factory/bench/results/$lab.tsv" && ! grep -q 'runner--01-run' ".factory/bench/results/$lab.tsv" \
+grep -qE $'^runner--02-followup\tmedium\ttooling\tyes\t' ".factory/bench/results/$lab.tsv" && ! grep -q 'runner--01-run' ".factory/bench/results/$lab.tsv" \
   && grep -q '"probe": true' ".factory/bench/results/$lab.json" \
   && t "bench probe: follow-up cases run on today's code (how easy it is to change), regression cases don't" || fail "bench probe" "$out"
 # D101: bench agents run as workers, never unguarded, and leave no worktree behind.
@@ -2313,7 +2331,7 @@ for _ in $(seq 50); do git worktree list | grep -q 'pi-factory/bench/wt-' || bre
 [ -z "$(git worktree list | grep 'pi-factory/bench/wt-')" ] && t "bench: an interrupted run removes its case worktree (trap, D101)" || fail "bench trap" "$(git worktree list; cat "$work/bench-hang.log")"
 # No human in a bench run: a case that never ends is stopped, named, and the run goes on.
 out="$(FACTORY_BENCH_CASE_MINUTES=0.03 FACTORY_BENCH_TICK=1 bash scripts/factory/bench.sh run default --config "$work/p5.json" --label limit 2>&1)" || fail "bench limit" "$out"
-grep -qP '^runner--01-run\teasy\ttooling\tno\ttimeout\t' .factory/bench/results/limit.tsv && grep -q 'stopped after 0.03 min' <<<"$out" \
+grep -qE $'^runner--01-run\teasy\ttooling\tno\ttimeout\t' .factory/bench/results/limit.tsv && grep -q 'stopped after 0.03 min' <<<"$out" \
   && grep -q 'runner--01-run 0 min, guard refusals: 0' <<<"$out" && [ -z "$(git worktree list | grep 'pi-factory/bench/wt-')" ] \
   && t "bench: a case past FACTORY_BENCH_CASE_MINUTES fails with gate timeout, progress lines meanwhile" || fail "bench limit" "$out $(cat .factory/bench/results/limit.tsv)"
 grep -q 'role=worker bench=1 wd=' "$BENCH_LOG" && ! grep -q 'wd=.*/\.git/' "$BENCH_LOG" \
@@ -2673,7 +2691,7 @@ istep() { head -1 <<<"$(bash scripts/factory/next.sh inv 2>&1 || true)"; }
 [ "$(istep)" = "STEP: context-sync" ] && t "a bugfix naming context repos starts by syncing them" || fail "context-sync step" "$(bash scripts/factory/next.sh inv 2>&1)"
 bash scripts/factory/context.sh sync inv >"$work/ctx.log" 2>&1 || fail "context sync" "$(cat "$work/ctx.log")"
 cl=".factory/context/ctx src"
-[ -f "$cl/poll.js" ] && [ "$(stat -c %A "$cl/poll.js" | grep -o w)" = "" ] && grep -q "$(git -C "$ctx" rev-parse HEAD)" .scratch/inv/context.tsv \
+[ -f "$cl/poll.js" ] && [ "$(perms "$cl/poll.js" | grep -o w)" = "" ] && grep -q "$(git -C "$ctx" rev-parse HEAD)" .scratch/inv/context.tsv \
   && [ -z "$(git status --porcelain -- .factory/context)" ] \
   && t "context repos are cloned into the factory's folder, read-only on disk, recorded, invisible to git" || fail "context clone" "$(ls -la "$cl" 2>&1; cat .scratch/inv/context.tsv 2>&1; git status --porcelain)"
 # D101: nothing is pushed from a clone; check compares source and branch, not names; "home" is reserved.
@@ -2730,7 +2748,7 @@ inv_spec exploration
 inv_spec bugfix; rm -f .scratch/inv/context/home.md; echo 3 > .scratch/inv/state/investigate.rounds
 [ "$(istep)" = "STEP: escalate" ] && t "an investigation that used its rounds escalates to the human" || fail "rounds limit" "$(bash scripts/factory/next.sh inv 2>&1)"
 bash scripts/factory/context.sh release inv >/dev/null
-[ -n "$(stat -c %A "$cl/poll.js" | grep -o w)" ] && t "release gives write permission back" || fail "release" "$(ls -la "$cl")"
+[ -n "$(perms "$cl/poll.js" | grep -o w)" ] && t "release gives write permission back" || fail "release" "$(ls -la "$cl")"
 chmod -R u+w .factory/context; rm -rf .scratch/inv .factory/context
 git add -A .scratch; git commit -qm "test: investigation done" >/dev/null 2>&1 || true
 
@@ -2951,7 +2969,7 @@ grep -q 'missing on this machine: diff' <<<"$out" && grep -q 'head is missing: t
 
 # The factory as a folder of another repository (an internal mirror, D102).
 mirror="$work/mirror"; mkdir -p "$mirror/pi-factory"; git -C "$mirror" init -q
-( cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 -I{} cp --parents {} "$mirror/pi-factory/" 2>/dev/null || true )
+( cd "$root" && git ls-files -co --exclude-standard -z | tar --null -T - -cf - 2>/dev/null | tar -xf - -C "$mirror/pi-factory/" )
 ( cd "$mirror" && echo other > OTHER.md && git add -A && git commit -qm mirror )
 mp="$work/mirror project"; mkdir -p "$mp"; git -C "$mp" init -q; ( cd "$mp"; echo x > README.md; git add -A; git commit -qm init )
 cd "$mp"
@@ -2978,7 +2996,7 @@ echo '{}' > tsconfig.json; echo 'export const a = 1;' > src/a.ts; printf 'node_m
 printf '#!/bin/sh\nexit 0\n' > node_modules/.bin/jest; chmod +x node_modules/.bin/jest
 git add -A; git commit -qm init
 f1="$(node "$root/scripts/factory/setup-discover.mjs" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>console.log(JSON.parse(s).probe.file))')"
-sed -i 's|testMatch: \[.*\],|roots: ["<rootDir>/src"],|' jest.config.ts; mkdir -p src/x; echo 'it("a",()=>{});' > src/x/a.spec.ts; git add -A; git commit -qm spec
+sed -i.bak 's|testMatch: \[.*\],|roots: ["<rootDir>/src"],|' jest.config.ts && rm -f jest.config.ts.bak; mkdir -p src/x; echo 'it("a",()=>{});' > src/x/a.spec.ts; git add -A; git commit -qm spec
 f2="$(node "$root/scripts/factory/setup-discover.mjs" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>console.log(JSON.parse(s).probe.file))')"
 [ "$f1" = "test/factory-setup-probe.spec.ts" ] && [ "$f2" = "src/x/factory-setup-probe.spec.ts" ] \
   && t "discover: the probe follows jest's testMatch, else the project's spec/test naming" || fail "probe placement" "testMatch → $f1; spec files → $f2"
@@ -3070,4 +3088,5 @@ if [ -n "${mono:-}" ]; then
     && t "monorepo: a whole mission never touched the sibling project or the root" || fail "monorepo leak" "$(git -C "$mono" log --stat -- projects/other README.md)"
 fi
 
+[ "$fails" -eq 0 ] || { echo; echo "$fails CHECK(S) FAILED, $pass passed"; exit 1; }
 echo; echo "ALL $pass CHECKS PASSED"
