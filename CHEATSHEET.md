@@ -325,7 +325,6 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `scripts/factory/archive.sh list\|export <f>` | the mission's archived runs (transcripts, briefs, guard refusals), outside the repo (D97) |
 | `scripts/factory/score.sh <f> [--dimension x] [--sample n]` | a judge of another family checks archived runs for failure modes in `.factory/scoring/` (D97) |
 | `scripts/factory/health.sh metrics` | today's health metrics for the repo |
-| `scripts/factory/readiness.sh` | what the repo still lacks for Step 2 |
 | `scripts/factory/skills-pin.sh verify\|check-global` | skills drifted or shadowed? |
 | `scripts/factory/reset-ticket.sh <f> <ticket> [reason]` | rebuild a ticket from round 1 (verdict, round copies and integration marker removed, one commit) |
 | `/factory-rereview <f> <ticket> <why>` (`reset-ticket.sh <f> <ticket> --review "<why>"`) | review an integrated ticket again instead of rebuilding it: its code stands, the verdict is set aside, the round copies stay, an open question about it is closed (F4). When a review asked to amend the contract and you amended, `next.sh` runs this by itself; `decisions.tsv` then names `factory (amended contract)` (`FACTORY_DECISION_WHO`) |

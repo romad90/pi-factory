@@ -51,15 +51,3 @@ behavior-replay:
       allow_failure: true
   script:
     - echo "TODO(harness): ./harness run instrument/scenarios"
-
-# Advisory: what the repo still lacks for Step 2 (D28).
-factory-readiness:
-  stage: .post
-  image: $FACTORY_IMAGE
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  allow_failure: true
-  before_script:
-    - command -v bash >/dev/null || apk add --no-cache bash
-  script:
-    - bash scripts/factory/readiness.sh --strict

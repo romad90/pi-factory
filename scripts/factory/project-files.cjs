@@ -41,7 +41,7 @@ if (cmd === "ci") {
     const slug = prefix.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");   // full path: two "bot" folders can't collide
     const q = JSON.stringify(prefix);
     const jobs = (y.match(/^[a-z][\w-]*:$/gm) || []).filter((k) => k !== "variables:").length;
-    y = y.replace(/^(factory-gate|factory-config|behavior-replay|factory-readiness):$/gm, `$1-${slug}:`)
+    y = y.replace(/^(factory-gate|factory-config|behavior-replay):$/gm, `$1-${slug}:`)
          .replace(MR, `$1- if: $CI_PIPELINE_SOURCE == "merge_request_event"\n$1  changes: [${JSON.stringify(prefix + "/**/*")}]`)
          .replace(/^  script:\n/gm, `  script:\n    - cd ${q}\n`);
     const renamed = (y.match(new RegExp(`^[a-z-]+-${slug}:$`, "gm")) || []).length;

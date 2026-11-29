@@ -130,6 +130,7 @@ Each decision states its reason. If the reason stops being true, revisit the dec
 
 **D28. A readiness check per repo** (`readiness.sh`).
 *Why:* most agent failures come from the environment, not the model.
+*Withdrawn 2026-11-29:* `readiness.sh` and its advisory CI job are removed. `doctor.sh` and `factory setup` (D102) check the same ground, and the script's advice had gone stale.
 
 ### This revision: orchestration and enforcement
 
