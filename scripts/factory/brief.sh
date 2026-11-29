@@ -123,6 +123,28 @@ if [[ "$text" == *"{{BY_HAND}}"* ]]; then
   [ -z "$bh" ] || bh="Exception: these files were changed by hand, as dependency changes must be (D124), in${bh%;}. They are delivered: check them with git show <commit>, never FAIL them as missing from the reviewed commit."
   text="${text//"{{BY_HAND}}"/"$bh"}"
 fi
+# request-after-unbind-961, ticket 02: three reviews failed it for three
+# different reasons, each saying the runtime was right. A reviewer starts
+# fresh and did not know what the earlier rounds asked or passed. From round 2
+# on it is told, with the rule that keeps a round from moving the target.
+if [[ "$text" == *"{{EARLIER_ROUNDS}}"* ]]; then
+  er=""; d="$(mission_dir "$feature")"; last=""
+  for rv in $(ls "$d/verdicts/$ticket-code".r[0-9]*.md 2>/dev/null | sort -t. -k2.2 -n); do
+    rn="${rv%.md}"; rn="${rn##*.r}"; rc="$(verdict_field "$rv" Commit)"; last="$rc"
+    er+="- round $rn, commit ${rc:0:12}, $(verdict_field "$rv" Result)"
+    passed="$(grep -oE '^- [A-Z]+-[A-Z0-9-]+: PASS' "$rv" | sed 's/^- //; s/: PASS$//' | paste -sd' ' - || true)"
+    [ -z "$passed" ] || er+=". Passed: $passed"
+    blocking="$(grep -E '^- \[blocking\]' "$rv" | sed 's/^- \[blocking\] *//' | cut -c1-300 || true)"
+    [ -z "$blocking" ] || er+=". Asked: $(paste -sd'|' - <<<"$blocking" | sed 's/|/ | /g')"
+    er+=$'\n'
+  done
+  if [ -n "$er" ]; then
+    er="Earlier reviews of this ticket, which the worker has answered:"$'\n'"$er"
+    [ -z "$last" ] || [ -z "${commit:-}" ] || er+="What changed since the last one: \`git diff $last $commit -- . ':(exclude).scratch' ':(exclude).factory'\`."$'\n'
+    er+="Check that each thing asked is done. An assertion an earlier round passed stays PASS, unless that diff changed what it rests on or you show a run that fails. A new [blocking] issue names a failed assertion or a line that diff changed; anything else you find is [non-blocking]. An issue that asks to depart from design.md is an [amendment], not a code finding."
+  fi
+  text="${text//"{{EARLIER_ROUNDS}}"/"$er"}"
+fi
 # B2, D142: the reviewer judges the mission's whole diff from its base, never
 # the last integrated commit (deps-node-22 ticket 01, pin-destroy-during-search
 # VAL-CROSS-001): a deliverable an earlier commit made is delivered.

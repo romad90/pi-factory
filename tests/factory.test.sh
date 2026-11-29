@@ -789,6 +789,14 @@ grep -q 'failed on the process, not the code (\*\*Cause:\*\* process): not a rou
   && t "a FAIL whose reviewer wrote **Cause:** process is not a build round: the ticket goes back to review (D142)" || fail "process cause" "$out $(ls $m/verdicts $m/state)"
 grep -q "That is not such a FAIL when you ran the check yourself" <<<"$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
   && t "the reviewer's brief: its own run is the evidence when the worker's report lacks an output (dn-unescape-968: one review set aside for it)" || fail "reviewer own run"
+# request-after-unbind-961, ticket 02: three reviews, three different reasons. From round 2 on the reviewer is told what the earlier rounds asked and passed.
+printf '# Verdict: 01-hello\n**Result:** FAIL\n**Commit:** %s\n\n## Assertions\n- VAL-HELLO-001: PASS — x\n- VAL-HELLO-002: FAIL — y\n\n## Issues\n- [blocking] VAL-HELLO-002: the count is missing\n- [non-blocking] a name\n' "$c1" > $m/verdicts/01-hello-code.r9.md
+rb="$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")"; rm -f $m/verdicts/01-hello-code.r9.md
+grep -q "^- round 9, commit ${c1:0:12}, FAIL. Passed: VAL-HELLO-001. Asked: VAL-HELLO-002: the count is missing$" <<<"$rb" \
+  && grep -q "What changed since the last one: \`git diff $c1 $c1 -- " <<<"$rb" && grep -q 'An assertion an earlier round passed stays PASS' <<<"$rb" \
+  && grep -q 'A new \[blocking\] issue names a failed assertion or a line that diff changed' <<<"$rb" && ! grep -q 'a name' <<<"$rb" \
+  && ! grep -q '{{EARLIER_ROUNDS}}' <<<"$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
+  && t "from round 2 on the reviewer's brief lists what earlier rounds asked and passed, and keeps a round from moving the target (request-after-unbind-961)" || fail "earlier rounds in brief" "$(grep -n -A6 'Earlier reviews' <<<"$rb")"
 rm -f $m/state/01-hello.not-run $m/state/01-hello.not-run-verdict.md $m/verdicts/01-hello-code.md
 # D158 (bind-req-dn-944): the reviewer wrote [amendment], the contract asked
 # what no code could give; two more reviews changed nothing, and the escalation

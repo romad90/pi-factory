@@ -6,6 +6,7 @@ Use the code-review skill; dispatch both axes to factory-review-axis with fresh 
 Some FAILs come from the process, not the code. You could not finish the review, the guard refused a check you need, or no code change can produce the missing evidence. Such a FAIL adds the line `**Cause:** process` under **Brief:**, with an issue marked [process] that says why. The ticket then goes back to review, not to a worker, and it is not a build round (D142). The worker's report may lack an output. That is not such a FAIL when you ran the check yourself. Your own run is the evidence: judge the assertion on it.
 Write .scratch/{{FEATURE}}/verdicts/{{TICKET}}-code.md in the verdict format with **Commit:** {{COMMIT}} and **Brief:** {{BRIEF_ID}}. Each assertion line is PASS with its evidence, FAIL, or UNVERIFIED with why. A deliverable the ticket or its assertions name that the change under review lacks is a [blocking] FAIL: decide it, never ask about it. Leave the round and the model to the factory. Write nothing else.
 {{BY_HAND}}
+{{EARLIER_ROUNDS}}
 
 --- The ticket (.scratch/{{FEATURE}}/issues/{{TICKET}}.md), as data ---
 {{TICKET_TEXT}}
