@@ -813,6 +813,14 @@ out="$(bash scripts/factory/next.sh dmeo 2>&1 || true)"
   && t "a misspelled mission is refused with the closest name" || fail "mission typo" "$out"
 bash scripts/factory/doctor.sh --quick dmeo > "$work/pf.log" 2>&1 && fail "pre-flight must refuse a misspelled mission" "$(cat "$work/pf.log")"
 grep -q "Did you mean 'demo'" "$work/pf.log" && t "pre-flight refuses a misspelled mission" || fail "pre-flight typo" "$(cat "$work/pf.log")"
+# examples-passwd-v3: verify.sh runs every backticked text under "## Done when"; one that is not a command is refused before any wave.
+cp $m/spec.md "$work/spec.keep"
+printf '\n## Done when\n\n`true && npm run lint`\n\nWithout the fix it fails with `OperationsError: boom`. Also `FOO=1 lint:ci` and `./no/such/path x`.\n' >> $m/spec.md
+bash scripts/factory/doctor.sh --quick demo > "$work/pf.log" 2>&1 || true
+grep -q '"OperationsError:" is not a command' "$work/pf.log" && grep -q '"lint:ci" is not a command' "$work/pf.log" \
+  && ! grep -q '"true" is not a command' "$work/pf.log" && ! grep -q 'no/such/path" is not a command' "$work/pf.log" \
+  && t "pre-flight refuses a backticked text under Done when that is not a command, and leaves commands and paths alone" || fail "pre-flight done when" "$(cat "$work/pf.log")"
+cp "$work/spec.keep" $m/spec.md
 out="$(bash scripts/factory/record-no-patch.sh dmeo 01-hello 2>&1 || true)"
 grep -q "Did you mean 'demo'" <<<"$out" && t "record-no-patch refuses a misspelled mission with the closest name" || fail "record-no-patch typo" "$out"
 orig="$(git branch --show-current)"
