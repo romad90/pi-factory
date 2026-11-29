@@ -747,6 +747,8 @@ out="$(bash scripts/factory/collect.sh demo)"
 grep -q 'failed on the process, not the code (\*\*Cause:\*\* process): not a round' <<<"$out" && [ ! -f $m/verdicts/01-hello-code.r3.md ] \
   && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: review" ] && grep -q '`\*\*Cause:\*\* process`' <<<"$(brief_text="$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")"; echo "$brief_text")" \
   && t "a FAIL whose reviewer wrote **Cause:** process is not a build round: the ticket goes back to review (D142)" || fail "process cause" "$out $(ls $m/verdicts $m/state)"
+grep -q "That is not such a FAIL when you ran the check yourself" <<<"$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
+  && t "the reviewer's brief: its own run is the evidence when the worker's report lacks an output (dn-unescape-968: one review set aside for it)" || fail "reviewer own run"
 rm -f $m/state/01-hello.not-run $m/state/01-hello.not-run-verdict.md $m/verdicts/01-hello-code.md
 # D158 (bind-req-dn-944): the reviewer wrote [amendment], the contract asked
 # what no code could give; two more reviews changed nothing, and the escalation
