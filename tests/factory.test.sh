@@ -1845,7 +1845,7 @@ chmod +x "$work/bin/gh"; git branch -f production "$(bash -c '. scripts/factory/
 FACTORY_DATA_DIR="$work/data" GH_LOG="$work/gh.log" GLAB_LOG="$work/glab2.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >"$work/mr.log" 2>&1 || fail "mr gh" "$(cat "$work/mr.log")"
 git branch -D production >/dev/null
 grep -qx -- '--body-file' "$work/gh.log" && grep -qx -- '--draft' "$work/gh.log" && grep -qx 'test(demo): characterize the hello tools' "$work/gh.log" \
-  && grep -q '^## Summary' "$work/gh.log.body" && grep -q '^Merge with \*\*squash\*\*:' "$work/gh.log.body" && [ ! -e "$work/glab2.log" ] \
+  && grep -q '^## Summary' "$work/gh.log.body" && grep -q '^Merge with \*\*squash\*\*: `production` gets one commit' "$work/gh.log.body" && [ ! -e "$work/glab2.log" ] \
   && grep -q 'pull/9' $m/mr.url && ! grep -qi 'gitlab' "$work/mr.log" \
   && [ "$(grep -c . "$work/gh.log.calls")" -ge 3 ] && ! grep -v -- '--repo o/p' "$work/gh.log.calls" | grep -q . \
   && t "mr.sh on a GitHub remote opens the PR with gh --body-file, no GitLab steps, every gh call on origin's repository (get-port-7)" || fail "mr gh create" "$(cat "$work/mr.log" "$work/gh.log")"

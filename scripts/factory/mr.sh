@@ -145,7 +145,7 @@ also_in_mr() {
   printf '\n## Also in this MR\n\n'
   [ -z "$others" ] || printf 'Commits that are not the mission'"'"'s work (setup, configuration), to review as such:\n%s\n\n' "$others"
   [ "${nscratch:-0}" -eq 0 ] || printf '%s of the %s changed files are the mission'"'"'s record under `%s/` (spec, contract, tickets, verdicts, decisions): the audit trail, not product code.\n' "$nscratch" "$nfiles" "$(mission_dir "$feature")"
-  printf '\nMerge with **squash**%s: `develop` gets one commit; the detailed history stays here.\n' "$([ -n "$github" ] || echo ' (set on this MR)')"
+  printf '\nMerge with **squash**%s: `%s` gets one commit; the detailed history stays here.\n' "$([ -n "$github" ] || echo ' (set on this MR)')" "$target"
 }
 also_in_mr >> "$desc" || true
 if [ -n "$stacked" ]; then
