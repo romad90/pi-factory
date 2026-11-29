@@ -25,7 +25,11 @@ for r in "${roots[@]}"; do [ -d "$r" ] && existing+=("$r"); done
 # author, critic and ticket writer before it were never counted
 # (search-attrs-case: 6 runs in usage.tsv, 11 in runs.tsv).
 metas() {
-  find "${existing[@]}" -maxdepth 7 -type f -name '*_meta.json' -newer "$dir/spec.md" 2>/dev/null || true
+  # A run whose brief names another mission is that mission's (D155). Two
+  # missions at the same time in two worktrees share the temp folder: 51 of
+  # 154 rows of the 2026-11-28 batch were another mission's runs.
+  find "${existing[@]}" -maxdepth 7 -type f -name '*_meta.json' -newer "$dir/spec.md" 2>/dev/null \
+    | node "$here/archive.mjs" owned "$dir" || true
   local since owned=()
   since="$(mission_since "$dir")" || return 0
   while IFS= read -r w; do owned+=("$w"); done < <(checkout_roots)

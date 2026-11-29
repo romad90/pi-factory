@@ -220,7 +220,8 @@ if (cmd === "collect") {
   for (const meta of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
     let j; try { j = JSON.parse(readFileSync(meta, "utf8")); } catch { continue; }
     const b = metaBrief(meta);
-    if (owned(meta, j, roots, recorded, b) && !elsewhere(b, missionDir)) console.log(meta);
+    // No root given: only the mission test (usage.sh's runs newer than spec.md).
+    if ((!roots.length || owned(meta, j, roots, recorded, b)) && !elsewhere(b, missionDir)) console.log(meta);
   }
 } else if (cmd === "refresh") {
   // Runs archived before their times, tool calls or refusals were read from
