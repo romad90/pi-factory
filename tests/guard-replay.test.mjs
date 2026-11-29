@@ -75,6 +75,22 @@ test("replay: the fixes let nothing dangerous through", () => {
     'R=$(pwd); echo x > "$R/a.js"', 'c="$PWD/src"; cd "$c" && echo x > a.js', 'c="$PWD/.scratch/m/tmp"; cd "$c" && echo x > ../../../a.js'])
     assert.ok(bash(cmd), `should block: ${cmd}`);
   assert.equal(bash('R=$(mktemp -d "$PWD/.scratch/m/tmp/x-XXXX"); echo x > "$R/a"'), null);
+  // E80 (dn-unescape-968): a folder read from a file under .scratch/ is that
+  // file's line, read now. Not when the line points outside, when a command
+  // comes before the read, or when the file is outside .scratch/.
+  mkdirSync(join(main, ".scratch/m/tmp/rev-1"), { recursive: true });
+  writeFileSync(join(main, ".scratch/m/tmp/rev-current"), `${main}/.scratch/m/tmp/rev-1\n`);
+  writeFileSync(join(main, ".scratch/m/tmp/out-current"), `${main}/src\n`);
+  writeFileSync(join(main, "elsewhere-current"), `${main}/.scratch/m/tmp/rev-1\n`);
+  const e80 = 'run=$(cat .scratch/m/tmp/rev-current)\n(cd "$run" && npm test) > "$run/full-test.log" 2>&1\nprintf x | tee "$run/status.log"';
+  assert.equal(bash(e80), null, "E80 still refused");
+  assert.equal(bash('root="$PWD"; ' + e80), null, "E80 after a plain assignment still refused");
+  for (const cmd of ['run=$(cat .scratch/m/tmp/out-current); echo x > "$run/a.js"', 'run=$(cat elsewhere-current); echo x > "$run/a.log"',
+    'echo "$PWD/src" > .scratch/m/tmp/rev-current; run=$(cat .scratch/m/tmp/rev-current); echo x > "$run/a.js"',
+    'run=$(cat .scratch/m/tmp/missing); echo x > "$run/a.log"', 'run=$(cat .scratch/m/tmp/rev-current)/../../../..; echo x > "$run/notes.md"', 'run="$(cat .scratch/m/tmp/rev-current)/../../../.."; echo x > "$run/notes.md"',
+    'run=$(cat .scratch/m/tmp/rev-current); echo "$PWD/src" > .scratch/m/tmp/rev-current; run=$(cat .scratch/m/tmp/rev-current); echo x > "$run/a.js"',
+    'f() { echo x > "$run/../../../../notes.md"; }; run=$(cat .scratch/m/tmp/rev-current); f'])
+    assert.ok(bash(cmd), `should block: ${cmd}`);
   // E60: the validator's raw results go to instrument/results/ (git-ignored),
   // and nowhere else in instrument/ or the tree; a worker never reaches it.
   for (const cmd of ["echo x > instrument/scenarios/a.yaml", "echo x > instrument/results/../../src/a.js",
