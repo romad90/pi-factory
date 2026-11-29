@@ -1122,7 +1122,8 @@ test_on_base() (
   if [ "$want" = fail ] && [ -z "$fixround" ] && [ "$ticketbase" = HEAD ] && [ -z "${5:-}" ]; then
     other=""
     while IFS=$'\x1f' read -r _ f n _; do
-      for d in "$f" "$n"; do [ -n "$d" ] && [ "$d" != /dev/null ] && ! is_test_file "$d" && other=1; done
+      # dn-unescape-968: a docs file beside the tests is no code of the ticket's own.
+      for d in "$f" "$n"; do [ -n "$d" ] && [ "$d" != /dev/null ] && ! is_test_file "$d" && ! [[ "$d" =~ \.(md|mdx|rst|adoc)$ ]] && other=1; done
     done < <(node "$FACTORY_SCRIPTS/patch-paths.mjs" list "$patch")
     if [ -z "$other" ] && first="$(git log --reverse --format=%H --grep='^Factory-Script: integrate$' "$(mission_base "$feature")..HEAD" | head -1)" && [ -n "$first" ]; then
       base="$(git rev-parse "$first^")"; fixround=1
