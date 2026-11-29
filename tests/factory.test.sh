@@ -22,7 +22,10 @@ export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\
 
 # macOS has no timeout(1): the same call with perl's alarm (the command dies of SIGALRM).
 # macOS has no setsid(1): perl starts the command in a session of its own.
-command -v setsid >/dev/null 2>&1 || setsid() { perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "$!\n"' "$@"; }
+# exec, so the command keeps the pid `$!` gives: the tests signal the group
+# `-$!`. Without it that group did not exist, the signal went nowhere, and
+# "tob lock" waited forever when its timing went the other way.
+command -v setsid >/dev/null 2>&1 || setsid() { exec perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "$!\n"' "$@"; }
 # touch_ago <seconds> <file>: set the file's time that far back (GNU touch -d "@N" has no BSD form).
 touch_ago() { perl -e 'my $t = time - shift; utime $t, $t, @ARGV' "$@"; }
 # perms <file>: its permission string, as ls prints it (GNU stat -c %A has no BSD form).
