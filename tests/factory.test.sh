@@ -1913,6 +1913,13 @@ tob_rc tob-bugfix 02-c "$work/tob-t2pins.patch"
 [ "${t2%% *}" = 0 ] && grep -q 'as expected (fails before the change)' <<<"$t2" && [ "$rc" = 1 ] \
   && grep -q "pass on the code before the change" <<<"$out" && [ -z "$(git status --porcelain --untracked-files=no)" ] \
   && t "test on base: a tests-only ticket after another ticket's fix runs on the code before the mission's first integration (event-routing-945)" || fail "tob tests-only ticket" "$t2 / $rc $out"
+# dn-unescape-968: ticket 02 added a test and a docs section after ticket 01's code; the docs file made it "not tests-only".
+{ cat "$work/tob-t2.patch"; printf 'diff --git a/docs/tob.md b/docs/tob.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/tob.md\n@@ -0,0 +1 @@\n+# value\n'; } > "$work/tob-t2docs.patch"
+{ cat "$work/tob-t2.patch"; printf 'diff --git a/src/tob/other.sh b/src/tob/other.sh\nnew file mode 100644\n--- /dev/null\n+++ b/src/tob/other.sh\n@@ -0,0 +1 @@\n+true\n'; } > "$work/tob-t2code.patch"
+tob_rc tob-bugfix 02-c "$work/tob-t2docs.patch"; t2="$rc $out"
+tob_rc tob-bugfix 02-c "$work/tob-t2code.patch"
+[ "${t2%% *}" = 0 ] && grep -q 'as expected (fails before the change)' <<<"$t2" && [ "$rc" = 1 ] && grep -q "pass on the code before the change" <<<"$out" \
+  && t "test on base: a ticket of tests and docs counts as tests-only; one with its own code file does not (dn-unescape-968)" || fail "tob tests and docs ticket" "$t2 / $rc $out"
 git reset -q --hard "$tobbase"
 printf 'diff --git a/tests/tob/zz.check b/tests/tob/zz.check\n--- a/tests/tob/zz.check\n+++ b/tests/tob/zz.check\n@@ -1 +1 @@\n-nothing here\n+grep -qx 2 src/tob/value.txt\n' > "$work/tob-noapply.patch"
 tob_rc tob-feature 01-a "$work/tob-noapply.patch" "$tobbase"
