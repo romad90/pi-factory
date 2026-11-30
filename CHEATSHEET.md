@@ -323,7 +323,7 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `scripts/factory/gate.sh mission <f>` | the gate CI will run |
 | `scripts/factory/metrics.sh <f>` | numbers for the MR |
 | `scripts/factory/metrics.sh --all` | every mission and the total: cost per MR, interventions per MR, first pass, scores (D97) |
-| `scripts/factory/metrics.sh <f> --committee` | seven numbers for a steering committee, as JSON: steps by a person, review runs, reviews set aside, cost by role, rework lines, hours, lines by kind (D192). `mr.sh` commits them as `committee.json` |
+| `scripts/factory/metrics.sh <f> --committee` | seven numbers for a steering committee, as JSON: steps by a person (with the commits made by hand beside them), review runs, reviews set aside, cost by role, rework lines, hours, lines by kind (D192). `mr.sh` commits them as `committee.json` |
 | `scripts/factory/metrics.sh --all --tsv` | the same seven, one row per mission, for a spreadsheet |
 | `scripts/factory/archive.sh list\|export <f>` | the mission's archived runs (transcripts, briefs, guard refusals), outside the repo (D97) |
 | `scripts/factory/score.sh <f> [--dimension x] [--sample n]` | a judge of another family checks archived runs for failure modes in `.factory/scoring/` (D97) |
