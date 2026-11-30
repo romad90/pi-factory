@@ -18,6 +18,10 @@ export PI_CODING_AGENT_DIR="$work/pi-agent"   # never this machine's Pi provider
 # Never this machine's ~/.pi-factory either: a developer's models.json gave the
 # agents real models, and "onboard from a mirror" expected none.
 export HOME="$work/no-home"; mkdir -p "$HOME"
+# Nor this machine's temp folder: archive.sh and usage.sh look for runs under
+# $TMPDIR. With 360 MB of real runs there, every archive step scanned them all
+# and the suite took over an hour; a real run could also reach a fixture's usage.
+export TMPDIR="$work/own-tmp"; mkdir -p "$TMPDIR"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
 
 # macOS has no timeout(1): the same call with perl's alarm (the command dies of SIGALRM).
