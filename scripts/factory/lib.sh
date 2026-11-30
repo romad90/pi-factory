@@ -14,7 +14,7 @@ FACTORY_DIR="${FACTORY_DIR:-.scratch}"            # one path segment, no slash
 # The steps where next.sh stops for a person: one list for next.sh, status.sh
 # (the cockpit's "needs you") and run.sh, which each kept a copy that drifted.
 # shellcheck disable=SC2034  # used by next.sh, status.sh and run.sh
-HUMAN_STEPS=" paused grill approve-strategy job-done verify-failed approve-conclusion handoff report approve approve-design decide approve-tickets coverage setup hand escalate blocked unverified pr "
+HUMAN_STEPS=" paused grill approve-strategy job-done verify-failed approve-conclusion handoff report approve approve-design decide approve-tickets coverage setup hand escalate blocked unverified pr ci-failed "
 # Some workspace images ship without coreutils' head (D102); every
 # "… | head -1" would then stop a script under pipefail. This stand-in covers
 # what the factory calls (-N, -n N, -nN, -c N, files, stdin), reads all its
@@ -437,6 +437,25 @@ note_hand_edits() {                    # <feature>
 # The hand edits nobody has explained yet, one file per line.
 hand_edits_open() {                    # <feature>
   awk -F'\t' 'NR > 1 && $3 == "hand-edit" && $5 == "no reason given yet" { sub(/^Changed by hand: /, "", $4); print $4 }' "$(mission_dir "$1")/decisions.tsv" 2>/dev/null || true
+}
+
+# The project's CI on a mission's pull request, one line per check:
+# "<pass|fail|pending|skipping|cancel>\t<name>". Nothing when it can't be
+# read: no gh, not a GitHub pull request, no check yet, FACTORY_CI_CHECKS=0.
+# On ldap-gym, 2026-11-29, three PRs failed the project's CI after every
+# factory gate had passed on one machine, and one was merged red.
+# ponytail: GitHub only (glab's pipeline status is not read), and read at most
+# once a minute: the cockpit asks for every mission's step every few seconds.
+mr_checks() {                          # <mission> <url>
+  [ "${FACTORY_CI_CHECKS:-1}" != 0 ] || return 0
+  case "$2" in https://github.com/*/pull/*) ;; *) return 0 ;; esac
+  command -v gh >/dev/null 2>&1 || return 0
+  local cache; cache="$(git rev-parse --git-path "pi-factory-ci-$1" 2>/dev/null)" || return 0
+  if [ ! -f "$cache" ] || [ -z "$(find "$cache" -mmin -1 2>/dev/null)" ]; then
+    gh pr checks "$2" --json name,bucket --jq '.[] | "\(.bucket)\t\(.name)"' > "$cache.tmp" 2>/dev/null || : > "$cache.tmp"
+    mv -f "$cache.tmp" "$cache"
+  fi
+  cat "$cache"
 }
 
 # --- verdicts ----------------------------------------------------------------

@@ -63,6 +63,7 @@ The headings follow the cheat sheet's sections.
 
 ## Gates and lanes
 
+- `FACTORY_CI_CHECKS` set to `0` stops `next.sh` from reading the project's CI on an open pull request. It defaults to `1`. The read needs `gh` and a GitHub pull request.
 - `FACTORY_DOCS_RE` is a regular expression for documentation paths. A change that touches only these paths does not count as a code change at the gate. It defaults to `docs/` and top-level `.md` files.
 
 ## Troubleshooting

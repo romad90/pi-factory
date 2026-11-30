@@ -436,7 +436,19 @@ if [ -s "$dir/mr.url" ]; then
   mr_line="$(head -1 "$dir/mr.url")"
   case "$mr_line" in
     local:*) step closed "nothing left: closed without an MR (${mr_line#local: }). If the retro isn't saved yet: /skill:mission-retro" ;;
-    *) step mr-open "the MR is open: $mr_line. After it merges: scripts/factory/retro.sh close $feature (its review comments join the retro). Edited pr.md? scripts/factory/mr.sh $feature updates the MR" ;;
+    *)
+      # The project's own CI: the gates above all ran on this machine.
+      ci="$(mr_checks "$feature" "$mr_line")"
+      if [ -n "$ci" ]; then
+        ci_bad="$(awk -F'\t' '$1 == "fail" || $1 == "cancel" { print $2 }' <<<"$ci" | paste -sd';' - | sed 's/;/; /g')"   # a job's name may hold a comma
+        ci_run="$(awk -F'\t' '$1 == "pending"' <<<"$ci" | grep -c . || true)"; ci_all="$(grep -c . <<<"$ci")"
+        [ -z "$ci_bad" ] || step ci-failed "human: the project's CI fails on the MR ($mr_line): $ci_bad. Every factory gate ran on this machine only. Read the failing job, fix it (by hand, or scripts/factory/fix.sh), push; next.sh reads the checks again within a minute. Don't merge it red."
+        if [ "$ci_run" -gt 0 ]; then STATUS+="Project CI on the MR: $ci_run of $ci_all checks still running."$'\n'
+        else STATUS+="Project CI on the MR: all $ci_all checks pass."$'\n'; fi
+      else
+        STATUS+="Project CI on the MR: not read (needs gh and a GitHub pull request with checks)."$'\n'
+      fi
+      step mr-open "the MR is open: $mr_line. After it merges: scripts/factory/retro.sh close $feature (its review comments join the retro). Edited pr.md? scripts/factory/mr.sh $feature updates the MR" ;;
   esac
 fi
 # D141: no person before the PR: the factory opens it as a draft, with a body
