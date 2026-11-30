@@ -40,6 +40,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P33 | [Several angles on the contract at once: an adversary, a grounding check, a naive reader](P33-contract-angles.md) | draft | P28 |
 | P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | draft, early for mission drift | C10, P17 |
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
+| P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | draft | `mr.sh`, P35 |
 
 ## Why these four, in this order
 

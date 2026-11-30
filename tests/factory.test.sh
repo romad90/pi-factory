@@ -1417,12 +1417,12 @@ grep -q '^| demo | ' "$work/all.md" && grep -q '^| \*\*Total\*\*' "$work/all.md"
   && node -e 'const j=require(process.argv[1]); const d=j.missions.find(m=>m.mission==="demo"); process.exit(d && d.runs===2 && d.tokensIn===121000 && d.scored>=2 && d.scoreFails>=1 && d.mr && j.total.mrs===1 ? 0 : 1)' "$work/all.json" \
   && grep -q 'Scored runs (scores.tsv, D97) | .*fail' <<<"$(bash scripts/factory/metrics.sh demo)" \
   && t "metrics --all: every mission and the total, with cost per MR and scores (D97)" || fail "metrics all" "$(cat "$work/all.md" "$work/all.json")"
-# D190: the committee's seven numbers, for one mission, for all, and in the snapshot.
+# D192: the committee's seven numbers, for one mission, for all, and in the snapshot.
 cj="$(bash scripts/factory/metrics.sh demo --committee)"; ct="$(bash scripts/factory/metrics.sh --all --tsv)"
 node -e 'const c=JSON.parse(process.argv[1]);process.exit(c.cost.runs===2&&typeof c.reviewRuns==="number"&&typeof c.hours==="number"&&"production" in c.lines&&"byKind" in c.personSteps?0:1)' "$cj" \
   && [ "$(head -1 <<<"$ct" | cut -f1,2,7)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
   && FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh demo --json | node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8")).missions[0];process.exit(m.committee&&m.committee.cost.runs===2?0:1)' \
-  && t "metrics --committee, --all --tsv and the snapshot carry the committee's numbers for a mission (D190)" || fail "committee metrics" "$cj
+  && t "metrics --committee, --all --tsv and the snapshot carry the committee's numbers for a mission (D192)" || fail "committee metrics" "$cj
 $ct"
 rm -f $m/mr.url $m/scores.tsv
 # D87: the hook's dependency link never costs a round.
@@ -1969,7 +1969,7 @@ esac
 GLAB
 chmod +x "$work/bin/glab"
 git branch -f production "$(bash -c '. scripts/factory/lib.sh; mission_base demo')"   # the target exists: "Also in this MR" can be computed
-FACTORY_DATA_DIR="$work/data" GLAB_LOG="$work/glab.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo >"$work/mr.log" 2>&1 || fail "mr glab" "$(cat "$work/mr.log")"
+FACTORY_SCORE_SAMPLE=0 FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" GLAB_LOG="$work/glab.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo >"$work/mr.log" 2>&1 || fail "mr glab" "$(cat "$work/mr.log")"
 git branch -D production >/dev/null
 git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'production' "$work/glab.log" && grep -qx 'test(demo): characterize the hello tools' "$work/glab.log" \
   && grep -q '^## Summary' "$work/glab.log" && ! grep -q '^# test' "$work/glab.log" && grep -q 'merge_requests/7' $m/mr.url \
@@ -1978,7 +1978,12 @@ git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'product
 ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
 git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
-  && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D190)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
+  && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D192)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
+# B15: score.sh had never run (12 of 12 archived metrics said scored: 0). With
+# FACTORY_SCORE_SAMPLE=0 nothing is judged and nothing fails.
+amj="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/archive/demo/metrics.json"
+[ ! -e $m/scores.tsv ] && node -e 'process.exit(require(process.argv[1]).scored === 0 ? 0 : 1)' "$amj" \
+  && t "mr.sh with FACTORY_SCORE_SAMPLE=0 judges no run and still opens the MR (B15)" || fail "score off" "$(cat "$work/mr.log" $m/scores.tsv 2>&1)"
 # eslint-10: on a GitHub remote mr.sh printed GitLab token tips and a paste step.
 # get-port-7: with origin and an archived upstream, gh picked upstream.
 git remote set-url origin https://github.com/o/p.git; git remote set-url --push origin "$work/origin.git"; rm -f $m/mr.url
@@ -1994,7 +1999,7 @@ case "$1 $2" in
 esac
 GH
 chmod +x "$work/bin/gh"; git branch -f production "$(bash -c '. scripts/factory/lib.sh; mission_base demo')"
-FACTORY_DATA_DIR="$work/data" GH_LOG="$work/gh.log" GLAB_LOG="$work/glab2.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >"$work/mr.log" 2>&1 || fail "mr gh" "$(cat "$work/mr.log")"
+FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" GH_LOG="$work/gh.log" GLAB_LOG="$work/glab2.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >"$work/mr.log" 2>&1 || fail "mr gh" "$(cat "$work/mr.log")"
 git branch -D production >/dev/null
 grep -qx -- '--body-file' "$work/gh.log" && grep -qx -- '--draft' "$work/gh.log" && grep -qx 'test(demo): characterize the hello tools' "$work/gh.log" \
   && grep -q '^## Summary' "$work/gh.log.body" && grep -q '^Merge with \*\*squash\*\*: `production` gets one commit' "$work/gh.log.body" && [ ! -e "$work/glab2.log" ] \
@@ -2006,8 +2011,24 @@ amj="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/archive
 node -e 'process.exit(/pull\/9/.test(require(process.argv[1]).mr || "") ? 0 : 1)' "$amj" \
   && tar -xzOf "$(ls -t "$work/data"/*/demo-*.tar.gz | head -1)" demo/metrics.json | grep -q 'pull/9' \
   && t "mr.sh: the archived metrics and the export carry the PR it just opened (search-attrs-case)" || fail "metrics mr" "$(cat "$amj" 2>&1)"
+# B15: the mission's data step judges a sample of the archived runs by default
+# (3 per dimension), and the retro's raw record shows the findings.
+sn="$(grep -c . $m/scores.tsv 2>/dev/null || echo 0)"
+[ "$sn" -ge 2 ] && node -e 'const j=require(process.argv[1]); process.exit(j.scored > 0 && j.scoreFails >= 1 ? 0 : 1)' "$amj" \
+  && grep -q '^ *score: [1-9][0-9]* judged' "$work/mr.log" \
+  && bash scripts/factory/retro.sh pack demo 2>/dev/null | sed -n '/^## Scores/,/^## /p' | grep -q 'silenced-check.*fail' \
+  && t "mr.sh judges a sample of the mission's runs (score.sh, a judge of another family); metrics.json and the retro carry the scores (B15)" || fail "score by default" "$(cat "$work/mr.log" $m/scores.tsv "$amj" 2>&1)"
+FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >/dev/null 2>&1 || true
+[ "$(grep -c . $m/scores.tsv)" = "$sn" ] && t "mr.sh run again judges no run twice: the sample is the same runs (B15)" || fail "score again" "$(cat $m/scores.tsv)"
+printf '#!/usr/bin/env bash\nexit 3\n' > "$work/judge-down.sh"; chmod +x "$work/judge-down.sh"; rm -f $m/scores.tsv
+out="$(FACTORY_JUDGE_BIN="$work/judge-down.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft 2>&1)" \
+  && grep -q 'skipped (unusable answer)' <<<"$out" \
+  && out2="$(FACTORY_JUDGE_MODELS="gw/maker-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft 2>&1)" \
+  && grep -q 'without a judge of another family' <<<"$out2" \
+  && t "mr.sh: a failing judge or no judge of another family is reported, never a failed step (B15)" || fail "score failure" "$out $out2"
+rm -f $m/scores.tsv
 printf '#!/usr/bin/env bash\nexit 1\n' > "$work/bin/gh"   # installed, not logged in
-out="$(PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo 2>&1)" \
+out="$(FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo 2>&1)" \
   && grep -q 'gh pr create --repo o/p --base production' <<<"$out" && ! grep -qi 'gitlab' <<<"$out" \
   && t "mr.sh on GitHub without a logged-in gh prints the GitHub steps" || fail "mr gh steps" "$out"
 rm "$work/bin/gh"

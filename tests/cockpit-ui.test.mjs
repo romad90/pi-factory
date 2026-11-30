@@ -141,7 +141,7 @@ test("every page renders in under 100 ms with 50 missions", { skip }, async () =
   console.log(`render, median of 5, 50 missions: ${Object.entries(times).map(([h, ms]) => `${h} ${ms.toFixed(1)} ms`).join(" · ")}`);
 });
 
-// D191: a steering committee's questions, on the gym's real numbers (D190).
+// D193: a steering committee's questions, on the gym's real numbers (D192).
 test("\"which mission needed the most steps by a person?\": the committee table, most steps first (1 click)", { skip }, async () => {
   const page = await open(gym);
   await page.click('a[href="#/committee"]');

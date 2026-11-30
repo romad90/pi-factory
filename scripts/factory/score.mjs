@@ -67,9 +67,13 @@ if (!existsSync(scoresFile)) writeFileSync(scoresFile, "date\trun\tagent\tmodel\
 
 let judged = 0, skipped = 0, noJudge = 0;
 for (const d of dimensions) {
-  let pick = runs.filter((r) => d.roles.includes(r.agent) && !done.has(`${r.run}\t${r.agent}\t${d.name}`));
+  // B15: --sample n is the n lowest hashes among all the role's runs, judged or
+  // not, so a second call (mr.sh runs the mission's data step twice) judges
+  // nothing new.
+  let pick = runs.filter((r) => d.roles.includes(r.agent));
   pick = sampleArg ? pick.sort((a, b) => h(a.run + d.name) - h(b.run + d.name)).slice(0, Number(sampleArg))
     : pick.filter((r) => h(r.run + d.name) < d.sample);
+  pick = pick.filter((r) => !done.has(`${r.run}\t${r.agent}\t${d.name}`));
   for (const r of pick) {
     const judge = judgeFor(r.model);
     if (!judge) { noJudge++; console.error(`score: no judge of another family than ${r.model || "an unknown model"} for ${r.run}`); continue; }
