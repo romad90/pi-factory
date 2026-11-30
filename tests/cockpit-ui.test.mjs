@@ -63,9 +63,9 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
-async function open(snap, hash = "") {
+async function open(snap, hash = "", colorScheme = "dark") {
   snapshot = snap;
-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, colorScheme });
   await page.goto(`http://127.0.0.1:${server.address().port}/${hash}`);
   await page.waitForFunction(() => document.querySelector("#waiting")?.textContent);
   return page;
@@ -247,4 +247,76 @@ test("the page reads a report exactly as the snapshot does (one parser in two pl
   const text = readFileSync(new URL("./fixtures/reports/worker-heavy.md", import.meta.url), "utf8");
   const page = await open(gym);
   assert.deepEqual(await page.evaluate((t) => parseReportClient(t), text), parseReport(text));
+});
+
+// D194: the shadcn look. One file, no inline style, two themes, the keyboard.
+const PAGES = ["#/", "#/missions", `#/m/${MISSION}`, `#/m/${MISSION}/t/${T03}`, "#/health", "#/committee"];
+async function each(page, fn) {
+  const out = {};
+  for (const hash of PAGES) {
+    await page.evaluate((h) => { location.hash = h; }, hash);
+    await page.waitForFunction((h) => location.hash === h && document.querySelector("#app").children.length > 0, hash);
+    out[hash] = await page.evaluate(fn);
+  }
+  return out;
+}
+
+test("no style attribute is left, in the file or on a rendered page, except a computed width", { skip }, async () => {
+  assert.deepEqual(html.match(/style="(?!width:\$\{)[^"]*"/g) || [], [], "in cockpit.html");
+  const page = await open(atTheStop());
+  const left = await each(page, () => [...document.querySelectorAll("[style]")].map((el) => el.getAttribute("style")).filter((v) => !/^width:\s*[\d.]+%;?$/.test(v)));
+  assert.deepEqual(Object.values(left).flat(), []);
+});
+
+test("both themes render, and every text has a contrast of at least 4.5 to 1", { skip }, async () => {
+  const audit = () => {
+    const parse = (c) => {
+      let m = c.match(/^rgba?\(([^)]+)\)/); if (m) { const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; }
+      m = c.match(/^color\(srgb ([^)]+)\)/); if (m) { const p = m[1].split(/[\s/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1]; }
+      return null;
+    };
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0.99) return c; if (c && c[3] > 0.01) return null; } return null; };
+    const bad = []; let seen = 0;
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.closest("svg") || !el.offsetParent || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const fg = parse(getComputedStyle(el).color), bg = bgOf(el); if (!fg || !bg) continue;
+      seen++;
+      const a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 4.5) bad.push(`${ratio.toFixed(2)} ${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}"`);
+    }
+    return { bg: getComputedStyle(document.body).backgroundColor, seen, bad: [...new Set(bad)] };
+  };
+  const bgs = {};
+  for (const scheme of ["light", "dark"]) {
+    const page = await open(atTheStop(), "", scheme);
+    const res = await each(page, audit);
+    for (const [hash, r] of Object.entries(res)) { assert.ok(r.seen > 5, `${scheme} ${hash} has text`); assert.deepEqual(r.bad, [], `${scheme} ${hash}`); }
+    bgs[scheme] = res["#/"].bg;
+    // The gate page reads another file (gate.json): the critique, then the contract.
+    const gate = await open(atG1(), "#/m/eslint-10/gate", scheme);
+    await gate.waitForSelector(".finding");
+    assert.deepEqual((await gate.evaluate(audit)).bad, [], `${scheme} gate, critique`);
+    await gate.click(".gate-tabs a >> text=Contract");
+    await gate.waitForSelector(".assertion");
+    assert.deepEqual((await gate.evaluate(audit)).bad, [], `${scheme} gate, contract`);
+  }
+  assert.notEqual(bgs.light, bgs.dark, "the two themes differ");
+});
+
+test("every control is reachable by keyboard, shows its focus, and Enter opens what a click opens", { skip }, async () => {
+  const page = await open(atTheStop());
+  const unreachable = await each(page, () => [...document.querySelectorAll('a[href],button,select,summary,[data-m],[data-t],[data-dir]:not([data-dir=""]),.vref[data-a]')]
+    .filter((el) => el.tabIndex < 0).map((el) => el.outerHTML.slice(0, 80)));
+  assert.deepEqual(Object.values(unreachable).flat(), []);
+  await page.evaluate(() => { location.hash = "#/missions"; });
+  await page.waitForSelector(".board");
+  await page.keyboard.press("Tab");
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none", "the focused control has an outline");
+  await page.focus(`[data-m="${MISSION}"]`);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((m) => location.hash === `#/m/${m}`, MISSION);
+  await page.focus(`[data-t="${T03}"]`);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((t) => location.hash.endsWith(`/t/${t}`), T03);
 });
