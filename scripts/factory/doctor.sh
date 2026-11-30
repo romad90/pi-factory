@@ -73,6 +73,24 @@ if [ "${1:-}" = "--quick" ]; then
         || bad "\"## Done when\" in $(mission_dir "$2")/spec.md has \`$c\` in backticks: \"$w\" is not a command, and verify.sh runs every backticked text there (use quotes for a text that is not a command)"
     done < <(done_commands "$(mission_dir "$2")/spec.md")
   fi
+  # D196: a Known fact is a claim about the code as it is, and the contract is
+  # built on it. Written from memory it can be wrong: two such facts cost
+  # request-after-unbind-961 five steps by a person, and ps-error-names-type
+  # said 29 assertions where a run gave 28. A fact may carry its proof, a
+  # command in backticks after "$ " that exits 0 when the fact holds. Before
+  # the contract exists, each one is run here: a failing fact stops the
+  # mission before any model run. A fact with no command is only counted.
+  if [ -n "${2:-}" ] && [ -f "$(mission_dir "$2")/spec.md" ] && ! has_contract "$(mission_dir "$2")/spec.md"; then
+    facts="$(awk '/^## Known facts/ { on = 1; next } on && /^## / { exit } on && /^- /' "$(mission_dir "$2")/spec.md")"
+    unproven=0
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      c="$(sed -n 's/.*`\$ \([^`]*\)`.*/\1/p' <<<"$f")"
+      if [ -z "$c" ]; then unproven=$((unproven + 1)); continue; fi
+      bash -c "$c" >/dev/null 2>&1 || bad "a Known fact of $(mission_dir "$2")/spec.md does not hold: \`$c\` exits non-zero here. Correct the spec before the contract is written"
+    done <<<"$facts"
+    [ "$unproven" = 0 ] || printf '  ! %s Known fact(s) carry no command: add one in backticks after "$ " that exits 0 when the fact holds, and the pre-flight runs it\n' "$unproven"
+  fi
   load_commands
   [ -n "$FACTORY_TEST_CMD" ] && ok "tests configured" || bad "FACTORY_TEST_CMD empty in .factory/commands.env"
   # Pi's worktrees (pi-subagents) refuse any change or untracked file in the
