@@ -20,7 +20,7 @@ const missions = s.missions.map((m) => ({
   tickets: m.tickets.map((t) => ({ ...t, assertions: [], journal: "", integrated: t.integrated ? "integrated" : "", verdict: verdict(t.verdict), history: (t.history || []).map(verdict) })),
   behavior: verdict(m.behavior), health: verdict(m.health), interventions: m.interventions,
   decisions: (m.decisions || []).map((d) => ({ date: d.date, ticket: d.ticket, kind: d.kind, question: TEXT, answer: TEXT, who: "" })),
-  runs: [], usage: m.usage,
+  runs: [], usage: m.usage, committee: m.committee,
   log: (m.log || []).map((e) => ({ date: e.date, kind: e.kind, ticket: e.ticket, ok: e.ok, human: e.human, text: TEXT })),
   workers: [], needs: (m.needs || []).map((n) => ({ kind: n.kind, ticket: n.ticket, text: TEXT })),
   timeline: (m.timeline || []).map((r) => ({ ...r, model: model(r.model), refused: r.refused.map((g) => ({ at: g.at, rule: g.rule, tool: g.tool, input: TEXT, today: g.today })) })),

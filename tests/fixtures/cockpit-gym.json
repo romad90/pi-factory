@@ -543,7 +543,50 @@
      "result": "",
      "refused": []
     }
-   ]
+   ],
+   "committee": {
+    "personSteps": {
+     "total": 5,
+     "byKind": {
+      "decide": 3,
+      "approve": 1,
+      "approve-tickets": 1
+     },
+     "automatic": 1
+    },
+    "reviewRuns": 2,
+    "reviewsSetAside": 0,
+    "cost": {
+     "total": 1.52,
+     "byRole": {
+      "build": 0.21,
+      "other": 0.11,
+      "review": 0.39,
+      "validate": 0.81
+     },
+     "runs": 15
+    },
+    "reworkLines": 86,
+    "hours": 76.7,
+    "lines": {
+     "production": {
+      "added": 64,
+      "deleted": 37
+     },
+     "tests": {
+      "added": 396,
+      "deleted": 17
+     },
+     "docs": {
+      "added": 0,
+      "deleted": 0
+     },
+     "other": {
+      "added": 28,
+      "deleted": 36
+     }
+    }
+   }
   },
   {
    "name": "pin-destroy-during-search",
@@ -1116,7 +1159,49 @@
      "result": "",
      "refused": []
     }
-   ]
+   ],
+   "committee": {
+    "personSteps": {
+     "total": 5,
+     "byKind": {
+      "decide": 3,
+      "approve": 1,
+      "approve-tickets": 1
+     },
+     "automatic": 0
+    },
+    "reviewRuns": 3,
+    "reviewsSetAside": 0,
+    "cost": {
+     "total": 1.32,
+     "byRole": {
+      "other": 0.1,
+      "build": 0.64,
+      "review": 0.57
+     },
+     "runs": 13
+    },
+    "reworkLines": 86,
+    "hours": 76.7,
+    "lines": {
+     "production": {
+      "added": 64,
+      "deleted": 37
+     },
+     "tests": {
+      "added": 396,
+      "deleted": 17
+     },
+     "docs": {
+      "added": 0,
+      "deleted": 0
+     },
+     "other": {
+      "added": 28,
+      "deleted": 36
+     }
+    }
+   }
   },
   {
    "name": "server-survives-bad-input",
@@ -2079,7 +2164,51 @@
      "result": "",
      "refused": []
     }
-   ]
+   ],
+   "committee": {
+    "personSteps": {
+     "total": 7,
+     "byKind": {
+      "decide": 3,
+      "amend": 1,
+      "approve": 1,
+      "approve-tickets": 2
+     },
+     "automatic": 0
+    },
+    "reviewRuns": 6,
+    "reviewsSetAside": 0,
+    "cost": {
+     "total": 4.22,
+     "byRole": {
+      "other": 1.36,
+      "build": 0.27,
+      "review": 1.95,
+      "validate": 0.64
+     },
+     "runs": 29
+    },
+    "reworkLines": 11,
+    "hours": 69.7,
+    "lines": {
+     "production": {
+      "added": 64,
+      "deleted": 37
+     },
+     "tests": {
+      "added": 323,
+      "deleted": 17
+     },
+     "docs": {
+      "added": 0,
+      "deleted": 0
+     },
+     "other": {
+      "added": 28,
+      "deleted": 36
+     }
+    }
+   }
   }
  ],
  "bench": [],

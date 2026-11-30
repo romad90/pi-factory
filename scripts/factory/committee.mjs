@@ -88,7 +88,7 @@ export function committee(dir) {
   };
 }
 
-const COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
+export const COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
   "cost_build", "cost_validate", "cost_other", "runs", "rework_lines", "hours", "production_added", "production_deleted", "tests_added", "tests_deleted", "docs_added", "docs_deleted"];
 export function tsvRow(name, c) {
   const v = (x) => (x === null || x === undefined ? "" : String(x));

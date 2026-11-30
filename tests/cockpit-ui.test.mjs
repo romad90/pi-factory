@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { toContract, parseCritique, parseReport } from "../scripts/factory/cockpit-contract.mjs";
 import { gateDoc } from "../scripts/factory/gate-doc.mjs";
+import { COLS, tsvRow } from "../scripts/factory/committee.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium = null;
@@ -129,7 +130,7 @@ test("every page renders in under 100 ms with 50 missions", { skip }, async () =
   const page = await open(fifty);
   const times = await page.evaluate(async (name) => {
     const out = {};
-    for (const hash of ["#/", "#/missions", `#/m/${name}`, "#/health"]) {
+    for (const hash of ["#/", "#/missions", `#/m/${name}`, "#/health", "#/committee"]) {
       const runs = [];
       for (let i = 0; i < 5; i++) { history.replaceState(null, "", hash); const t = performance.now(); render(); runs.push(performance.now() - t); }
       out[hash] = runs.sort((a, b) => a - b)[2];
@@ -138,6 +139,45 @@ test("every page renders in under 100 ms with 50 missions", { skip }, async () =
   }, `${MISSION}-2`);
   for (const [hash, ms] of Object.entries(times)) assert.ok(ms < 100, `${hash} rendered in ${ms.toFixed(1)} ms`);
   console.log(`render, median of 5, 50 missions: ${Object.entries(times).map(([h, ms]) => `${h} ${ms.toFixed(1)} ms`).join(" · ")}`);
+});
+
+// D191: a steering committee's questions, on the gym's real numbers (D190).
+test("\"which mission needed the most steps by a person?\": the committee table, most steps first (1 click)", { skip }, async () => {
+  const page = await open(gym);
+  await page.click('a[href="#/committee"]');
+  const first = page.locator("tr[data-cm]").first();
+  assert.equal(await first.getAttribute("data-cm"), MISSION);
+  assert.match(await first.locator('[data-c="steps"]').textContent(), /^7amend 1, approve 1, approve-tickets 2, decide 3 · 0 automatic$/);
+  assert.equal(await page.locator(".caveats li").count(), 7, "each number says what it misleads about");
+  assert.match(await page.textContent(".caveats"), /Production lines, read beside test lines: size context, not output/);
+});
+
+test("\"what did it cost, which role cost most, how many reviews?\": in the table and on the mission's page (1 and 2 clicks)", { skip }, async () => {
+  const page = await open(gym);
+  await page.click('a[href="#/committee"]');
+  const row = page.locator(`tr[data-cm="${MISSION}"]`);
+  assert.equal(await row.locator('[data-c="cost"]').textContent(), "$4.22review $1.95");
+  assert.equal(await row.locator('[data-c="reviews"]').textContent(), "6");
+  await page.click('button[data-csort="cost"]');
+  assert.equal(await page.locator("tr[data-cm]").first().getAttribute("data-cm"), MISSION, "dearest first");
+  await page.click('button[data-csort="cost"]');
+  assert.equal(await page.locator("tr[data-cm]").first().getAttribute("data-cm"), "pin-destroy-during-search", "a second click turns the order");
+  await row.locator("a").click();
+  const block = page.locator("#committee");
+  await block.waitFor();
+  assert.match(await block.textContent(), /Cost · most: review\$4\.22/);
+  assert.match(await block.textContent(), /Review runs6/);
+  assert.match(await block.textContent(), /size, not output/);
+});
+
+test("the committee's rows download as a file with the columns of `metrics.sh --all --tsv`", { skip }, async () => {
+  const page = await open(gym, "#/committee");
+  const href = await page.getAttribute("#ctsv", "href");
+  assert.equal(await page.getAttribute("#ctsv", "download"), "committee.tsv");
+  const lines = decodeURIComponent(href.replace(/^data:[^,]*,/, "")).trimEnd().split("\n");
+  assert.equal(lines[0], COLS.join("\t"));
+  assert.equal(lines.length, 1 + gym.missions.length);
+  assert.equal(lines[1], tsvRow(MISSION, gym.missions.find((m) => m.name === MISSION).committee), "the page writes a row as the command does");
 });
 
 test("\"what does the critic say, and about which assertion?\": the G1 card opens a page to read, not a file name (1 click)", { skip }, async () => {

@@ -101,6 +101,12 @@ button.copy{font:inherit;font-size:12.5px;background:#1E232D;color:var(--ink);bo
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:12px}
 .metrics .v{font-size:19px;font-weight:650}.metrics .k{color:var(--soft);font-size:12px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--soft);margin-top:8px}
+.cm td.num,.cm th.num{text-align:right;font-variant-numeric:tabular-nums}.cm .sub{display:block;color:var(--dim);font-size:12px}
+.cm th button{all:unset;cursor:pointer;color:inherit}.cm th button:hover,.cm th[aria-sort] button{color:var(--ink)}
+.cm th button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.cm a{color:var(--ink);text-decoration:none}.cm #ctsv{color:var(--blue)}
+.caveats{margin:12px 0 0;padding-left:18px;color:var(--soft);font-size:12.5px}.caveats b{color:var(--ink);font-weight:600}
+.metrics button{all:unset;cursor:pointer;display:block}.metrics button:hover .k{color:var(--blue)}.metrics button:focus-visible{outline:2px solid var(--blue)}
+.block{margin-bottom:16px}.scroll-x{overflow-x:auto}
 .evs{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#0B0D11}
 .evs .e{display:grid;grid-template-columns:72px 78px 1fr;gap:10px;padding:6px 10px;border-bottom:1px solid #1A1E26;font-size:12.5px}
 .evs .e.bad{background:#2b1513}.evs .e .w{color:var(--dim)}.evs .e .x{white-space:pre-wrap;word-break:break-word}
@@ -157,7 +163,7 @@ a.chip{text-decoration:none;cursor:pointer}
   <nav class="crumbs" id="crumbs"></nav>
   <a class="waiting w-nobody" id="waiting" href="#/"></a>
   <span class="spacer"></span>
-  <span class="keys"><b>N</b> needs you · <b>L</b> missions · <b>H</b> health · <b>B</b> benchmarks · <b>M</b> mission · <b>R</b> rounds · <b>↑↓</b> ticket · <b>Enter</b> open · <b>Esc</b> up</span>
+  <span class="keys"><b>N</b> needs you · <b>L</b> missions · <b>H</b> health · <b>C</b> committee · <b>B</b> benchmarks · <b>M</b> mission · <b>R</b> rounds · <b>↑↓</b> ticket · <b>Enter</b> open · <b>Esc</b> up</span>
   <span class="age" id="age"></span>
 </header>
 <main id="app"><p class="muted">Loading state.json…</p></main>
@@ -166,7 +172,7 @@ a.chip{text-decoration:none;cursor:pointer}
 let state = null, sel = 0, lastOk = 0, lastText = "";
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const route = () => { const p = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); return { m: p[0] === "m" ? p[1] : "", t: p[2] === "t" ? p[3] : "", run: p[2] === "run" ? p[3] : "", gate: p[2] === "gate" ? (p[3] || "critique") : "", b: p[0] === "bench" ? (p[1] || "-") : "", list: p[0] === "missions", h: p[0] === "health" }; };
+const route = () => { const p = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); return { m: p[0] === "m" ? p[1] : "", t: p[2] === "t" ? p[3] : "", run: p[2] === "run" ? p[3] : "", gate: p[2] === "gate" ? (p[3] || "critique") : "", b: p[0] === "bench" ? (p[1] || "-") : "", list: p[0] === "missions", h: p[0] === "health", c: p[0] === "committee" }; };
 const go = (m, t) => { location.hash = m ? `#/m/${encodeURIComponent(m)}${t ? `/t/${encodeURIComponent(t)}` : ""}` : "#/missions"; };
 const STATE_LABEL = { pass: "PASS", review: "review", build: "build", escalate: "ESCALATE", blocked: "blocked" };
 const pill = (s) => `<span class="pill s-${esc(s)}">${esc(STATE_LABEL[s] || s)}</span>`;
@@ -338,7 +344,7 @@ function liveAndLog(m) {
   const runs = m.runs.slice(-4).reverse().map((r) => `<li><span class="when">${esc((r.date || "").slice(5))}</span><span class="t">${esc(r.agent)} <span class="muted">${esc(r.model)}${r.thinking ? " · " + esc(r.thinking) : ""}</span></span></li>`).join("");
   return `<div class="panel"><h2>Active worker</h2>${workers}
     ${runs ? `<h2 style="margin-top:6px">Last runs started</h2><ul class="list log">${runs}</ul>` : ""}
-    <h2 style="margin-top:14px">Progress log</h2>
+    <h2 id="ev-log" style="margin-top:14px">Progress log</h2>
     <ul class="list log">${m.log.slice(0, 18).map(logItem).join("") || `<li class="empty">nothing recorded yet</li>`}</ul>
   </div>`;
 }
@@ -524,7 +530,7 @@ function missionView(m) {
   return `<div class="panel" style="margin-bottom:16px"><div class="row"><div><span class="mono muted">${esc(m.name)}</span> ${m.intent ? `<span class="pill">${esc(m.intent)}</span>` : ""} ${m.paused ? `<span class="pill s-human">paused</span>` : ""}
       <div class="title">${esc(m.title || m.name)}</div></div>${stepPill(m)}</div>
     ${m.next ? `<div class="mono muted">NEXT → ${esc(m.next)}</div>` : ""}${m.step === "approve" ? `<a class="readlink" href="#/m/${encodeURIComponent(m.name)}/gate">Read the contract and its critique →</a>` : ""}${metricsRow(m)}</div>
-    <div class="panel" style="margin-bottom:16px"><h2>Timeline by role</h2>${timelineSvg(m, false)}
+    ${committeeBlock(m)}<div class="panel" id="ev-timeline" style="margin-bottom:16px"><h2>Timeline by role</h2>${timelineSvg(m, false)}
       <div class="legend"><span><i style="background:#FF5A4A;width:3px"></i>guard refusal (hover for the rule and the command)</span><span><i style="background:var(--amber);transform:rotate(45deg)"></i>your decision</span><span>contract author and critic runs are not archived yet (F10)</span></div></div>
     <div class="grid mc"><div class="grid" style="align-content:start">${needsPanel(m)}${activePanel(m, t)}</div>${checklist(m, t && t.name)}${liveAndLog(m)}</div>`;
 }
@@ -636,6 +642,66 @@ function healthView() {
         : `<p class="empty">No classified cause on this machine. factory learn-loop writes the evidence; the classes go in .git/pi-factory/learn/taxonomy.tsv.</p>`}</div>`;
 }
 
+// D191: what a steering committee reads: seven numbers per mission (D190),
+// each beside its counter, with what it misleads about under the table.
+// TSV_COLS is committee.mjs's COLS: the file downloaded here and
+// `metrics.sh --all --tsv` have the same columns.
+const TSV_COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
+  "cost_build", "cost_validate", "cost_other", "runs", "rework_lines", "hours", "production_added", "production_deleted", "tests_added", "tests_deleted", "docs_added", "docs_deleted"];
+const kinds = (c) => Object.entries(c.personSteps.byKind).sort().map(([k, n]) => `${k} ${n}`).join(", ");
+const topRole = (c) => Object.entries(c.cost.byRole).sort((a, b) => b[1] - a[1])[0];
+const C_COLS = [   // key, heading, value to sort on
+  ["steps", "Steps by a person", (c) => c.personSteps.total], ["reviews", "Review runs", (c) => c.reviewRuns], ["aside", "Set aside", (c) => c.reviewsSetAside],
+  ["cost", "Cost", (c) => c.cost.total], ["rework", "Rework lines", (c) => c.reworkLines ?? -1], ["hours", "Hours", (c) => c.hours ?? -1],
+  ["prod", "Production lines", (c) => c.lines.production.added + c.lines.production.deleted], ["tests", "Test lines", (c) => c.lines.tests.added + c.lines.tests.deleted]];
+const CAVEATS = [
+  ["Steps by a person", "review runs", "a floor: a step taken outside the factory's commands is not logged, and automatic answers are not counted."],
+  ["Review runs", "steps by a person", "counts attempts, including those set aside; a bigger mission has more."],
+  ["Set aside", "review runs", "a review set aside for a process reason may still hold a real finding."],
+  ["Cost", "steps by a person", "model cost only; an older mission's file may hold other missions' runs."],
+  ["Rework lines", "production lines", "counts rewrites of tests and docs too; a mission of one commit reads zero."],
+  ["Hours", "steps by a person", "machine time from first to last commit, idle time included; on a branch several missions share, it spans them all."],
+  ["Production lines", "test lines", "size context, not output: never a rate, a target or a figure per person; on a shared branch it holds the other missions' lines."]];
+let cSort = { key: "steps", dir: -1 };
+const committeeRows = () => {
+  const val = C_COLS.find(([k]) => k === cSort.key)[2];
+  return state.missions.filter((m) => m.committee).sort((a, b) => cSort.dir * (val(a.committee) - val(b.committee)) || a.name.localeCompare(b.name));
+};
+function committeeTsv() {
+  const v = (x) => (x === null || x === undefined ? "" : String(x));
+  return [TSV_COLS.join("\t"), ...committeeRows().map((m) => { const c = m.committee, l = c.lines, r = c.cost.byRole;
+    return [m.name, c.personSteps.total, kinds(c), c.personSteps.automatic, c.reviewRuns, c.reviewsSetAside, c.cost.total, r.contract, r.review, r.build, r.validate, r.other, c.cost.runs,
+      c.reworkLines, c.hours, l.production.added, l.production.deleted, l.tests.added, l.tests.deleted, l.docs.added, l.docs.deleted].map(v).join("\t"); })].join("\n") + "\n";
+}
+const dash = (x) => (x === null || x === undefined ? "–" : x);
+const pm = (l) => `+${l.added} −${l.deleted}`;
+function committeeView() {
+  const ms = committeeRows();
+  if (!ms.length) return `<div class="panel"><p class="empty">No mission carries committee numbers in this snapshot.</p></div>`;
+  const th = C_COLS.map(([k, h]) => `<th class="num"${k === cSort.key ? ` aria-sort="${cSort.dir < 0 ? "descending" : "ascending"}"` : ""}><button data-csort="${k}">${h}${k === cSort.key ? (cSort.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
+  const row = (m) => { const c = m.committee, top = topRole(c);
+    return `<tr data-cm="${esc(m.name)}"><td><a class="mono" href="#/m/${encodeURIComponent(m.name)}">${esc(m.name)}</a></td>
+      <td class="num" data-c="steps">${c.personSteps.total}<span class="sub">${esc(kinds(c) || "none")} · ${c.personSteps.automatic} automatic</span></td>
+      <td class="num" data-c="reviews">${c.reviewRuns}</td><td class="num" data-c="aside">${c.reviewsSetAside}</td>
+      <td class="num" data-c="cost">$${c.cost.total.toFixed(2)}<span class="sub">${top ? `${esc(top[0])} $${top[1].toFixed(2)}` : "no run recorded"}</span></td>
+      <td class="num" data-c="rework">${dash(c.reworkLines)}</td><td class="num" data-c="hours">${dash(c.hours)}</td>
+      <td class="num" data-c="prod">${pm(c.lines.production)}</td><td class="num" data-c="tests">${pm(c.lines.tests)}</td></tr>`; };
+  return `<div class="panel cm"><div class="row"><h2>Committee · ${ms.length} mission${ms.length === 1 ? "" : "s"}</h2>
+      <a id="ctsv" download="committee.tsv" href="data:text/tab-separated-values;charset=utf-8,${encodeURIComponent(committeeTsv())}">Download as TSV</a></div>
+    <div class="scroll-x"><table><thead><tr><th>Mission</th>${th}</tr></thead><tbody>${ms.map(row).join("")}</tbody></table></div>
+    <ul class="caveats">${CAVEATS.map(([k, counter, text]) => `<li><b>${k}</b>, read beside ${counter}: ${text}</li>`).join("")}</ul></div>`;
+}
+// The same seven on a mission's page; a number opens the evidence the page already has.
+function committeeBlock(m) {
+  const c = m.committee; if (!c) return "";
+  const top = topRole(c);
+  const cell = (k, v, jump, note) => jump ? `<button data-jump="${jump}"><div class="k">${k}</div><div class="v">${v}</div></button>` : `<div><div class="k">${k}</div><div class="v">${v}</div>${note ? `<div class="k">${note}</div>` : ""}</div>`;
+  return `<div class="panel block" id="committee"><div class="row"><h2>For the committee</h2><a href="#/committee" class="muted">all missions</a></div><div class="metrics">
+    ${cell("Steps by a person", c.personSteps.total, "ev-log")}${cell("Review runs", c.reviewRuns, "ev-timeline")}${cell("Set aside", c.reviewsSetAside, "ev-timeline")}
+    ${cell(`Cost${top ? ` · most: ${esc(top[0])}` : ""}`, "$" + c.cost.total.toFixed(2), "ev-timeline")}${cell("Rework lines", dash(c.reworkLines))}${cell("Hours", dash(c.hours))}
+    ${cell("Production lines", pm(c.lines.production), "", "size, not output")}${cell("Test lines", pm(c.lines.tests))}</div></div>`;
+}
+
 function render() {
   if (!state) return;
   const r = route(), m = r.m && mission(r.m), t = m && r.t && m.tickets.find((x) => x.name === r.t);
@@ -643,6 +709,13 @@ function render() {
     waitingBar();
     $("#crumbs").innerHTML = `<a href="#/">Needs you</a><span>·</span><a href="#/missions">Missions</a><span>·</span><span>Factory</span><span>›</span><a href="#/health">Health</a>`;
     $("#app").innerHTML = healthView();
+    return;
+  }
+  if (r.c) {
+    waitingBar();
+    $("#crumbs").innerHTML = `<a href="#/">Needs you</a><span>·</span><a href="#/missions">Missions</a><span>·</span><a href="#/health">Health</a><span>·</span><a href="#/committee">Committee</a>`;
+    $("#app").innerHTML = committeeView();
+    document.querySelectorAll("button[data-csort]").forEach((el) => (el.onclick = () => { const k = el.dataset.csort; cSort = { key: k, dir: cSort.key === k ? -cSort.dir : -1 }; render(); }));
     return;
   }
   if (r.b) {
@@ -654,7 +727,7 @@ function render() {
     return;
   }
   waitingBar();
-  const crumbs = [`<a href="#/">Needs you</a>`, `<span>·</span><a href="#/missions">Missions</a>`, m ? "" : `<span>·</span><a href="#/health">Health</a>`];
+  const crumbs = [`<a href="#/">Needs you</a>`, `<span>·</span><a href="#/missions">Missions</a>`, m ? "" : `<span>·</span><a href="#/health">Health</a><span>·</span><a href="#/committee">Committee</a>`];
   if (m) crumbs.push(`<span>›</span><a href="#/m/${encodeURIComponent(m.name)}">${esc(m.name)}</a>`);
   if (t) crumbs.push(`<span>›</span><span>${esc(t.name)}</span>`);
   if (m && r.run) crumbs.push(`<span>›</span><span>run ${esc(r.run.slice(0, 8))}</span>`);
@@ -680,6 +753,7 @@ function render() {
   document.querySelectorAll("button[data-gf]").forEach((el) => (el.onclick = () => { gateFilter = el.dataset.gf; render(); }));
   // A VAL id anywhere on the gate page opens its assertion; a finding chip, its finding.
   document.querySelectorAll(".vref[data-a]").forEach((el) => (el.onclick = (e) => { e.preventDefault(); gateFilter = "all"; jumpTo = "a-" + el.dataset.a; location.hash = `#/m/${encodeURIComponent(r.m)}/gate/contract`; if (r.gate === "contract") { render(); } }));
+  document.querySelectorAll("button[data-jump]").forEach((el) => (el.onclick = () => document.getElementById(el.dataset.jump)?.scrollIntoView({ block: "start", behavior: "smooth" })));
   document.querySelectorAll("a[data-f]").forEach((el) => (el.onclick = () => { jumpTo = "f-" + el.dataset.f; }));
   if (jumpTo) { const el = document.getElementById(jumpTo); if (el) { jumpTo = ""; el.scrollIntoView({ block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1200); } }
 }
@@ -701,6 +775,7 @@ document.addEventListener("keydown", (e) => {
   const items = m ? m.tickets : state.missions;
   if (e.key === "b" || e.key === "B") { location.hash = "#/bench"; }
   else if (e.key === "h" || e.key === "H") { location.hash = "#/health"; }
+  else if (e.key === "c" || e.key === "C") { location.hash = "#/committee"; }
   else if (e.key === "l" || e.key === "L") { sel = 0; go(""); }
   else if (e.key === "n" || e.key === "N") { location.hash = "#/"; }
   else if (e.key === "m" || e.key === "M") { const name = m ? m.name : (state.missions[sel] || state.missions[0])?.name; if (name) go(name); }
