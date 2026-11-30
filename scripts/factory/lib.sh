@@ -434,6 +434,17 @@ note_hand_edits() {                    # <feature>
   git add -- "$dir/decisions.tsv" $(printf '%s\n' "$changed") 2>/dev/null \
     && git commit -q -m "chore($1): changed by hand: $(paste -sd' ' - <<<"$changed")" -- "$dir/decisions.tsv" $(printf '%s\n' "$changed") 2>/dev/null || true
 }
+# The commits a person made in a mission, oldest first, one "<hash> <subject>"
+# per line: no Factory-Script trailer, after the mission's first commit (the
+# spec, a person's by design). ps-error-names-type: the operator corrected the
+# spec and committed it; the draft PR still said "no person's step".
+# ponytail: on a branch several missions share, the others' hand commits count too.
+hand_commits() {                       # <feature>
+  local start; start="$(git log --reverse --format=%H -- "$(mission_dir "$1")" | awk 'NR == 1')"
+  [ -n "$start" ] || return 0
+  git log --first-parent --no-merges --reverse --format='%h %s%x09%(trailers:key=Factory-Script,valueonly,separator=%x2C)' "$start..HEAD" \
+    | awk -F'\t' '$2 == "" { print $1 }'
+}
 # The hand edits nobody has explained yet, one file per line.
 hand_edits_open() {                    # <feature>
   awk -F'\t' 'NR > 1 && $3 == "hand-edit" && $5 == "no reason given yet" { sub(/^Changed by hand: /, "", $4); print $4 }' "$(mission_dir "$1")/decisions.tsv" 2>/dev/null || true

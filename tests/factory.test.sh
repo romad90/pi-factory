@@ -605,6 +605,13 @@ FACTORY_MR_TARGET=production bash scripts/factory/mr.sh auto --draft --dry-run >
 grep -q '^Draft opened by the factory after 2 step(s) by a person, listed below (D141)' $a/pr.md && ! grep -q "no person's step" $a/pr.md \
   && grep -q '^- 2026-01-02 amend (Ada): drop the message$' $a/pr.md && grep -q '^- 2026-01-02 rereview 01-x (Ada): contract amended$' $a/pr.md \
   && t "the draft body counts and lists the steps a person took, and says 'no person's step' only when there is none (examples-passwd-v3)" || fail "draft body person steps" "$(cat $a/pr.md 2>&1)"
+# ps-error-names-type: the operator corrected the spec and committed it; the draft still said "no person's step".
+rm -f $a/pr.md
+echo "A note." >> $a/journal.txt; git add $a/journal.txt; git commit -qm "docs(auto): corrected by hand" >/dev/null
+FACTORY_MR_TARGET=production bash scripts/factory/mr.sh auto --draft --dry-run >/dev/null 2>&1
+grep -q '^Draft opened by the factory after 3 step(s) by a person, listed below (D141)' $a/pr.md && grep -q '^## Commits a person made$' $a/pr.md \
+  && grep -Eq '^- [0-9a-f]+ docs\(auto\): corrected by hand$' $a/pr.md \
+  && t "the draft body counts and lists the commits a person made (ps-error-names-type)" || fail "draft body hand commits" "$(cat $a/pr.md 2>&1)"
 git reset -q --hard "$auto0"; rm -rf $a
 
 echo "Mission: build and review"
@@ -1420,7 +1427,7 @@ grep -q '^| demo | ' "$work/all.md" && grep -q '^| \*\*Total\*\*' "$work/all.md"
 # D192: the committee's seven numbers, for one mission, for all, and in the snapshot.
 cj="$(bash scripts/factory/metrics.sh demo --committee)"; ct="$(bash scripts/factory/metrics.sh --all --tsv)"
 node -e 'const c=JSON.parse(process.argv[1]);process.exit(c.cost.runs===2&&typeof c.reviewRuns==="number"&&typeof c.hours==="number"&&"production" in c.lines&&"byKind" in c.personSteps?0:1)' "$cj" \
-  && [ "$(head -1 <<<"$ct" | cut -f1,2,7)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
+  && [ "$(head -1 <<<"$ct" | cut -f1,2,8)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
   && FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh demo --json | node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8")).missions[0];process.exit(m.committee&&m.committee.cost.runs===2?0:1)' \
   && t "metrics --committee, --all --tsv and the snapshot carry the committee's numbers for a mission (D192)" || fail "committee metrics" "$cj
 $ct"
@@ -2020,6 +2027,8 @@ sn="$(grep -c . $m/scores.tsv 2>/dev/null || echo 0)"
   && t "mr.sh judges a sample of the mission's runs (score.sh, a judge of another family); metrics.json and the retro carry the scores (B15)" || fail "score by default" "$(cat "$work/mr.log" $m/scores.tsv "$amj" 2>&1)"
 FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >/dev/null 2>&1 || true
 [ "$(grep -c . $m/scores.tsv)" = "$sn" ] && t "mr.sh run again judges no run twice: the sample is the same runs (B15)" || fail "score again" "$(cat $m/scores.tsv)"
+[ -z "$(git status --porcelain -- $m/scores.tsv)" ] && git cat-file -e "HEAD:./$m/scores.tsv" 2>/dev/null \
+  && t "mr.sh commits the scores with the mission's state (ps-error-names-type: scores.tsv stayed untracked)" || fail "scores committed" "$(git status --short | head)"
 printf '#!/usr/bin/env bash\nexit 3\n' > "$work/judge-down.sh"; chmod +x "$work/judge-down.sh"; rm -f $m/scores.tsv
 out="$(FACTORY_JUDGE_BIN="$work/judge-down.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft 2>&1)" \
   && grep -q 'skipped (unusable answer)' <<<"$out" \

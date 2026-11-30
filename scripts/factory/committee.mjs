@@ -66,7 +66,7 @@ export function committee(dir) {
   // The missions' folder, the factory's settings and lockfiles are not the change.
   const leftOut = [path.dirname(dir), ".factory", ...LOCKS.map((l) => `**/${l}`)].map((p) => `:(exclude,glob)${p}`);
   const commits = git(["log", "--format=%H %ct", "--", dir]).trim().split("\n").filter(Boolean).map((l) => l.split(" "));
-  let hours = null, reworkLines = null;
+  let hours = null, reworkLines = null, byHand = null;
   const lines = { production: { added: 0, deleted: 0 }, tests: { added: 0, deleted: 0 }, docs: { added: 0, deleted: 0 }, other: { added: 0, deleted: 0 } };
   if (commits.length) {
     const last = commits[0], first = commits[commits.length - 1];
@@ -78,9 +78,12 @@ export function committee(dir) {
     const sum = (l) => l.reduce((s, f) => s + f.added, 0);
     // Lines some commit added that the final diff no longer has.
     reworkLines = Math.max(0, sum(each) - sum(final));
+    // Commits with no Factory-Script trailer after the mission's first: a person's (D89).
+    byHand = git(["log", "--first-parent", "--no-merges", "--format=%h%x09%(trailers:key=Factory-Script,valueonly,separator=%x2C)", `${first[0]}..${last[0]}`])
+      .split("\n").filter((l) => l && !l.split("\t")[1]).length;
   }
   return {
-    personSteps: { total: person.length, byKind, automatic: decisions.length - person.length },
+    personSteps: { total: person.length, byKind, automatic: decisions.length - person.length, byHand },
     reviewRuns: rows(path.join(dir, "runs.tsv")).filter((r) => r.agent === "factory-reviewer").length,
     reviewsSetAside: state.filter((f) => /\.(not-run|superseded)-verdict\.md$/.test(f)).length,
     cost: { total: round(total, 2), byRole, runs },
@@ -88,12 +91,12 @@ export function committee(dir) {
   };
 }
 
-export const COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
+export const COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "hand_commits", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
   "cost_build", "cost_validate", "cost_other", "runs", "rework_lines", "hours", "production_added", "production_deleted", "tests_added", "tests_deleted", "docs_added", "docs_deleted"];
 export function tsvRow(name, c) {
   const v = (x) => (x === null || x === undefined ? "" : String(x));
   const l = c.lines, r = c.cost.byRole;
-  return [name, c.personSteps.total, Object.entries(c.personSteps.byKind).sort().map(([k, n]) => `${k} ${n}`).join(", "), c.personSteps.automatic, c.reviewRuns, c.reviewsSetAside,
+  return [name, c.personSteps.total, Object.entries(c.personSteps.byKind).sort().map(([k, n]) => `${k} ${n}`).join(", "), c.personSteps.automatic, c.personSteps.byHand, c.reviewRuns, c.reviewsSetAside,
     c.cost.total, r.contract, r.review, r.build, r.validate, r.other, c.cost.runs, c.reworkLines, c.hours,
     l.production.added, l.production.deleted, l.tests.added, l.tests.deleted, l.docs.added, l.docs.deleted].map(v).join("\t");
 }

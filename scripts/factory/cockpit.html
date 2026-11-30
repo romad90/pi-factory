@@ -691,7 +691,7 @@ function healthView() {
 // each beside its counter, with what it misleads about under the table.
 // TSV_COLS is committee.mjs's COLS: the file downloaded here and
 // `metrics.sh --all --tsv` have the same columns.
-const TSV_COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
+const TSV_COLS = ["mission", "person_steps", "person_steps_by_kind", "automatic_steps", "hand_commits", "review_runs", "reviews_set_aside", "cost", "cost_contract", "cost_review",
   "cost_build", "cost_validate", "cost_other", "runs", "rework_lines", "hours", "production_added", "production_deleted", "tests_added", "tests_deleted", "docs_added", "docs_deleted"];
 const kinds = (c) => Object.entries(c.personSteps.byKind).sort().map(([k, n]) => `${k} ${n}`).join(", ");
 const topRole = (c) => Object.entries(c.cost.byRole).sort((a, b) => b[1] - a[1])[0];
@@ -700,7 +700,7 @@ const C_COLS = [   // key, heading, value to sort on
   ["cost", "Cost", (c) => c.cost.total], ["rework", "Rework lines", (c) => c.reworkLines ?? -1], ["hours", "Hours", (c) => c.hours ?? -1],
   ["prod", "Production lines", (c) => c.lines.production.added + c.lines.production.deleted], ["tests", "Test lines", (c) => c.lines.tests.added + c.lines.tests.deleted]];
 const CAVEATS = [
-  ["Steps by a person", "review runs", "a floor: a step taken outside the factory's commands is not logged, and automatic answers are not counted."],
+  ["Steps by a person", "review runs", "a floor: a step taken outside the factory's commands is not logged, a commit made by hand is shown beside it, and automatic answers are not counted."],
   ["Review runs", "steps by a person", "counts attempts, including those set aside; a bigger mission has more."],
   ["Set aside", "review runs", "a review set aside for a process reason may still hold a real finding."],
   ["Cost", "steps by a person", "model cost only; an older mission's file may hold other missions' runs."],
@@ -715,7 +715,7 @@ const committeeRows = () => {
 function committeeTsv() {
   const v = (x) => (x === null || x === undefined ? "" : String(x));
   return [TSV_COLS.join("\t"), ...committeeRows().map((m) => { const c = m.committee, l = c.lines, r = c.cost.byRole;
-    return [m.name, c.personSteps.total, kinds(c), c.personSteps.automatic, c.reviewRuns, c.reviewsSetAside, c.cost.total, r.contract, r.review, r.build, r.validate, r.other, c.cost.runs,
+    return [m.name, c.personSteps.total, kinds(c), c.personSteps.automatic, c.personSteps.byHand, c.reviewRuns, c.reviewsSetAside, c.cost.total, r.contract, r.review, r.build, r.validate, r.other, c.cost.runs,
       c.reworkLines, c.hours, l.production.added, l.production.deleted, l.tests.added, l.tests.deleted, l.docs.added, l.docs.deleted].map(v).join("\t"); })].join("\n") + "\n";
 }
 const dash = (x) => (x === null || x === undefined ? "–" : x);
@@ -726,7 +726,7 @@ function committeeView() {
   const th = C_COLS.map(([k, h]) => `<th class="num"${k === cSort.key ? ` aria-sort="${cSort.dir < 0 ? "descending" : "ascending"}"` : ""}><button data-csort="${k}">${h}${k === cSort.key ? (cSort.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
   const row = (m) => { const c = m.committee, top = topRole(c);
     return `<tr data-cm="${esc(m.name)}"><td><a class="mono" href="#/m/${encodeURIComponent(m.name)}">${esc(m.name)}</a></td>
-      <td class="num" data-c="steps">${c.personSteps.total}<span class="sub">${esc(kinds(c) || "none")} · ${c.personSteps.automatic} automatic</span></td>
+      <td class="num" data-c="steps">${c.personSteps.total}<span class="sub">${esc(kinds(c) || "none")} · ${c.personSteps.automatic} automatic${c.personSteps.byHand ? ` · ${c.personSteps.byHand} commit${c.personSteps.byHand === 1 ? "" : "s"} by hand` : ""}</span></td>
       <td class="num" data-c="reviews">${c.reviewRuns}</td><td class="num" data-c="aside">${c.reviewsSetAside}</td>
       <td class="num" data-c="cost">$${c.cost.total.toFixed(2)}<span class="sub">${top ? `${esc(top[0])} $${top[1].toFixed(2)}` : "no run recorded"}</span></td>
       <td class="num" data-c="rework">${dash(c.reworkLines)}</td><td class="num" data-c="hours">${dash(c.hours)}</td>
