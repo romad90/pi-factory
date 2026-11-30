@@ -1396,6 +1396,13 @@ grep -q '^| demo | ' "$work/all.md" && grep -q '^| \*\*Total\*\*' "$work/all.md"
   && node -e 'const j=require(process.argv[1]); const d=j.missions.find(m=>m.mission==="demo"); process.exit(d && d.runs===2 && d.tokensIn===121000 && d.scored>=2 && d.scoreFails>=1 && d.mr && j.total.mrs===1 ? 0 : 1)' "$work/all.json" \
   && grep -q 'Scored runs (scores.tsv, D97) | .*fail' <<<"$(bash scripts/factory/metrics.sh demo)" \
   && t "metrics --all: every mission and the total, with cost per MR and scores (D97)" || fail "metrics all" "$(cat "$work/all.md" "$work/all.json")"
+# D190: the committee's seven numbers, for one mission, for all, and in the snapshot.
+cj="$(bash scripts/factory/metrics.sh demo --committee)"; ct="$(bash scripts/factory/metrics.sh --all --tsv)"
+node -e 'const c=JSON.parse(process.argv[1]);process.exit(c.cost.runs===2&&typeof c.reviewRuns==="number"&&typeof c.hours==="number"&&"production" in c.lines&&"byKind" in c.personSteps?0:1)' "$cj" \
+  && [ "$(head -1 <<<"$ct" | cut -f1,2,7)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
+  && FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh demo --json | node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8")).missions[0];process.exit(m.committee&&m.committee.cost.runs===2?0:1)' \
+  && t "metrics --committee, --all --tsv and the snapshot carry the committee's numbers for a mission (D190)" || fail "committee metrics" "$cj
+$ct"
 rm -f $m/mr.url $m/scores.tsv
 # D87: the hook's dependency link never costs a round.
 ln -s "$work" node_modules; echo 'export const extra = 1;' > src/tools/extra.js
@@ -1949,6 +1956,8 @@ git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'product
   && t "mr.sh pushes the branch and opens the MR with glab, squash on; heading becomes the title, the rest the description, plus what else rides in it (D86)" || fail "mr glab create" "$(cat "$work/mr.log" "$work/glab.log")"
 ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
+git cat-file -e "HEAD:$m/committee.json" 2>/dev/null && git show "HEAD:$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
+  && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D190)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
 # eslint-10: on a GitHub remote mr.sh printed GitLab token tips and a paste step.
 # get-port-7: with origin and an archived upstream, gh picked upstream.
 git remote set-url origin https://github.com/o/p.git; git remote set-url --push origin "$work/origin.git"; rm -f $m/mr.url

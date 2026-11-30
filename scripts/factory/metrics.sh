@@ -5,6 +5,8 @@
 #
 # Usage: scripts/factory/metrics.sh <feature> [--json]
 #        scripts/factory/metrics.sh --all [--json]   every mission in the repo, and the total (D97)
+#        scripts/factory/metrics.sh <feature> --committee   the seven committee numbers, as JSON (D190)
+#        scripts/factory/metrics.sh --all --tsv             the same, one row per mission
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -14,6 +16,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # script in JSON; the totals and cost per MR are computed from them.
 if [ "${1:-}" = --all ]; then
   shopt -s nullglob
+  if [ "${2:-}" = --tsv ]; then
+    dirs=(); for s in "$FACTORY_DIR"/*/spec.md; do dirs+=("$(dirname "$s")"); done
+    FACTORY_TEST_RE="$FACTORY_TEST_RE" FACTORY_CODE_RE="$FACTORY_CODE_RE" exec node "$here/committee.mjs" --tsv ${dirs[@]+"${dirs[@]}"}
+  fi
   rows=()
   for s in "$FACTORY_DIR"/*/spec.md; do
     m="$(basename "$(dirname "$s")")"
@@ -28,6 +34,7 @@ json="${2:-}"
 dir="$(mission_dir "$feature")"
 spec="$dir/spec.md"
 [ -f "$spec" ] || die "no spec at $spec"
+if [ "$json" = --committee ]; then FACTORY_TEST_RE="$FACTORY_TEST_RE" FACTORY_CODE_RE="$FACTORY_CODE_RE" exec node "$here/committee.mjs" "$dir"; fi
 
 intent="$(verdict_field "$spec" Intent)"
 assertions="$(contract_ids "$spec" | grep -c . || true)"

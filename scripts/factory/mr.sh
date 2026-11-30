@@ -168,6 +168,9 @@ echo "    body:  $body_file"
 [ -z "$reviewer" ] || echo "    reviewer: $reviewer"
 if [ -n "$dry" ]; then echo "(dry run: nothing pushed)"; exit 0; fi
 
+# D190: the committee's numbers go into the MR with the mission's state.
+bash "$here/metrics.sh" "$feature" --committee > "$dir/committee.json" 2>/dev/null && bash "$here/checkpoint.sh" "$feature" >/dev/null 2>&1 || rm -f "$dir/committee.json"
+
 url_file="$dir/mr.url"
 # The mission data again once mr.url is written, so the archived metrics and
 # the export carry the MR (search-attrs-case: "mr": null, mr.url 6 s later).

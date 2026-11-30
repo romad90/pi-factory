@@ -79,4 +79,4 @@ if [ -n "$all" ] && [ "${FACTORY_STATUS_METRICS:-1}" != 0 ] && [ ${#missions[@]}
 fi
 {
   for f in "${missions[@]}"; do printf 'M\t%s\n' "$f"; mission_lines "$f"; done
-} | FACTORY_DIR="$FACTORY_DIR" RUN_DIRS="$runs" ALL="$all" METRICS="$metrics" QUIET_MIN="${FACTORY_QUIET_MIN:-10}" node "$here/status.mjs"
+} | FACTORY_DIR="$FACTORY_DIR" FACTORY_TEST_RE="$FACTORY_TEST_RE" FACTORY_CODE_RE="$FACTORY_CODE_RE" RUN_DIRS="$runs" ALL="$all" METRICS="$metrics" QUIET_MIN="${FACTORY_QUIET_MIN:-10}" node "$here/status.mjs"
