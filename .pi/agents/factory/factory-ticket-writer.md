@@ -4,7 +4,7 @@ description: Writes a mission's build-ordered, right-sized tickets from the appr
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, write
-skills: ticket-writer
+skills: ticket-writer, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

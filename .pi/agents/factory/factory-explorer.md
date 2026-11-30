@@ -4,6 +4,7 @@ description: Maps one repo's side of a cross-service bug, or answers one questio
 model: <efficient-model-C>
 thinking: medium
 tools: read, grep, find, ls, bash, write
+skills: diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

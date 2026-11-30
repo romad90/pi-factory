@@ -4,7 +4,7 @@ description: Escalated worker (frontier model) for a ticket that failed round 2.
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, bash, write, edit
-skills: tdd, codebase-design
+skills: tdd, codebase-design, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

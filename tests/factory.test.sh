@@ -3184,6 +3184,11 @@ grep -q '^factory report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"
 rm -f "$PI_CODING_AGENT_DIR/models.json" "$PI_CODING_AGENT_DIR/settings.json"
 cd "$repo"
 
+# D197: every agent lists the four skills any role may load, and every skill folder is named in the cheat sheet.
+miss=""
+for f in "$root"/.pi/agents/factory/*.md; do for s in diagnosing-bugs domain-modeling writing-for-agents deepen-prompt; do grep -Eq "^skills: .*\\b$s\\b" "$f" || miss+=" $(basename "$f"):$s"; done; done
+for d in "$root"/.pi/skills/*/; do s="$(basename "$d")"; grep -qF "\`$s\`" "$root/CHEATSHEET.md" || miss+=" cheatsheet:$s"; done
+[ -z "$miss" ] && t "every agent may load the four open skills, and the cheat sheet says who uses each skill (D197)" || fail "open skills" "$miss"
 # The release step that opens roadmap items as issues (CONTRIBUTING.md), on a
 # fixture with a stand-in gh: a dry run lists what is new and creates nothing.
 rmd="$work/roadmap"; mkdir -p "$rmd/scripts/dev" "$rmd/docs" "$rmd/bin"

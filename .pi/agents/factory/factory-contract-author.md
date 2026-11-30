@@ -4,7 +4,7 @@ description: Writes or amends a mission's validation contract from its spec. Fre
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, write, edit
-skills: contract
+skills: contract, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

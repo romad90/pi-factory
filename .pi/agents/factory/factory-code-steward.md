@@ -4,7 +4,7 @@ description: G5 code steward. Judges a mission's whole diff against the repo's q
 model: <frontier-model-B>
 thinking: high
 tools: read, grep, find, ls, bash, write
-skills: code-steward
+skills: code-steward, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
