@@ -90,6 +90,7 @@ The nightly loop keeps fixing factory bugs from the records (its backlog is in t
 | P34 drift report (was C10) | early for mission drift: two stale values are on the gym's master |
 | P29 ticket scope check | 10 flags |
 | P35 before and after | evidence in hand (about half of review runs compare by hand); step 1 is the next build |
+| P36 merge train | evidence in hand (#32 and #35 green alone, master red together, fixed by hand in #38) |
 | P31 scripted install | steps 1 and 2 built for npm (D140); the clean-copy proof and audit wait on a dependency mission that needs them |
 | P23 seeded-fault bench (with X2) | 3 more missions |
 | P20 token budget | a mission that stops on a token limit |
