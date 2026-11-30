@@ -71,6 +71,11 @@ case "$cmd" in
         console.log(e.length ? e.map(([r, c]) => `- ${r}: ${c}`).join("\n") : "- none");' "$arch"
     else echo "- no archive"; fi
     echo
+    echo "## Scores (scores.tsv: a judge of another family on a sample of runs, D97)"
+    if [ -s "$dir/scores.tsv" ] && [ "$(wc -l < "$dir/scores.tsv")" -gt 1 ]; then
+      awk -F'\t' 'NR > 1 { printf "%s- %s %s (%s, judge %s): %s \"%s\"\n", ($7 == "fail" ? "0" : "1"), $6, $7, $3, $5, $2, substr($8, 1, 200) }' "$dir/scores.tsv" | sort | cut -c2-
+    else echo "- none (mr.sh judges a sample; FACTORY_SCORE_SAMPLE=0 turns it off)"; fi
+    echo
     echo "## Request sizes (factory tokens)"
     echo '```'
     node "$here/tokens.mjs" "$arch" --top 8 2>/dev/null | head -40 || echo "(no archive)"

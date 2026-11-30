@@ -74,6 +74,10 @@ const BASH_RULES = [
   // A mission's tmp/ holds working files, not records: deleting there is fine,
   // unless the path climbs back out (..).
   ["records", /\brm\b[^;&|]*\.scratch\/(?![^\/\s;&|]+\/tmp\/(?![^\s;&|]*\.\.(\/|\s|$)))/, "deleting mission files in .scratch/ (they are the record; the scripts change them)"],
+  // guide-add-943: after `rm -rf .scratch/tmp` was refused, a worker deleted it
+  // with `node -e "require('fs').rmSync('.scratch/tmp', …)"`. Inline code that
+  // deletes a path it names under .scratch/ is rm, with the same tmp/ exception.
+  ["records", new RegExp(`${CMDPOS}(?:\\S*\\/)?(?:python[\\d.]*|node|nodejs|ruby|perl|php|deno|bun)\\s+(?:-\\S+\\s+)*?(?:-c|-e|-E|--eval|-p|--print)\\s+(?:"[^"]*?|'[^']*?)\\b(?:rmSync|rmdirSync|unlinkSync|rm|rmdir|unlink|rimraf|rmtree|remove)\\s*\\(\\s*["'\x60]?(?:\\.\\/)?\\.scratch\\/(?![^\\/\\s'"\x60]+\\/tmp\\/(?![^\\s'"\x60]*\\.\\.))`), "deleting mission files in .scratch/ from inline code (they are the record; the scripts change them)"],
 ];
 
 // D100: a worker's hands stay off the network. Dependencies are linked into

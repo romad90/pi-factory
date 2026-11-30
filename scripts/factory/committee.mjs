@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// What a steering committee reads about one mission (D190): seven numbers, all
+// What a steering committee reads about one mission (D192): seven numbers, all
 // from the mission's files and git. Ten gym missions showed these seven tell an
 // easy mission from a painful one; first-pass review rate did not.
 // Each number is read beside its counter (COUNTERS): never alone.

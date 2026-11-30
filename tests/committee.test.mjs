@@ -1,4 +1,4 @@
-// The committee's seven numbers (D190), checked against values computed by
+// The committee's seven numbers (D192), checked against values computed by
 // hand on two small missions: one hands-off, one a person stepped into.
 // Run: node --test tests/committee.test.mjs
 import { test } from "node:test";

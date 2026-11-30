@@ -103,6 +103,15 @@ test("D71: mission records are not deleted by hand", () => {
     assert.equal(bash(cmd)?.rule, "records", `should block: ${cmd}`);
   for (const cmd of ["scripts/factory/reset-ticket.sh m 05-x reason", "rm -f /tmp/x.patch", "ls .scratch/m"])
     assert.equal(bash(cmd), null, `should allow: ${cmd}`);
+  // guide-add-943: refused `rm -rf .scratch/tmp`, the worker deleted it with
+  // node -e and fs.rmSync two seconds later. Inline code that deletes there is rm.
+  for (const cmd of [`cd /w/x && ls -R .scratch/tmp && node -e "require('fs').rmSync('.scratch/tmp',{recursive:true,force:true})" && git status --short`,
+    "node -e \"fs.unlinkSync('.scratch/m/verdicts/01-code.md')\"", "python3 -c \"import shutil; shutil.rmtree('.scratch/m')\"",
+    "ls && node --eval \"require('fs').rmdirSync('./.scratch/m/journal')\""])
+    assert.equal(bash(cmd)?.rule, "records", `should block: ${cmd}`);
+  for (const cmd of [`node -e "require('fs').rmSync('.scratch/m/tmp/probe.js',{force:true})"`, "node -e \"fs.rmSync('/tmp/x')\"",
+    "node -e \"console.log(require('fs').readdirSync('.scratch/m'))\""])
+    assert.equal(bash(cmd), null, `should allow: ${cmd}`);
 });
 
 test("D99: context repos are read, never changed; nothing is written outside the project", () => {

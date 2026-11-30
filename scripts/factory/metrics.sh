@@ -5,7 +5,7 @@
 #
 # Usage: scripts/factory/metrics.sh <feature> [--json]
 #        scripts/factory/metrics.sh --all [--json]   every mission in the repo, and the total (D97)
-#        scripts/factory/metrics.sh <feature> --committee   the seven committee numbers, as JSON (D190)
+#        scripts/factory/metrics.sh <feature> --committee   the seven committee numbers, as JSON (D192)
 #        scripts/factory/metrics.sh --all --tsv             the same, one row per mission
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

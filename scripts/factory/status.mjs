@@ -249,7 +249,7 @@ function mission(name, lines) {
     usage: usage.length ? { runs: usage.length, input: sum("input"), output: sum("output"), cacheRead: sum("cache_read"), cost: sum("cost") } : null,
     log: events(name, dir, (git(["rev-parse", "--show-prefix"]).trim())), workers: live, needs,
     timeline: timeline(name),
-    committee: committee(dir),   // D190: seven numbers for a steering committee
+    committee: committee(dir),   // D192: seven numbers for a steering committee
   };
 }
 
