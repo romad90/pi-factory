@@ -41,6 +41,15 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | draft, early for mission drift | C10, P17 |
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | draft | `mr.sh`, P35 |
+| P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | draft, do first | D51, D101 |
+| P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | draft, do first | D99, P37 |
+| P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | draft, do first | D68, D141 |
+| P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | draft, later | P37, P39; P16 step 1 |
+| P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | draft, later | D168, D91 |
+| P42 | [Agents run in a container with no network but the gateway](P42-sandboxed-runs.md) | draft, later | P7, D101, P37 |
+| P43 | [A red CI check on the draft PR becomes one fix round, at most twice](P43-ci-failure-round.md) | draft, later | D189, D41 |
+| P44 | [A model decides the merge](P44-model-merge-gate.md) | rejected | — |
+| P45 | [Jira automation, webhooks and CI jobs as triggers, now](P45-jira-and-webhook-triggers.md) | rejected for now | — |
 
 ## Why these four, in this order
 
@@ -96,3 +105,5 @@ P23 comes from mission 6: every gate green, and one defect through all of them, 
 P28 to P32 come from the gym's records read against a talk on trusted software factories (Tessl, November 2026). Model cost is $3.93 per MR; human interventions are 15.3 per MR. So they aim at the person's attention: ask the right questions in round 1 (P28), keep patches in scope (P29), measure what each gate costs the person (P30), take dependency installs off their hands (P31), and see every hand fix (P32).
 
 P33 and P34 come from Google's Elephant-Goldfish Model plugin, read at its source. The [November assessment](assessment-2026-11.md) sorts every proposal and open roadmap item into done, keep, fold or drop, from what the code holds today.
+
+P37 to P45 answer whether a labelled issue can start a mission, and what to take from machinist, read at its source. The [index](issues-as-triggers-2026-11.md) sorts them and holds the capability table, the trigger options, the threat model and a dry run of five real issues. Its finding: the label is the easy part. The step from an issue to a spec is the hard one, and the first experiment measures it.
