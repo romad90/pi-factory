@@ -18,6 +18,10 @@ export PI_CODING_AGENT_DIR="$work/pi-agent"   # never this machine's Pi provider
 # Never this machine's ~/.pi-factory either: a developer's models.json gave the
 # agents real models, and "onboard from a mirror" expected none.
 export HOME="$work/no-home"; mkdir -p "$HOME"
+# Nor this machine's temp folder: archive.sh and usage.sh look for runs under
+# $TMPDIR. With 360 MB of real runs there, every archive step scanned them all
+# and the suite took over an hour; a real run could also reach a fixture's usage.
+export TMPDIR="$work/own-tmp"; mkdir -p "$TMPDIR"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
 
 # macOS has no timeout(1): the same call with perl's alarm (the command dies of SIGALRM).
@@ -1113,7 +1117,24 @@ grep -q '^STEP: closed' <<<"$(bash scripts/factory/next.sh demo)" && ! grep -q '
   && t "a closed mission needs nobody" || fail "closed is a human step"
 echo "https://gitlab.example.com/g/p/-/merge_requests/7" > $m/mr.url
 expect_step mr-open "an open MR waits for its merge, not for /pr (F7)"
-rm -f $m/mr.url
+grep -q 'Project CI on the MR: not read' <<<"$(bash scripts/factory/next.sh demo)" && t "a GitLab MR's CI is not read, and next.sh says so" || fail "ci not read"
+# ldap-gym, 2026-11-29: three PRs failed the project's CI after every factory
+# gate had passed on one machine; one was merged red. next.sh now reads the
+# pull request's checks (gh, GitHub) and stops for a person on a failing one.
+mkdir -p "$work/fakegh"; printf '#!/bin/sh\nprintf "%%b" "$FAKE_CHECKS"\n' > "$work/fakegh/gh"; chmod +x "$work/fakegh/gh"
+cic() { rm -f "$(git rev-parse --git-path pi-factory-ci-demo)"; PATH="$work/fakegh:$PATH" FAKE_CHECKS="$1" bash scripts/factory/next.sh demo 2>&1; }
+echo "https://github.com/o/r/pull/7" > $m/mr.url
+out="$(cic 'pass\tLint Check\nfail\tUnit Tests (windows-latest, 22)\nfail\tUnit Tests (windows-latest, 24)\n')"
+[ "$(head -1 <<<"$out")" = "STEP: ci-failed" ] && grep -q "the project's CI fails on the MR (https://github.com/o/r/pull/7): Unit Tests (windows-latest, 22); Unit Tests (windows-latest, 24)" <<<"$out" \
+  && grep -q ' ci-failed ' <<<"$(sed -n 's/^HUMAN_STEPS=//p' scripts/factory/lib.sh)" \
+  && t "a failing check of the project's CI on the open PR is a step for a person, with the jobs' names" || fail "ci failed" "$out"
+out="$(cic 'pass\tLint Check\npass\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: all 2 checks pass' <<<"$out" && t "with every check green the PR waits for its merge, and next.sh says the CI passes" || fail "ci pass" "$out"
+out="$(cic 'pass\tLint Check\npending\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: 1 of 2 checks still running' <<<"$out" && t "checks still running are counted, not failed" || fail "ci pending" "$out"
+out="$(FACTORY_CI_CHECKS=0 cic 'fail\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: not read' <<<"$out" && t "FACTORY_CI_CHECKS=0 turns the read off" || fail "ci off" "$out"
+rm -f $m/mr.url "$(git rev-parse --git-path pi-factory-ci-demo)"
 gate_ok "gate passes the whole mission (G1-G5)"
 # The retro: built from the record, saved outside every repository; learn scrubs what it shares.
 pack="$(bash scripts/factory/retro.sh pack demo 2>&1)"
@@ -1956,7 +1977,7 @@ git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'product
   && t "mr.sh pushes the branch and opens the MR with glab, squash on; heading becomes the title, the rest the description, plus what else rides in it (D86)" || fail "mr glab create" "$(cat "$work/mr.log" "$work/glab.log")"
 ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
-git cat-file -e "HEAD:$m/committee.json" 2>/dev/null && git show "HEAD:$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
+git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
   && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D190)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
 # eslint-10: on a GitHub remote mr.sh printed GitLab token tips and a paste step.
 # get-port-7: with origin and an archived upstream, gh picked upstream.
