@@ -50,6 +50,7 @@ Rules:
 - IDs are stable once approved. Areas are short uppercase words (`ROUTE`, `KB`, `AUTH`); `CROSS` is for cross-cutting assertions.
 - Withdrawn: `### ~~VAL-ROUTE-003~~: <title>` plus `- **Withdrawn:** <date>, <reason>`. Never delete.
 - Amended: keep the ID, add `- **Amended:** <date>, <reason>`, set the approval line to `pending re-approval`.
+- A Then clause states what a Known fact of the spec establishes, or what the change creates. A detail the author only read in the code stays out.
 - `Kind: behavior` → checked by `/verify-behavior`, black box. `Kind: code` → checked by `/code-review` on its Spec axis.
 - Only the human writes the dated `**Contract approved:**` line (gate G1): `/factory-approve` adds it under `## Validation contract`. The skeleton has no line for it; leave no placeholder, the guard refuses one (D163).
 
