@@ -198,7 +198,8 @@ export function inbox(snapshot) {
 
 export function phase(m, cards) {
   if (m.otherBranch) return "parked";
-  if (m.mr || m.step === "closed" || m.step === "mr-open") return "closed";
+  // ci-failed: the MR is open and the project's CI is red; a person must look.
+  if (m.step !== "ci-failed" && (m.mr || m.step === "closed" || m.step === "mr-open")) return "closed";
   if (cards.some((c) => c.mission === m.name)) return "needs-you";
   if ((m.workers || []).some((w) => !w.done)) return "running";
   return "lead";

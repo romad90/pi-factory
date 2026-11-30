@@ -1117,7 +1117,24 @@ grep -q '^STEP: closed' <<<"$(bash scripts/factory/next.sh demo)" && ! grep -q '
   && t "a closed mission needs nobody" || fail "closed is a human step"
 echo "https://gitlab.example.com/g/p/-/merge_requests/7" > $m/mr.url
 expect_step mr-open "an open MR waits for its merge, not for /pr (F7)"
-rm -f $m/mr.url
+grep -q 'Project CI on the MR: not read' <<<"$(bash scripts/factory/next.sh demo)" && t "a GitLab MR's CI is not read, and next.sh says so" || fail "ci not read"
+# ldap-gym, 2026-11-29: three PRs failed the project's CI after every factory
+# gate had passed on one machine; one was merged red. next.sh now reads the
+# pull request's checks (gh, GitHub) and stops for a person on a failing one.
+mkdir -p "$work/fakegh"; printf '#!/bin/sh\nprintf "%%b" "$FAKE_CHECKS"\n' > "$work/fakegh/gh"; chmod +x "$work/fakegh/gh"
+cic() { rm -f "$(git rev-parse --git-path pi-factory-ci-demo)"; PATH="$work/fakegh:$PATH" FAKE_CHECKS="$1" bash scripts/factory/next.sh demo 2>&1; }
+echo "https://github.com/o/r/pull/7" > $m/mr.url
+out="$(cic 'pass\tLint Check\nfail\tUnit Tests (windows-latest, 22)\nfail\tUnit Tests (windows-latest, 24)\n')"
+[ "$(head -1 <<<"$out")" = "STEP: ci-failed" ] && grep -q "the project's CI fails on the MR (https://github.com/o/r/pull/7): Unit Tests (windows-latest, 22); Unit Tests (windows-latest, 24)" <<<"$out" \
+  && grep -q ' ci-failed ' <<<"$(sed -n 's/^HUMAN_STEPS=//p' scripts/factory/lib.sh)" \
+  && t "a failing check of the project's CI on the open PR is a step for a person, with the jobs' names" || fail "ci failed" "$out"
+out="$(cic 'pass\tLint Check\npass\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: all 2 checks pass' <<<"$out" && t "with every check green the PR waits for its merge, and next.sh says the CI passes" || fail "ci pass" "$out"
+out="$(cic 'pass\tLint Check\npending\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: 1 of 2 checks still running' <<<"$out" && t "checks still running are counted, not failed" || fail "ci pending" "$out"
+out="$(FACTORY_CI_CHECKS=0 cic 'fail\tUnit Tests\n')"
+[ "$(head -1 <<<"$out")" = "STEP: mr-open" ] && grep -q 'Project CI on the MR: not read' <<<"$out" && t "FACTORY_CI_CHECKS=0 turns the read off" || fail "ci off" "$out"
+rm -f $m/mr.url "$(git rev-parse --git-path pi-factory-ci-demo)"
 gate_ok "gate passes the whole mission (G1-G5)"
 # The retro: built from the record, saved outside every repository; learn scrubs what it shares.
 pack="$(bash scripts/factory/retro.sh pack demo 2>&1)"
