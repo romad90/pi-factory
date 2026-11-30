@@ -176,12 +176,24 @@ record() { [ -n "$1" ] || return 0; printf '%s\n' "$1" > "$url_file"; echo "MR: 
 # the archive, the metrics next to them, and one export per mission lands in
 # this machine's data folder (FACTORY_DATA_DIR, default ~/.pi-factory/data),
 # outside every repository. Best effort: never a reason not to open the MR.
+# B15: a judge of another family reads a sample of the mission's runs
+# (score.sh, D97): FACTORY_SCORE_SAMPLE runs per dimension, default 3, 0 for
+# none. The same runs each time, so the second call judges nothing new. A
+# failing or missing judge is reported here, never a failed step.
+score_sample() {
+  local n="${FACTORY_SCORE_SAMPLE:-3}" out
+  [[ "$n" =~ ^[0-9]+$ ]] || { echo "  score: FACTORY_SCORE_SAMPLE='$n' is not a number, nothing judged"; return 0; }
+  [ "$n" -gt 0 ] || return 0
+  out="$(bash "$here/score.sh" "$feature" --sample "$n" 2>&1)" || echo "  score: score.sh failed, nothing more judged"
+  printf '%s\n' "$out" | grep -E '^score: ' | sort | uniq -c | sed -E 's/^ *1 /  /; s/^ *([0-9]+) (.*)$/  \2 (×\1)/' | head -12 || true
+}
 mission_data() {
   bash "$here/archive.sh" collect "$feature" >/dev/null 2>&1 || true
   local arch data repo prefix
   prefix="$(git rev-parse --show-prefix)"; prefix="${prefix%/}"
   arch="$(dirname "$(dirname "$(dirname "$(draft_patch "$feature" x)")")")/archive/$feature"
   mkdir -p "$arch" || return 0                 # no runs found: the metrics alone are still data
+  score_sample
   bash "$here/metrics.sh" "$feature" --json > "$arch/metrics.json" 2>/dev/null || rm -f "$arch/metrics.json"
   repo="$(repo_name)${prefix:+-${prefix//\//-}}"
   data="${FACTORY_DATA_DIR:-$HOME/.pi-factory/data}/$repo"; mkdir -p "$data" || return 0
