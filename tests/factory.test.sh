@@ -1434,7 +1434,7 @@ grep -q '^| demo | ' "$work/all.md" && grep -q '^| \*\*Total\*\*' "$work/all.md"
 # D192: the committee's seven numbers, for one mission, for all, and in the snapshot.
 cj="$(bash scripts/factory/metrics.sh demo --committee)"; ct="$(bash scripts/factory/metrics.sh --all --tsv)"
 node -e 'const c=JSON.parse(process.argv[1]);process.exit(c.cost.runs===2&&typeof c.reviewRuns==="number"&&typeof c.hours==="number"&&"production" in c.lines&&"byKind" in c.personSteps?0:1)' "$cj" \
-  && [ "$(head -1 <<<"$ct" | cut -f1,2,7)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
+  && [ "$(head -1 <<<"$ct" | cut -f1,2,8)" = "$(printf 'mission\tperson_steps\tcost')" ] && grep -q "^demo$(printf '\t')" <<<"$ct" \
   && FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh demo --json | node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8")).missions[0];process.exit(m.committee&&m.committee.cost.runs===2?0:1)' \
   && t "metrics --committee, --all --tsv and the snapshot carry the committee's numbers for a mission (D192)" || fail "committee metrics" "$cj
 $ct"
