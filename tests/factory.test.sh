@@ -1956,7 +1956,7 @@ git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'product
   && t "mr.sh pushes the branch and opens the MR with glab, squash on; heading becomes the title, the rest the description, plus what else rides in it (D86)" || fail "mr glab create" "$(cat "$work/mr.log" "$work/glab.log")"
 ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
-git cat-file -e "HEAD:$m/committee.json" 2>/dev/null && git show "HEAD:$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
+git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
   && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D190)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
 # eslint-10: on a GitHub remote mr.sh printed GitLab token tips and a paste step.
 # get-port-7: with origin and an archived upstream, gh picked upstream.
