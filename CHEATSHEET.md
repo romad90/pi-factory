@@ -241,7 +241,8 @@ Keep specs to roughly 12 stories or fewer; split anything bigger into two missio
 | `verify-failed` | you | a done command fails | fix tickets for the failure, or amend the done condition |
 | `pr` | you | all gates green | `/pr`, `mr.sh`, `/skill:mission-retro` |
 | `pr-draft` | lead | all gates green, auto-approval on (D141) | `metrics.sh`, then `mr.sh <f> --draft`: a draft PR, its body from the record |
-| `mr-open` | the MR's reviewers | `mr.url` holds the MR's link | merge it, then `retro.sh close <mission>` |
+| `mr-open` | the MR's reviewers | `mr.url` holds the MR's link | update it from the target branch if other MRs were merged since, merge it once the project's CI is green, then `retro.sh close <mission>` |
+| `ci-failed` | you | the MR is open and a check of the project's CI fails (read with `gh`, GitHub only) | read the failing job, fix, push; never merge it red |
 | `closed` | nobody | closed without an MR: `mr.sh <mission> --local "<why>"` (a private repository, work merged by hand) | nothing |
 
 ## 8. The quality bar (G5)
