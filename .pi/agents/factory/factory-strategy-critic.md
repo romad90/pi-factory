@@ -4,7 +4,7 @@ description: Attacks an architect's strategy before a person sees it. Fresh cont
 model: <frontier-model-B>
 thinking: high
 tools: read, grep, find, ls, write
-skills: codebase-design
+skills: codebase-design, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

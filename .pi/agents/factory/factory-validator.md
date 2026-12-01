@@ -4,7 +4,7 @@ description: Black-box behavior validator. Holds the instrument, runs the bot, w
 model: <frontier-model-B>
 thinking: high
 tools: read, grep, find, ls, bash, write
-skills: verify-behavior
+skills: verify-behavior, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

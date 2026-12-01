@@ -4,6 +4,7 @@ description: One axis (Standards or Spec) of a code-review, dispatched by factor
 model: <frontier-model-B>
 thinking: medium
 tools: read, grep, find, ls, bash
+skills: diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

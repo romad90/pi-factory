@@ -925,6 +925,13 @@ grep -q '"OperationsError:" is not a command' "$work/pf.log" && grep -q '"lint:c
   && ! grep -q '"true" is not a command' "$work/pf.log" && ! grep -q 'no/such/path" is not a command' "$work/pf.log" \
   && t "pre-flight refuses a backticked text under Done when that is not a command, and leaves commands and paths alone" || fail "pre-flight done when" "$(cat "$work/pf.log")"
 cp "$work/spec.keep" $m/spec.md
+# D196: before the contract exists, pre-flight runs each Known fact that carries a command.
+printf '# Demo\n\n## Known facts\n\n- The tree has a spec: `$ test -f %s/spec.md`.\n- The file has 29 assertions: `$ test 28 = 29`.\n- From memory, with a `name` and no command.\n\n## Done when\n\n`true`\n' "$m" > $m/spec.md
+bash scripts/factory/doctor.sh --quick demo > "$work/kf.log" 2>&1 || true
+cp "$work/spec.keep" $m/spec.md; bash scripts/factory/doctor.sh --quick demo > "$work/kf2.log" 2>&1 || true
+grep -q 'does not hold: `test 28 = 29` exits non-zero' "$work/kf.log" && ! grep -q 'does not hold: `test -f' "$work/kf.log" && grep -q '! 1 Known fact(s) carry no command' "$work/kf.log" \
+  && ! grep -q 'Known fact' "$work/kf2.log" \
+  && t "pre-flight runs the command of each Known fact before the contract exists: a false one stops the mission, one without a command is counted (D196)" || fail "known facts" "$(cat "$work/kf.log" "$work/kf2.log")"
 out="$(bash scripts/factory/record-no-patch.sh dmeo 01-hello 2>&1 || true)"
 grep -q "Did you mean 'demo'" <<<"$out" && t "record-no-patch refuses a misspelled mission with the closest name" || fail "record-no-patch typo" "$out"
 orig="$(git branch --show-current)"
@@ -3226,6 +3233,22 @@ git commit -qam "docs: project rules"; rm -f $pr
 FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" rules demo >/dev/null 2>&1 || true
 grep -q '^- none' $pr && t "a correction already cited in AGENTS.md is not proposed again" || fail "rules cited" "$(cat $pr)"
 cd "$repo"
+
+# D197: every agent lists the four skills any role may load, and every skill folder is named in the cheat sheet.
+miss=""
+for f in "$root"/.pi/agents/factory/*.md; do for s in diagnosing-bugs domain-modeling writing-for-agents deepen-prompt; do grep -Eq "^skills: .*\\b$s\\b" "$f" || miss+=" $(basename "$f"):$s"; done; done
+for d in "$root"/.pi/skills/*/; do s="$(basename "$d")"; grep -qF "\`$s\`" "$root/CHEATSHEET.md" || miss+=" cheatsheet:$s"; done
+[ -z "$miss" ] && t "every agent may load the four open skills, and the cheat sheet says who uses each skill (D197)" || fail "open skills" "$miss"
+# The release step that opens roadmap items as issues (CONTRIBUTING.md), on a
+# fixture with a stand-in gh: a dry run lists what is new and creates nothing.
+rmd="$work/roadmap"; mkdir -p "$rmd/scripts/dev" "$rmd/docs" "$rmd/bin"
+cp "$root/scripts/dev/open-roadmap-issues.sh" "$rmd/scripts/dev/"
+printf '## v9.9.0: next\n\n| Id | Item | State | Why | Fix | Effort |\n|---|---|---|---|---|---|\n| C1 | Old item | - | w | f | S |\n| C2 | New item | - | w | f | S |\n\n## v9.8.0: shipped ✅\n\n| C3 | Shipped item | - | w | f | S |\n' > "$rmd/docs/ROADMAP.md"
+printf '#!/usr/bin/env bash\necho "$*" >> "%s/gh.log"\ncase "$1 $2" in "issue list") echo "C1: Old item" ;; esac\n' "$rmd" > "$rmd/bin/gh"; chmod +x "$rmd/bin/gh"
+out="$(PATH="$rmd/bin:$PATH" bash "$rmd/scripts/dev/open-roadmap-issues.sh" --dry-run 2>&1)" || true
+grep -qx 'exists: C1: Old item' <<<"$out" && grep -qx '\[v9.9.0\] C2: New item' <<<"$out" && ! grep -q 'C3' <<<"$out" && ! grep -q 'issue create' "$rmd/gh.log" \
+  && t "open-roadmap-issues.sh --dry-run lists the open items that have no issue yet and creates nothing" || fail "roadmap issues" "$out
+$(cat "$rmd/gh.log" 2>&1)"
 
 if [ -n "${mono:-}" ]; then
   [ "$(cat "$mono/projects/other/keep.js")" = keep ] && [ -z "$(git -C "$mono" log --format=%H -- projects/other README.md | awk 'NR > 1')" ] \

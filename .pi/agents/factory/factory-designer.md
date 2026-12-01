@@ -4,7 +4,7 @@ description: Writes a mission's program design (call stacks, file layout, types 
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, write, edit
-skills: codebase-design
+skills: codebase-design, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
