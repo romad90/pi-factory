@@ -917,6 +917,12 @@ cp "$work/01-hello.keep" $m/issues/01-hello.md; bash scripts/factory/next.sh dem
 [ "$(grep -c $'\thand-edit\t' $m/decisions.tsv)" = "$n0" ] && [ ! -f "$(bash -c '. scripts/factory/lib.sh; wave_marker demo')" ] && [ -z "$(git status --porcelain -- $m/issues)" ] \
   && git log -1 --format=%B | grep -q 'Factory-Script: checkpoint' \
   && t "a change made after workflow.sh prepared a wave is the agents': committed as state, no hand-edit row (P32)" || fail "wave marker" "$(tail -2 $m/decisions.tsv; git log -2 --format=%s)"
+# Batch 2026-12-01: a cockpit open on a running mission took the wave's marker. Looking never changes a mission.
+mk="$(bash -c '. scripts/factory/lib.sh; wave_marker demo')"; : > "$mk"; h0="$(git rev-parse HEAD)"; echo "An agent is writing." >> $m/issues/01-hello.md
+FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh demo --json >/dev/null 2>&1; FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh --all --json >/dev/null 2>&1
+[ -f "$mk" ] && [ "$(git rev-parse HEAD)" = "$h0" ] && [ "$(grep -c $'\thand-edit\t' $m/decisions.tsv)" = "$n0" ] && [ -n "$(git status --porcelain -- $m/issues)" ] \
+  && t "status.sh and the cockpit only look: the wave's marker stays, nothing is committed, no hand-edit row" || fail "status looks only" "$(git log -2 --format=%s; tail -1 $m/decisions.tsv)"
+rm -f "$mk"; cp "$work/01-hello.keep" $m/issues/01-hello.md
 # examples-passwd-v3: verify.sh runs every backticked text under "## Done when"; one that is not a command is refused before any wave.
 cp $m/spec.md "$work/spec.keep"
 printf '\n## Done when\n\n`true && npm run lint`\n\nWithout the fix it fails with `OperationsError: boom`. Also `FOO=1 lint:ci` and `./no/such/path x`.\n' >> $m/spec.md
