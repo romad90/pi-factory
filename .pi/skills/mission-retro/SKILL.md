@@ -16,7 +16,7 @@ A finding needs evidence from the pack or a file it names: a decision's date and
 ## 2. Look for these, in this order
 
 - **Cost**: tickets with many rounds or turns, the largest requests, tokens spent on work that produced nothing.
-- **Human interventions**: every row of decisions.tsv is a place the factory could not decide. Which could a rule, a check or a better brief have settled?
+- **Human interventions**: every row of decisions.tsv is a place the factory could not decide. Which could a rule, a check or a better brief have settled? The pack's "Corrections by a person" lists what a person fixed by hand: name the rule each one teaches in the Fix column. You never write `AGENTS.md`: `retro.sh close` proposes the rules after the merge, and only the person's `retro.sh rules-accept` writes them.
 - **Gate and format failures**: verdicts sent back, coverage or validate steps that stalled, guard refusals that stopped legitimate work.
 - **Environment**: provider limits (429), setup or onboarding gaps, wrong commands.
 
