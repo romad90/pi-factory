@@ -4,6 +4,7 @@ description: Investigates a bug between services from the explorers' briefs (D99
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, bash, write
+skills: diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

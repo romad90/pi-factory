@@ -4,7 +4,7 @@ description: Implements one factory ticket with TDD in an isolated worktree. Fre
 model: <efficient-model-C>
 thinking: medium
 tools: read, grep, find, ls, bash, write, edit
-skills: tdd, codebase-design
+skills: tdd, codebase-design, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

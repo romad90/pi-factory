@@ -338,6 +338,24 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `scripts/factory/resolve.sh <f> <ticket> "<question>"` | would this question be auto-answered, and by which rule? |
 | `scripts/factory/health.sh baseline` | after setting `FACTORY_LINT_CMD`: records today's lint errors, so only new ones fail |
 
+### Skills: who uses which
+
+Every factory agent gets its role's skills, plus four it may load when its task calls for one: `diagnosing-bugs`, `domain-modeling`, `writing-for-agents`, `deepen-prompt` (D197). An agent sees each skill's name and one-line description and reads the file only when it fits. The other skills talk with a person or set up a repository; they are for you, in Pi, with `/skill:<name>`.
+
+| Skill | Who uses it |
+|---|---|
+| `tdd`, `codebase-design` | workers; `codebase-design` also the designer, the architect and the strategy critic |
+| `contract`, `contract-critic`, `ticket-writer` | the contract author, the contract critic, the ticket writer |
+| `code-review`, `code-steward`, `verify-behavior` | the reviewer, the code steward, the validator |
+| `diagnosing-bugs`, `domain-modeling`, `writing-for-agents`, `deepen-prompt` | every agent, when the task calls for it |
+| `deep-prompt` | you, before a spec bigger than a fix (step 1 of the mission steps) |
+| `grill-me`, `grilling`, `grill-with-docs` | you, to have a plan questioned; `grill-with-docs` also writes the glossary and ADRs |
+| `to-spec`, `to-tickets` | you, to turn a conversation into a spec or tickets outside a mission |
+| `pr`, `mission-retro`, `retro` | the lead or you, at `STEP: pr` and after the MR |
+| `handoff` | you, to pass a session on to another agent |
+| `improve-codebase-architecture`, `teach` | you: a report of design opportunities; a lesson on a concept |
+| `setup-matt-pocock-skills`, `setup-pre-commit` | you, once per repository |
+
 ## 12. Gates and lanes
 
 - **G1** critique present, approved by a human.
