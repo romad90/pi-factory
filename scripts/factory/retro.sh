@@ -6,7 +6,13 @@
 #                                                  machine's data folder, outside every repository
 #        scripts/factory/retro.sh close <mission>  after the merge (GitLab MR or GitHub PR): its review comments as
 #                                                  candidate misses to label, reverts of the merged
-#                                                  change, escaped defects (P23); run it again to update
+#                                                  change, escaped defects (P23); run it again to update;
+#                                                  then proposes project rules (as `rules` does)
+#        scripts/factory/retro.sh rules <mission>  propose at most three project rules from what a person
+#                                                  corrected since the mission forked (D198), in
+#                                                  .scratch/<mission>/proposed-rules.md; AGENTS.md unchanged
+#        scripts/factory/retro.sh rules-accept <mission>  copy the rules the person ticked there to
+#                                                  AGENTS.md under "## Project rules"
 #
 # Why: a retro written by the lead from its own session sees only that session
 # (mission 4 on a real project: the retro covered the last day, missed the
@@ -21,7 +27,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
-cmd="${1:?usage: retro.sh pack|save|close <mission>}"; feature="${2:?usage: retro.sh pack|save|close <mission>}"
+usage="usage: retro.sh pack|save|close|rules|rules-accept <mission>"
+cmd="${1:?$usage}"; feature="${2:?$usage}"
 dir="$(mission_dir "$feature")"
 [ -f "$dir/spec.md" ] || die "no mission '$feature'"
 
@@ -30,6 +37,20 @@ data_dir() {
   prefix="$(project_prefix)"
   repo="$(repo_name)${prefix:+-${prefix//\//-}}"
   printf '%s/%s' "${FACTORY_DATA_DIR:-$HOME/.pi-factory/data}" "$repo"
+}
+
+# rules_run propose|print [<saved retro>]: a person's corrections as proposed
+# project rules (D198). The target branch is the MR's, read from the remote
+# when it has one (after a merge the local branch may be behind).
+rules_run() {
+  local t ref since
+  t="$(mr_target "$(git branch --show-current 2>/dev/null || true)")"; ref=""
+  if [ -n "$t" ]; then
+    if git rev-parse -q --verify "refs/remotes/origin/$t" >/dev/null; then ref="origin/$t"
+    elif git rev-parse -q --verify "refs/heads/$t" >/dev/null; then ref="$t"; fi
+  fi
+  since="$(mission_since "$dir" 2>/dev/null || true)"
+  node "$here/project-rules.mjs" "$1" "$feature" "$dir" "$ref" "$since" ${2:+"$2"}
 }
 
 case "$cmd" in
@@ -85,6 +106,9 @@ case "$cmd" in
     echo '```'
     node "$here/frictions.mjs" "$arch" --top 8 2>/dev/null | head -40 || echo "(no archive)"
     echo '```'
+    echo
+    echo "## Corrections by a person (proposed project rules, D198: retro.sh rules, then rules-accept)"
+    rules_run print 2>/dev/null || echo "- (unavailable)"
     echo
     echo "## Journals (what fix rounds tried)"
     ls "$dir/journal" 2>/dev/null | sed 's/^/- /' || echo "- none"
@@ -154,6 +178,9 @@ case "$cmd" in
     done
     node "$here/retro-close.mjs" "$saved" "$tmp/mr.json" "$tmp/notes.json" "$tmp/reverts.tsv" "${FACTORY_MR_BOT_USERS:-}"
     echo "Label each review comment [miss] or [ok], and add escaped defects, in $saved"
+    rules_run propose "$saved" || echo "rules: not proposed (project-rules.mjs failed); the retro is written"
     ;;
-  *) die "usage: retro.sh pack|save|close <mission>" ;;
+  rules) rules_run propose ;;
+  rules-accept) node "$here/project-rules.mjs" accept "$feature" "$dir" ;;
+  *) die "$usage" ;;
 esac

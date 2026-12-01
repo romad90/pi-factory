@@ -216,6 +216,7 @@ In Pi, from the project: trust it once (that loads the command guard), then `/su
 | See where a mission is | `factory next <mission>`, or the read-only cockpit: `factory cockpit` |
 | Open the merge request | `factory mr <mission>` (title and description from `pr.md`) |
 | Write the retro, privately | `/skill:mission-retro`, then after the merge `scripts/factory/retro.sh close <mission>` |
+| Keep a correction as a project rule | after `retro.sh close`, edit and tick the drafts in `.scratch/<mission>/proposed-rules.md`, then `scripts/factory/retro.sh rules-accept <mission>` |
 | See where tokens and friction went | `factory tokens <mission>`, `factory frictions <mission>` |
 
 What stays manual, what is automatic and why, the full list of commands, troubleshooting and model notes: [the cheat sheet](CHEATSHEET.md).

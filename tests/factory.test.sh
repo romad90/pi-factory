@@ -1214,7 +1214,7 @@ grep -q '^- \[ \] @lead lib/port.js:12: Check the port range (note 11)' "$saved"
   && t "retro close on a GitHub PR: review and issue comments with gh, bots left out, reverts of the merge commit (get-port-7)" || fail "retro close github" "$out"$'\n'"$(cat "$saved")"
 rm "$work/glab2/gh"
 git branch -q -D revert-probe
-rm -f $m/retro.md
+rm -f $m/retro.md $m/proposed-rules.md   # close proposes project rules there (D198)
 
 # Frictions (P23): failed, repeated and refused tool calls from the transcripts, grouped by cause across runs.
 for r in f1 f2; do fa="$work/fr-archive/$r"; mkdir -p "$fa"
@@ -3182,6 +3182,56 @@ grep -q '^factory report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"
   && ! grep -q abcdefghijklmnop1234 <<<"$out" && grep -q REDACTED <<<"$out" && [ -f "$(git rev-parse --git-common-dir)/pi-factory/report.txt" ] \
   && t "factory report: one redacted text (models and routes, commands, setup, pre-flight), kept out of the repository" || fail "report" "$out"
 rm -f "$PI_CODING_AGENT_DIR/models.json" "$PI_CODING_AGENT_DIR/settings.json"
+
+# B16 (D198): a person's correction becomes a proposed project rule, never a
+# written one. The record: after a mission forked, a person's commit on the
+# default branch made a test read a doc with CRLF turned into LF (a Windows
+# checkout); 23 missions later AGENTS.md still held only the onboarding pointer.
+rr="$work/rules-repo"; git init -q "$rr"; cd "$rr"
+mkdir -p test docs
+printf "const text = fs.readFileSync(path.join(__dirname, '..', 'docs', 'guide.md'), 'utf8')\n" > test/guide.test.js
+printf '# Guide\n' > docs/guide.md; printf '{}\n' > package.json
+printf '## Agentic factory\n\nThis repository runs factory missions in `.scratch/<mission>/`.\n' > AGENTS.md
+git add -A; git commit -qm "chore: start"
+git switch -q -c mission/demo; mkdir -p .scratch/demo
+printf '# demo\n\n**Intent:** bugfix\n' > .scratch/demo/spec.md
+printf 'date\tticket\tkind\tquestion\tanswer\tscope\twho\tstatus\n2026-11-29\t-\tapprove\tG1: approve the validation contract\tapproved\tcontract\tfactory (auto)\tunreviewed\n' > .scratch/demo/decisions.tsv
+git add -A; git commit -qm "chore(demo): contract" -m "Factory-Script: next.sh"
+git switch -q main
+printf "const text = fs.readFileSync(path.join(__dirname, '..', 'docs', 'guide.md'), 'utf8').replace(/\\\\r\\\\n/g, '\\\\n') // a Windows checkout has CRLF line endings\n" > test/guide.test.js
+git commit -qam "test(docs-guide): read the guide with LF line endings on Windows (#38)"
+hand="$(git rev-parse --short=8 HEAD)"
+printf '{"v":2}\n' > package.json; GIT_AUTHOR_NAME='dependabot[bot]' git commit -qam "build(deps-dev): bump a thing (#31)"
+mkdir -p .factory; printf 'x\n' > .factory/commands.env; git add -A; git commit -qm "chore(factory): onboard"
+git merge -q --squash mission/demo >/dev/null 2>&1; git commit -qm "fix(demo): demo (#37)"
+cp AGENTS.md "$work/agents-before.md"
+out="$(FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" rules demo 2>&1)" || true
+pr=.scratch/demo/proposed-rules.md
+[ -f $pr ] && [ "$(grep -c '^- \[ \] ' $pr)" = 1 ] && grep -q "^- \[ \] read the guide with LF line endings on Windows (from $hand .*test/guide.test.js) \[lint candidate\]$" $pr \
+  && ! grep -q -e 'bump a thing' -e 'onboard' -e '(#37)' $pr && cmp -s AGENTS.md "$work/agents-before.md" \
+  && t "rules: a person's commit after the mission forked becomes one proposed rule citing it; bots, factory and mission commits do not; AGENTS.md unchanged (B16)" \
+  || fail "rules propose" "$out"$'\n'"$(cat $pr 2>&1)"
+pack="$(FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" pack demo 2>&1)" || true
+sed -n '/^## Corrections by a person/,/^## /p' <<<"$pack" | grep -q "from $hand" \
+  && t "retro pack lists the person's corrections for the retro" || fail "rules in pack" "$pack"
+mkdir -p "$work/rgh"; printf '#!/usr/bin/env bash\ncase "$1 $2" in\n  "auth status") exit 0 ;;\n  "api repos/o/p/pulls/37") printf %s %s ;;\n  "api --paginate") exit 0 ;;\n  *) exit 1 ;;\nesac\n' "'" '{"html_url":"https://github.com/o/p/pull/37","state":"closed","merged_at":"2026-11-29T19:00:00Z","user":{"login":"me","type":"User"},"merged_by":{"login":"me","type":"User"},"merge_commit_sha":"0","head":{"sha":"0"}}'"'" > "$work/rgh/gh"; chmod +x "$work/rgh/gh"
+printf '# Retro: demo\n' > .scratch/demo/retro.md; FACTORY_DATA_DIR="$work/rrdata" bash "$root/scripts/factory/retro.sh" save demo >/dev/null 2>&1 || true
+rm -f $pr
+for i in 1 2; do out="$(PATH="$work/rgh:$PATH" FACTORY_MR_TARGET=main FACTORY_DATA_DIR="$work/rrdata" FACTORY_MR_URL=https://github.com/o/p/pull/37 bash "$root/scripts/factory/retro.sh" close demo 2>&1)" || break; done
+rsaved="$(ls "$work"/rrdata/*/retros/demo.md 2>/dev/null | head -1)"
+[ -f $pr ] && [ "$(grep -c '^## Proposed project rules' "$rsaved")" = 1 ] && [ "$(sed -n '/^## After the merge/,$p' "$rsaved" | grep -c "from $hand")" = 0 ] && grep -q "^- \[ \] read the guide .*$hand" "$rsaved" && cmp -s AGENTS.md "$work/agents-before.md" \
+  && t "retro close proposes the rules after the merge, in the file and once in the retro, AGENTS.md unchanged" || fail "rules close" "$out"$'\n'"$(cat "$rsaved" 2>&1)"
+out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true
+cmp -s AGENTS.md "$work/agents-before.md" && grep -q 'none ticked' <<<"$out" \
+  && t "rules-accept with nothing ticked leaves AGENTS.md alone" || fail "rules accept none" "$out"
+sed -i.bak 's/^- \[ \] read the guide with LF line endings on Windows/- [x] Read a text file in a test with CRLF turned into LF: Windows checkouts have CRLF/' $pr && rm -f $pr.bak
+out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true; bash "$root/scripts/factory/retro.sh" rules-accept demo >/dev/null 2>&1 || true
+grep -q '^## Agentic factory' AGENTS.md && [ "$(grep -c '^## Project rules$' AGENTS.md)" = 1 ] \
+  && [ "$(grep -c "^- Read a text file in a test with CRLF turned into LF: Windows checkouts have CRLF (from $hand" AGENTS.md)" = 1 ] \
+  && t "rules-accept writes the person's edited, ticked rule under ## Project rules, once" || fail "rules accept" "$out"$'\n'"$(cat AGENTS.md)"
+git commit -qam "docs: project rules"; rm -f $pr
+FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" rules demo >/dev/null 2>&1 || true
+grep -q '^- none' $pr && t "a correction already cited in AGENTS.md is not proposed again" || fail "rules cited" "$(cat $pr)"
 cd "$repo"
 
 # D197: every agent lists the four skills any role may load, and every skill folder is named in the cheat sheet.
