@@ -188,7 +188,7 @@ export function shapeCommand(cmd, { root = "", home = homedir() } = {}) {
   });
   return shapeLine(s);
 }
-const ACTIONS = new Set(["status", "list", "get", "doctor", "interrupt", "steer", "resume", "run", "stop", "cancel"]);
+const ACTIONS = new Set(["status", "list", "get", "doctor", "interrupt", "guide", "steer", "resume", "run", "stop", "cancel"]);
 export function shapeArgs(tool, args = {}, ctx = {}) {
   const a = args && typeof args === "object" ? args : {};
   if (tool === "bash") return { command: shapeCommand(a.command, ctx) };
