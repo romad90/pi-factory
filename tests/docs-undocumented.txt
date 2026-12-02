@@ -9,6 +9,8 @@ FACTORY_AUTO
 FACTORY_BENCH
 # FACTORY_DRIVE_WORKFLOW: run.sh and bench.sh give the driver its workflow file
 FACTORY_DRIVE_WORKFLOW
+# FACTORY_LOOK_ONLY: status.sh sets it so next.sh records nothing and takes no wave marker
+FACTORY_LOOK_ONLY
 # FACTORY_HOOK_NO_SPARSE: setup.mjs skips sparse checkout for its own hook run
 FACTORY_HOOK_NO_SPARSE
 # FACTORY_LIB_DIR: derived; an environment value is ignored

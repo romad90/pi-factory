@@ -39,7 +39,11 @@ step() {                                  # <code> <human explanation>
 # D67: a misspelled name or a switched branch stops here, before any step.
 if ! why="$(mission_guard "$feature")"; then step blocked "$why"; fi
 # P32: a change made by hand since the last step is recorded before anything commits over it.
-note_hand_edits "$feature"
+# The cockpit and `factory status` only look (FACTORY_LOOK_ONLY, set by
+# status.sh): they must not take a wave's marker or commit anything. Batch
+# 2026-12-01: a cockpit open on three running missions removed each marker
+# within two minutes, mid-wave.
+[ -n "${FACTORY_LOOK_ONLY:-}" ] || note_hand_edits "$feature"
 he="$(hand_edits_open "$feature")"
 [ -z "$he" ] || HAND="Changed by hand, no reason given yet: $(paste -sd' ' - <<<"$he"). Give it: scripts/factory/human.sh why $feature \"<reason>\"."$'\n'
 # get-port-7: run beside integrate.sh, next.sh read the state before its

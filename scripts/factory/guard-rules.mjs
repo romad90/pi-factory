@@ -183,7 +183,7 @@ const withoutFreshOptions = (i) => {
 // code-review axis to the read-only factory-review-axis agent, fresh.
 const AXIS_ALLOWED = new Set(["agent", "task", "context", "async", "cwd"]);
 // guide only returns the tool's own reference; its schema tells an agent to call
-// it to discover actions, and a reviewer did (E92, D199).
+// it to discover actions, and a reviewer did (E92, D200).
 const READ_ACTIONS = new Set(["status", "list", "get", "doctor", "interrupt", "guide"]);
 // The reviewer may name its own project as cwd (seen on pi-subagents 0.87), never another.
 // output: false (E40) asks for no output file; a path or true would write one.
