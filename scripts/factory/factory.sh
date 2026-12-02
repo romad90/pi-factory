@@ -13,6 +13,7 @@
 #   factory measure <job>                         a job's measurements: shape, tests, churn, mutation, risks (D105)
 #   factory verify <mission>                      run the done condition's commands, no model (D106)
 #   factory restore <mission> [<folder>]          a mission back from origin's hidden ref, in a new worktree (D202)
+#   factory runner [--slots N] [<clone>...]      take queued missions from the scheduler's control plane and run them (D205)
 #   factory learn [--raw]                         every project's retros, recurring findings first, scrubbed to share
 #   factory learn-loop <project-dir>...           raw records → events.tsv, and every recorded guard refusal replayed (P26)
 #   factory learn-export [--source x] <dir>...    the same, as a lesson file with only the factory's words, for a machine whose records stay there (P27)

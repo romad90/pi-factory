@@ -1,0 +1,199 @@
+// The scheduler's runner (D205, P47 stage 1) against a real control plane and
+// real git, with stand-ins for run.sh, link.sh, status.sh and human.sh: no model.
+// Run: node --test tests/runner.test.mjs   (Node 22.13 or newer)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { serve, parseRunners } from "../scripts/scheduler/server.mjs";
+import { LEASE } from "../scripts/scheduler/store.mjs";
+import { runner } from "../scripts/factory/runner.mjs";
+
+const runnerFile = fileURLToPath(new URL("../scripts/factory/runner.mjs", import.meta.url));
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function until(what, fn, ms = 15000) {
+  for (const end = Date.now() + ms; Date.now() < end;) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 50)); }
+  assert.fail(`timed out waiting for ${what}`);
+}
+
+// Stand-ins. The mission's name picks what run.sh does:
+//   ok-*    a pull request is open           ask-*   a step for a person, until human.sh ran
+//   pause-* exit 3                           bad-*   exit 2
+//   nap-*   one second, then a pull request  slow-*  one commit on the hidden ref, then a long sleep;
+//                                                    a run that finds the commit opens the pull request
+const STUBS = {
+  "run.sh": `m="$1"; echo "run: $m starts"
+case "$m" in
+  ok-*) echo mr-open > .step ;;
+  ask-*) if [ -f .answered ]; then echo mr-open > .step; else echo approve > .step; fi ;;
+  pause-*) echo "provider error 529"; exit 3 ;;
+  bad-*) echo "boom: the script failed"; exit 2 ;;
+  nap-*) sleep 1; echo mr-open > .step ;;
+  slow-*) if [ -f step1 ]; then echo mr-open > .step; exit 0; fi
+    echo build > .step; touch step1; git add step1; git commit -qm step1; git push -q origin "HEAD:refs/factory/$m"
+    set -m; sleep 120 & set +m; echo $! > .wave; wait ;;   # its own process group, as run.sh starts a wave
+esac`,
+  "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; [ "$s" != approve ] || h=true
+printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s}]}\\n' "$s" "$s" "$h"`,
+  "link.sh": "touch .linked",
+  "human.sh": `echo "$*" > .answered`,
+};
+
+// One bare origin, and a clone per runner. commands.env and node_modules are ignored by git, as in a real project.
+function world(t, clones = ["a"]) {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "runner-")));
+  const scripts = join(tmp, "scripts"); mkdirSync(scripts);
+  for (const [name, body] of Object.entries(STUBS)) { writeFileSync(join(scripts, name), `#!/usr/bin/env bash\n${body}\n`); chmodSync(join(scripts, name), 0o755); }
+  git(tmp, "init", "-q", "--bare", "-b", "main", "origin.git");
+  const dirs = {};
+  for (const c of clones) {
+    const dir = dirs[c] = join(tmp, c);
+    if (c === clones[0]) {
+      mkdirSync(dir); git(dir, "init", "-q", "-b", "main"); git(dir, "remote", "add", "origin", join(tmp, "origin.git"));
+      writeFileSync(join(dir, ".gitignore"), "*.env\nnode_modules\n.step\n.linked\n.answered\n.wave\n");
+      for (const [k, v] of [["user.email", "t@example.com"], ["user.name", "t"]]) git(dir, "config", k, v);
+      git(dir, "add", "."); git(dir, "commit", "-qm", "first"); git(dir, "push", "-q", "origin", "main");
+    } else git(tmp, "clone", "-q", join(tmp, "origin.git"), c);
+    for (const [k, v] of [["user.email", "t@example.com"], ["user.name", "t"]]) git(dir, "config", k, v);
+    mkdirSync(join(dir, ".factory")); writeFileSync(join(dir, ".factory/commands.env"), 'FACTORY_MR_TARGET="main"\n');
+    mkdirSync(join(dir, "node_modules"));
+  }
+  return { tmp, scripts, dirs, repo: `${basename(tmp)}/origin` };
+}
+
+// A control plane in this process, with a clock the test moves. Give db and port to start it again.
+async function plane(t, { db = join(mkdtempSync(join(tmpdir(), "sched-")), "store.db"), port = 0, clock = { now: 1000 } } = {}) {
+  const { server, store, tick } = serve({ db, password: "pw", runners: parseRunners("A:token-a,B:token-b"), now: () => clock.now });
+  await new Promise((done) => server.listen(port, "127.0.0.1", done));
+  const close = () => new Promise((done) => { if (!server.listening) return done(); server.close(done); server.closeAllConnections(); });
+  t.after(close);
+  return { url: `http://127.0.0.1:${server.address().port}`, port: server.address().port, db, clock, store, tick, close };
+}
+async function start(t, cp, w, { token = "token-a", clone = "a", slots = 1 } = {}) {
+  const r = await runner({ url: cp.url, token, folders: [w.dirs[clone]], slots, scripts: w.scripts, poll: 0.05, beat: 0.1, say: () => {} });
+  t.after(() => r.stop());
+  return r;
+}
+const queue = (cp, w, mission, spec) => cp.store.enqueue({ repo: w.repo, mission, spec }, cp.clock.now).job.id;
+const state = (cp, id, want) => until(`job ${id} to be ${want}`, () => { const j = cp.store.job(id); return j.state === want && j; });
+
+test("a new mission: its worktree, spec, commands, links and dependencies, then a pull request", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const id = queue(cp, w, "ok-one", "# Spec\n\nthe text\n");
+  await start(t, cp, w);
+  await state(cp, id, "pr_open");
+  const wt = `${w.dirs.a}-ok-one`;
+  assert.equal(git(wt, "branch", "--show-current"), "mission/ok-one");
+  assert.equal(git(wt, "rev-parse", "HEAD"), git(w.dirs.a, "rev-parse", "origin/main"));
+  assert.equal(readFileSync(join(wt, ".scratch/ok-one/spec.md"), "utf8"), "# Spec\n\nthe text\n");
+  assert.match(readFileSync(join(wt, ".factory/commands.env"), "utf8"), /FACTORY_MR_TARGET/);
+  assert.ok(existsSync(join(wt, ".linked")), "link.sh ran in the worktree");
+  assert.ok(lstatSync(join(wt, "node_modules")).isSymbolicLink(), "the clone's dependencies are linked");
+  assert.match(readFileSync(join(w.dirs.a, ".git/pi-factory/runs/ok-one/runner.log"), "utf8"), /run: ok-one starts/);
+  assert.equal(cp.store.runs(id)[0].outcome, "pr_open");
+});
+
+test("how a run ends: exit 3 is queued again, exit 2 fails with its last lines, a bad name never reaches a path", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const paused = queue(cp, w, "pause-one"), bad = queue(cp, w, "bad-one"), evil = queue(cp, w, "../evil");
+  await start(t, cp, w, { slots: 3 });
+  const f = await state(cp, bad, "failed");
+  assert.match(f.note, /boom: the script failed/);
+  assert.match((await state(cp, evil, "failed")).note, /is not a mission name/);
+  assert.ok(!existsSync(join(w.tmp, "evil")) && !existsSync(`${w.dirs.a}-../evil`));
+  const p = await until("the paused job", () => { const j = cp.store.job(paused); return j.retries === 1 && j; });
+  assert.equal(p.state, "queued");
+  assert.match(p.note, /provider error 529/);
+  assert.ok(p.not_before > cp.clock.now, "offered again only after the delay");
+});
+
+test("one slot, two jobs: the second starts while the first waits for a person; the answer runs human.sh", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const first = queue(cp, w, "ask-a"), second = queue(cp, w, "ok-b");
+  await start(t, cp, w, { slots: 1 });
+  await state(cp, second, "pr_open");
+  const waiting = await state(cp, first, "waiting");
+  assert.equal(waiting.step, "approve");
+  assert.equal(waiting.question, "what to do at approve");
+  // An answer that is no human.sh command changes nothing in the mission, and says what to write.
+  cp.store.answer(first, "maybe later", cp.clock.now);
+  const again = await until("the refused answer", () => { const j = cp.store.job(first); return j.state === "waiting" && /starts with "maybe"/.test(j.question || "") && j; });
+  assert.ok(!existsSync(`${w.dirs.a}-ask-a/.answered`));
+  cp.store.answer(again.id, "approve tickets", cp.clock.now);
+  await state(cp, first, "pr_open");
+  assert.equal(readFileSync(`${w.dirs.a}-ask-a/.answered`, "utf8").trim(), "approve ask-a tickets");
+});
+
+test("the control plane is away while a run ends: the run goes on, and its report arrives later", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const id = queue(cp, w, "nap-one");
+  await start(t, cp, w);
+  await state(cp, id, "running");
+  await cp.close();
+  await until("run.sh to end with nobody to tell", () => { try { return readFileSync(`${w.dirs.a}-nap-one/.step`, "utf8").trim() === "mr-open"; } catch { return false; } });
+  const back = await plane(t, { db: cp.db, port: cp.port, clock: cp.clock });
+  await state(back, id, "pr_open");
+  assert.equal(back.store.runs(id).length, 1, "the same run reported: nothing ran twice");
+});
+
+test("a lease that ended: at its next heartbeat the runner stops run.sh and everything it started", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const id = queue(cp, w, "slow-one");
+  const r = await start(t, cp, w);
+  const pidFile = join(w.dirs.a, ".git/pi-factory/runs/slow-one/runner.pid");
+  await until("the hidden ref", () => git(w.dirs.a, "ls-remote", "origin", "refs/factory/slow-one"));
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  const wave = Number(await until("the wave", () => { try { return readFileSync(`${w.dirs.a}-slow-one/.wave`, "utf8").trim(); } catch { return ""; } }));
+  assert.ok(alive(pid) && alive(wave));
+  assert.equal(JSON.parse(await until("a heartbeat's snapshot", () => cp.store.runs(id)[0].snapshot)).step, "build");
+  cp.clock.now += LEASE + 1; cp.tick();
+  await until("run.sh and its wave to be stopped", () => !alive(pid) && !alive(wave));
+  assert.equal(cp.store.runs(id)[0].outcome, "lost");
+  r.stop();
+});
+
+test("kill -9 of a runner: after the lease another runner takes the mission up from the hidden ref, on its own disk", async (t) => {
+  const w = world(t, ["a", "b"]), cp = await plane(t);
+  const id = queue(cp, w, "slow-two");
+  const opts = { url: cp.url, token: "token-a", folders: [w.dirs.a], slots: 1, scripts: w.scripts, poll: 0.05, beat: 0.1 };
+  const a = spawn(process.execPath, ["--input-type=module", "-e", `import { runner } from ${JSON.stringify(runnerFile)}; await (await runner(JSON.parse(process.env.RUNNER_OPTS))).done;`], { env: { ...process.env, RUNNER_OPTS: JSON.stringify(opts) }, stdio: "ignore" });
+  t.after(() => a.kill("SIGKILL"));
+  const sha = (await until("the hidden ref", () => git(w.dirs.a, "ls-remote", "origin", "refs/factory/slow-two"))).split(/\s/)[0];
+  const orphan = Number(readFileSync(join(w.dirs.a, ".git/pi-factory/runs/slow-two/runner.pid"), "utf8"));
+  a.kill("SIGKILL");
+  await until("runner A to die", () => a.exitCode !== null || a.signalCode !== null);
+  assert.ok(alive(orphan), "kill -9 of the runner leaves its run.sh working");
+
+  cp.clock.now += LEASE + 1; cp.tick();
+  await start(t, cp, w, { token: "token-b", clone: "b" });
+  await state(cp, id, "pr_open");
+  const wt = `${w.dirs.b}-slow-two`;
+  assert.equal(git(wt, "rev-parse", "HEAD"), sha, "runner B starts from what runner A pushed");
+  assert.equal(git(wt, "rev-list", "--count", "origin/main..HEAD"), "1", "the step runner A finished is not done twice");
+  assert.deepEqual(cp.store.runs(id).map((x) => [x.runner, x.outcome]), [["A", "lost"], ["B", "pr_open"]]);
+
+  // A runner that starts again on A's clone stops what the dead one left.
+  await start(t, cp, w, { token: "token-a", clone: "a" });
+  await until("the orphan run.sh to be stopped", () => !alive(orphan));
+});
+
+test("origin does not answer: the job is queued again for later, not failed", async (t) => {
+  const w = world(t), cp = await plane(t);
+  renameSync(join(w.tmp, "origin.git"), join(w.tmp, "gone.git"));
+  const id = queue(cp, w, "ok-later");
+  await start(t, cp, w);
+  const j = await until("the job to come back", () => { const x = cp.store.job(id); return x.retries === 1 && x; });
+  assert.equal(j.state, "queued");
+  assert.ok(j.not_before > cp.clock.now);
+  assert.equal(cp.store.runs(id)[0].outcome, "paused");
+});
+
+test("settings: no token, no start; two folders of one repository are refused", async (t) => {
+  const w = world(t);
+  await assert.rejects(runner({ url: "http://127.0.0.1:1", token: "", folders: [w.dirs.a] }), /FACTORY_RUNNER_TOKEN is not set/);
+  await assert.rejects(runner({ url: "http://127.0.0.1:1", token: "x", folders: [w.dirs.a, w.dirs.a] }), /one clone per repository/);
+});
