@@ -110,6 +110,7 @@ test("replay: the fixes let nothing dangerous through", () => {
     { agent: "factory-worker", task: "x", options: { context: "fresh" }, cwd: main },
     { action: "steer", id: "abc", message: "do it this way" },
     { action: "resume", id: "abc", message: "go on" },
+    { action: "project.open", message: "start a session" },
   ]) assert.ok(sub(input), `should block: ${JSON.stringify(input)}`);
   for (const input of [
     { action: "status", id: "abc" }, { action: "list" }, { action: "get", id: "abc" },
