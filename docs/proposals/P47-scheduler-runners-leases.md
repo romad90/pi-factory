@@ -165,7 +165,7 @@ The first draft began with a store made of files, which stage 3 replaced. This f
 
 ## Still open
 
-- **Does every forge accept a hidden ref?** Test 6 answers it. If one refuses, the fallback is a branch named `factory/<mission>`, with CI told to skip it.
+- **Does every forge accept a hidden ref?** GitHub does: tested on the gym on 2026-12-02. GitHub accepted a push to `refs/factory/zz-p47-hidden-test`, then a second push that moved it forward. An empty clone fetched it. The branch list and a plain clone did not show it, and no workflow ran. Two limits of that test: the gym's workflows start only on `master` and `next`, and nobody tested GitLab. If a forge refuses, the fallback is a branch named `factory/<mission>`, with CI told to skip it.
 - **Which runner serves which repository?** A runner needs the project's dependencies and its `commands.env`. The proposal lets a runner declare its repositories. An image per project is the likely form in stage 3.
 - **Where does the password live?** An environment variable of the container is the simplest. A Kubernetes secret maps to it.
 
