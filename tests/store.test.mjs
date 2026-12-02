@@ -1,0 +1,155 @@
+// The scheduler's store (D203, P47 stage 1): every row of the state table,
+// leases, the one intake, and the rebuild after the file is lost.
+// Run: node --test tests/store.test.mjs   (Node 22.13 or newer)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { open, ENDS, LEASE, RETRY_DELAY, MAX_RETRIES } from "../scripts/scheduler/store.mjs";
+
+const lib = fileURLToPath(new URL("../scripts/scheduler/store.mjs", import.meta.url));
+const R = "o/p";
+const fresh = () => open(join(mkdtempSync(join(tmpdir(), "store-")), "store.db"));
+// One job, taken by runner A at time 0.
+const running = () => { const s = fresh(); s.enqueue({ repo: R, mission: "m" }, 0); return { s, t: s.take("A", [R], 0) }; };
+
+test("intake: the same key twice makes one job", () => {
+  const s = fresh();
+  const a = s.enqueue({ repo: R, mission: "m", spec: "spec text" }, 1), b = s.enqueue({ repo: R, mission: "m" }, 2);
+  assert.equal(a.created, true); assert.equal(b.created, false); assert.equal(b.job.id, a.job.id);
+  assert.equal(s.jobs().length, 1); assert.equal(a.job.state, "queued"); assert.equal(a.job.kind, "mission");
+  assert.equal(s.enqueue({ key: "issue-7", repo: R, mission: "m2" }, 3).created, true);
+});
+
+test("take: oldest queued job of a repository the runner serves, then none", () => {
+  const s = fresh();
+  s.enqueue({ repo: "other/x", mission: "a" }, 0); s.enqueue({ repo: R, mission: "b" }, 0); s.enqueue({ repo: R, mission: "c" }, 0);
+  assert.equal(s.take("A", [], 1), null);
+  const t = s.take("A", [R], 1);
+  assert.equal(t.job.mission, "b"); assert.equal(t.leaseUntil, 1 + LEASE); assert.equal(s.job(t.job.id).state, "running");
+  assert.equal(s.take("A", [R], 1).job.mission, "c");
+  assert.equal(s.take("A", [R], 1), null, "the other repository's job is not this runner's");
+});
+
+test("state table: a draft PR is open", () => {
+  const { s, t } = running();
+  assert.equal(s.complete(t.run, "A", "pr_open", {}, 9).state, "pr_open");
+  assert.equal(s.runs(t.job.id)[0].outcome, "pr_open");
+  assert.equal(s.take("A", [R], 10), null);
+});
+
+test("state table: a human step frees the slot, and the answer queues the job again", () => {
+  const { s, t } = running();
+  s.enqueue({ repo: R, mission: "second" }, 0);
+  const j = s.complete(t.run, "A", "waiting", { step: "approve-design", question: "Is the design right?" }, 5);
+  assert.deepEqual([j.state, j.step, j.question], ["waiting", "approve-design", "Is the design right?"]);
+  assert.equal(s.take("A", [R], 6).job.mission, "second", "with one slot, the second job starts while the first waits");
+  assert.equal(s.answer(999, "yes", 7), null);
+  const a = s.answer(j.id, "approve", 7);
+  assert.deepEqual([a.state, a.answer], ["queued", "approve"]);
+  assert.equal(s.take("A", [R], 8).job.answer, "approve", "the next run gets the answer");
+  assert.equal(s.job(j.id).answer, null, "and gets it once");
+  assert.equal(s.answer(j.id, "again", 9), null, "only a waiting job takes an answer");
+});
+
+test("state table: a provider error queues the job again after a delay, three times at most", () => {
+  const { s, t } = running();
+  let run = t.run, now = 0;
+  for (let i = 1; i <= MAX_RETRIES; i++) {
+    assert.equal(s.complete(run, "A", "paused", { note: "429" }, now).state, "queued");
+    assert.equal(s.take("A", [R], now + RETRY_DELAY - 1), null, "not before the delay");
+    now += RETRY_DELAY; run = s.take("A", [R], now).run;
+  }
+  const j = s.complete(run, "A", "paused", { note: "429" }, now);
+  assert.equal(j.state, "failed"); assert.match(j.note, /paused 4 times: 429/);
+});
+
+test("state table: a failure fails the job, with the last lines", () => {
+  const { s, t } = running();
+  const j = s.complete(t.run, "A", "failed", { note: "run: STOP — next.sh failed" }, 3);
+  assert.deepEqual([j.state, j.note], ["failed", "run: STOP — next.sh failed"]);
+});
+
+test("state table: a lease past its end is queued again; the fourth loss fails the job", () => {
+  const { s, t } = running();
+  let now = 0;
+  assert.deepEqual(s.expire(now + LEASE), [], "a lease is good up to its last second");
+  for (let i = 1; i <= MAX_RETRIES; i++) {
+    now += LEASE + 1;
+    const [j] = s.expire(now);
+    assert.equal(j.state, "queued", `loss ${i}`);
+    assert.equal(s.take("B", [R], now).job.id, t.job.id, "another runner takes it up at once");
+  }
+  const [j] = s.expire(now + LEASE + 1);
+  assert.equal(j.state, "failed"); assert.match(j.note, /lost 4 times/);
+  assert.deepEqual(s.runs(t.job.id).map((r) => r.outcome), ["lost", "lost", "lost", "lost"]);
+});
+
+test("heartbeat: renews the lease, keeps the snapshot, and says no once the run is lost", () => {
+  const { s, t } = running();
+  assert.equal(s.heartbeat(t.run, "A", '{"step":"build"}', 500), true);
+  assert.deepEqual(s.expire(LEASE + 1), [], "renewed");
+  assert.equal(s.heartbeat(t.run, "A", null, 600), true);
+  assert.equal(s.runs(t.job.id)[0].snapshot, '{"step":"build"}', "a heartbeat with no snapshot keeps the last one");
+  assert.equal(s.heartbeat(t.run, "B", null, 601), false, "another runner's token cannot renew it");
+  assert.equal(s.complete(t.run, "B", "pr_open", {}, 601), null, "nor end it");
+  s.expire(600 + LEASE + 1);
+  assert.equal(s.heartbeat(t.run, "A", null, 600 + LEASE + 2), false, "the runner learns it lost the run");
+  assert.equal(s.complete(t.run, "A", "pr_open", {}, 600 + LEASE + 2), null, "and its late report changes nothing");
+  assert.equal(s.job(t.job.id).state, "queued");
+  assert.throws(() => s.complete(t.run, "A", "lost", {}, 0), /cannot report its own run lost/);
+});
+
+test("pull request: the project's CI moves the job, a closed PR ends it", () => {
+  const { s, t } = running();
+  assert.equal(s.pr(t.job.id, "failed", 1), null, "no PR yet");
+  s.complete(t.run, "A", "pr_open", {}, 2);
+  assert.equal(s.pr(t.job.id, "failed", 3).state, "ci_failed");
+  assert.equal(s.pr(t.job.id, "passed", 4).state, "pr_open");
+  assert.equal(s.pr(t.job.id, "closed", 5).state, "closed");
+  assert.equal(s.pr(t.job.id, "failed", 6), null);
+});
+
+test("every way a run ends has a row, and every row a test above", () => {
+  assert.deepEqual(Object.keys(ENDS).sort(), ["failed", "lost", "paused", "pr_open", "waiting"]);
+});
+
+test("rebuild: a lost file comes back with the same states, from what the runners find", () => {
+  const s = fresh();
+  for (const m of ["waits", "open", "works"]) s.enqueue({ repo: R, mission: m }, 0);
+  s.complete(s.take("A", [R], 0).run, "A", "waiting", { step: "approve-tickets" }, 1);
+  s.complete(s.take("A", [R], 0).run, "A", "pr_open", {}, 1);
+  s.complete(s.take("A", [R], 0).run, "A", "paused", {}, 1);
+  const before = s.jobs().map((j) => [j.mission, j.state, j.step]);
+  const found = [
+    { repo: R, mission: "waits", step: "approve-tickets", human: true },
+    { repo: R, mission: "open", step: "mr-open", human: false },
+    { repo: R, mission: "works", step: "build", human: false },
+  ];
+  const again = fresh();
+  assert.deepEqual(again.rebuild(found, 9).map((j) => [j.mission, j.state, j.step]), before);
+  assert.equal(again.rebuild(found, 10).length, 3, "a second rebuild adds nothing");
+  const more = fresh().rebuild([{ repo: R, mission: "p", step: "paused", human: true }, { repo: R, mission: "c", step: "ci-failed", human: true }, { repo: R, mission: "d", step: "closed", human: false }], 0);
+  assert.deepEqual(more.map((j) => j.state), ["queued", "ci_failed", "closed"]);
+});
+
+test("two runners, 100 jobs, two processes: every job runs once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "store-race-")), file = join(dir, "store.db"), taker = join(dir, "taker.mjs");
+  const s = open(file);
+  for (let i = 0; i < 100; i++) s.enqueue({ repo: R, mission: `m${i}` }, 0);
+  writeFileSync(taker, `import { open } from ${JSON.stringify(lib)};
+const s = open(${JSON.stringify(file)}); let n = 0;
+while (s.take(process.argv[2], [${JSON.stringify(R)}], 1)) n++;
+console.log(n);`);
+  const one = (name) => new Promise((done, fail) => {
+    let out = ""; const p = spawn(process.execPath, ["--no-warnings", taker, name]);
+    p.stdout.on("data", (d) => { out += d; }); p.on("error", fail);
+    p.on("close", (code) => (code === 0 ? done(Number(out)) : fail(new Error(`taker ${name} exited ${code}`))));
+  });
+  const [a, b] = await Promise.all([one("A"), one("B")]);
+  assert.equal(a + b, 100, `A took ${a}, B took ${b}`);
+  for (const j of s.jobs()) assert.equal(s.runs(j.id).length, 1, `${j.mission} has one run`);
+});
