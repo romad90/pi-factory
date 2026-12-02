@@ -13,8 +13,8 @@ import { serve } from "../scripts/scheduler/server.mjs";
 const factory = fileURLToPath(new URL("../scripts/factory/factory.sh", import.meta.url));
 
 // A control plane in this process, and a project folder whose origin is git@forge:acme/shop.git.
-async function world(t) {
-  const { server, store } = serve({ db: join(mkdtempSync(join(tmpdir(), "sched-")), "store.db"), password: "pw", runners: [{ name: "A", token: "token-a" }], now: () => 1000 });
+async function world(t, cap) {
+  const { server, store } = serve({ cap, db: join(mkdtempSync(join(tmpdir(), "sched-")), "store.db"), password: "pw", runners: [{ name: "A", token: "token-a" }], now: () => 1000 });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   t.after(() => new Promise((done) => { server.close(done); server.closeAllConnections(); }));
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "jobs-")));
@@ -71,4 +71,16 @@ test("it says why it cannot: no token, a wrong token, nobody at the address", as
   assert.match((await run(["jobs"], { ...env, FACTORY_SCHEDULER_PASSWORD: "wrong" })).out, /refused \(401\): no valid token/);
   const away = await run(["jobs"], { ...env, FACTORY_SCHEDULER_URL: "http://127.0.0.1:1" });
   assert.equal(away.code, 2); assert.match(away.out, /does not answer/);
+});
+
+test("jobs: at the day's cap the second job stays queued, and jobs says why (D207)", async (t) => {
+  const { store, dir, run } = await world(t, 5);
+  writeFileSync(join(dir, "second-one.md"), "# Second\n");
+  await run(["enqueue", ".scratch/cart-total/spec.md"]); await run(["enqueue", "second-one.md"]);
+  const taken = store.take("A", ["acme/shop"], 1000);
+  store.complete(taken.run, "A", "pr_open", { cost: 5.2 }, 1000);
+  const list = await run(["jobs"]);
+  assert.match(list.out, /^no new run starts: the day's cap is reached: runs cost \$5\.20 since 00:00 UTC, the cap is \$5\.00\. Queued jobs wait until 00:00 UTC, or until FACTORY_SCHEDULER_DAY_CAP is higher\n/);
+  assert.match(list.out, /2 {2}queued {5}acme\/shop {2}second-one/);
+  assert.equal(store.job(2).state, "queued");
 });

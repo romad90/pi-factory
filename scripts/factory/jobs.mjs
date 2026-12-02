@@ -58,6 +58,7 @@ if (cmd === "enqueue") {
   const r = await call("POST", `/api/jobs/${id}/answer`, { answer: words.join(" ") });
   console.log(`answered: job ${r.job.id} is ${r.job.state}; a runner takes it at its next free slot`);
 } else if (cmd === undefined) {
-  const { jobs } = await call("GET", "/api/jobs");
+  const { jobs, hold } = await call("GET", "/api/jobs");
+  if (hold) console.log(`no new run starts: ${hold}`);
   console.log(jobs.length ? jobs.map(line).join("\n") : "no job");
 } else die(`unknown command: jobs ${cmd} (factory jobs, factory jobs answer <id> <words...>)`);

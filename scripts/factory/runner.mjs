@@ -173,6 +173,9 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       // One worktree at a time per clone: git's own files, and an install, do not like two.
       const turn = p.lock.then(() => prepare(p, job)); p.lock = turn.catch(() => {});
       const cwd = await turn;
+      // What the mission had cost before this run: the run reports only its own share (D207).
+      const before = (await snapshot(cwd, job.mission))?.usage?.cost || 0;
+      const cost = (s) => (s?.usage ? Math.max(0, s.usage.cost - before) : undefined);
       const logFile = path.join(path.dirname(pidFile(p, job.mission)), "runner.log");
       fs.mkdirSync(path.dirname(logFile), { recursive: true });
       const log = fs.openSync(logFile, "a"), from = fs.fstatSync(log).size;
@@ -185,7 +188,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       let lost = false, busy = false;
       const timer = setInterval(async () => {
         if (busy) return; busy = true;
-        const r = await api(`/api/runner/runs/${id}/heartbeat`, { snapshot: await snapshot(cwd, job.mission) });
+        const now = await snapshot(cwd, job.mission);
+        const r = await api(`/api/runner/runs/${id}/heartbeat`, { snapshot: now, cost: cost(now) });
         if (r?.status === 409 && !lost) { lost = true; say(`run ${id}: the control plane gave ${job.mission} to another run; stopping this one`); stopRun(child.pid); }
         busy = false;
       }, beat * 1000);
@@ -193,14 +197,15 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       clearInterval(timer); live.delete(id); fs.rmSync(pidFile(p, job.mission), { force: true });
       if (lost || stopping) return;      // not this runner's run any more: nothing to report
       const tail = fs.readFileSync(logFile, "utf8").slice(from).trim().slice(-NOTE);
+      const s = await snapshot(cwd, job.mission);
       if (code === 3) { outcome = "paused"; detail = { note: tail }; }
       else if (code !== 0) { outcome = "failed"; detail = { note: tail }; }
       else {
-        const s = await snapshot(cwd, job.mission);
         if (s?.step === "mr-open") outcome = "pr_open";
         else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next }; }
         else { outcome = "failed"; detail = { note: `run.sh ended at step "${s?.step ?? "unknown"}", which is neither an open pull request nor a step for a person\n${tail}` }; }
       }
+      detail.cost = cost(s);
     } catch (e) {
       outcome = e.outcome || "failed";
       detail = outcome === "waiting" ? { step: job.step, question: e.message } : { note: why(e).slice(-NOTE) };

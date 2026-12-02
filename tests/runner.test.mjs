@@ -29,7 +29,7 @@ const STUBS = {
   "run.sh": `m="$1"; echo "run: $m starts"
 case "$m" in
   ok-*) echo mr-open > .step ;;
-  ask-*) if [ -f .answered ]; then echo mr-open > .step; else echo approve > .step; fi ;;
+  ask-*) if [ -f .answered ]; then echo mr-open > .step; echo 2.25 > .cost; else echo approve > .step; echo 1.5 > .cost; fi ;;
   pause-*) echo "provider error 529"; exit 3 ;;
   bad-*) echo "boom: the script failed"; exit 2 ;;
   nap-*) sleep 1; echo mr-open > .step ;;
@@ -38,7 +38,8 @@ case "$m" in
     set -m; sleep 120 & set +m; echo $! > .wave; wait ;;   # its own process group, as run.sh starts a wave
 esac`,
   "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; [ "$s" != approve ] || h=true
-printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s}]}\\n' "$s" "$s" "$h"`,
+u=null; [ ! -f .cost ] || u="{\\"cost\\":$(cat .cost)}"
+printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s,"usage":%s}]}\\n' "$s" "$s" "$h" "$u"`,
   "link.sh": "touch .linked",
   "human.sh": `echo "$*" > .answered`,
 };
@@ -54,7 +55,7 @@ function world(t, clones = ["a"]) {
     const dir = dirs[c] = join(tmp, c);
     if (c === clones[0]) {
       mkdirSync(dir); git(dir, "init", "-q", "-b", "main"); git(dir, "remote", "add", "origin", join(tmp, "origin.git"));
-      writeFileSync(join(dir, ".gitignore"), "*.env\nnode_modules\n.step\n.linked\n.answered\n.wave\n");
+      writeFileSync(join(dir, ".gitignore"), "*.env\nnode_modules\n.step\n.linked\n.answered\n.wave\n.cost\n");
       for (const [k, v] of [["user.email", "t@example.com"], ["user.name", "t"]]) git(dir, "config", k, v);
       git(dir, "add", "."); git(dir, "commit", "-qm", "first"); git(dir, "push", "-q", "origin", "main");
     } else git(tmp, "clone", "-q", join(tmp, "origin.git"), c);
@@ -126,6 +127,8 @@ test("one slot, two jobs: the second starts while the first waits for a person; 
   cp.store.answer(again.id, "approve tickets", cp.clock.now);
   await state(cp, first, "pr_open");
   assert.equal(readFileSync(`${w.dirs.a}-ask-a/.answered`, "utf8").trim(), "approve ask-a tickets");
+  // Each run reports its own share of the mission's cost (D207): 1.5, nothing for the refused answer, then 2.25 - 1.5.
+  assert.deepEqual(cp.store.runs(first).map((x) => x.cost), [1.5, 0, 0.75]);
 });
 
 test("the control plane is away while a run ends: the run goes on, and its report arrives later", async (t) => {
