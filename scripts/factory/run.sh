@@ -25,6 +25,10 @@
 # 0 off): a wave in which no run has written anything for that long is stopped
 # as a provider hang (D151).
 #       2 a script or the runner failed, or an unknown step: read the output
+#
+# FACTORY_REMOTE_CHECKPOINT (environment or .factory/commands.env, default 1,
+# 0 off): after each step the mission's commits go to refs/factory/<feature>
+# on origin, so the mission outlives this disk (D202, restore.sh).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -54,6 +58,26 @@ stop() {
   [ "$runner" = fake ] || bash "$here/archive.sh" collect "$feature" >/dev/null 2>&1 || true
   printf 'run: STOP — %s\n' "$*"; exit "$code"
 }
+
+# D202: mr.sh pushes the branch once, at the end; until then a mission lived on
+# one disk. After each step, and at every exit, its commits go to a hidden ref
+# on origin: not a branch, so no pull request and no CI. restore.sh brings the
+# mission back from it. Never a reason to stop: a failed push is said once.
+# ponytail: no time limit on the push; add one if a forge ever hangs a run.
+remote_keep="${FACTORY_REMOTE_CHECKPOINT:-}"
+if [ -z "$remote_keep" ] && [ -f .factory/commands.env ]; then
+  remote_keep="$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}FACTORY_REMOTE_CHECKPOINT=["'"'"']\{0,1\}\([0-9][0-9]*\).*/\2/p' .factory/commands.env | tail -1)"
+fi
+kept=""; keep_warned=""
+keep_remote() {
+  [ "${remote_keep:-1}" != 0 ] || return 0
+  git remote get-url origin >/dev/null 2>&1 || return 0
+  local head; head="$(git rev-parse HEAD 2>/dev/null)" || return 0
+  [ "$head" != "$kept" ] || return 0
+  if GIT_TERMINAL_PROMPT=0 git push -q origin "HEAD:refs/factory/$feature" >/dev/null 2>&1; then kept="$head"
+  elif [ -z "$keep_warned" ]; then keep_warned=1; say "could not push refs/factory/$feature to origin: the mission goes on, on this disk only"; fi
+}
+trap keep_remote EXIT
 
 # --- running one workflow file -----------------------------------------------
 # run_workflow <file>: prints the workflow's return value as JSON; non-zero
@@ -262,6 +286,7 @@ critique_check() {
 if [ "$preflight" = 1 ]; then must doctor.sh --quick "$feature"; fi
 steps=0; last=""
 while :; do
+  keep_remote
   steps=$((steps + 1))
   [ "$steps" -le "$max_steps" ] || stop 2 "more than $max_steps steps: check the mission (next.sh $feature)"
   nxt="$(bash "$here/next.sh" "$feature")" || stop 2 "next.sh failed: $nxt"

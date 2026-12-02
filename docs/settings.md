@@ -81,6 +81,7 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_JUDGE_BIN` is one judge executable as a path, spaces allowed. When set, it replaces `FACTORY_JUDGE_CMD`.
 - `FACTORY_JUDGE_MODELS` lists the judge models for `score.sh`, space-separated. It defaults to the factory's judge roles.
 - `FACTORY_SCORE_SAMPLE` is how many runs per dimension `mr.sh` has judged when it keeps the mission's data. It defaults to `3`; `0` judges none. The sample is the same runs each time.
+- `FACTORY_REMOTE_CHECKPOINT` makes `factory run` push the mission's commits to `refs/factory/<mission>` on `origin` after each step. That ref is not a branch: it opens no pull request. It defaults to `1`; `0` pushes nothing before the draft PR. `factory restore <mission>` brings a mission back from it.
 - `FACTORY_CONTEXT_BUDGET` is the token budget `tokens.mjs` uses when `--budget` is not given. It defaults to `0`, no budget.
 - `FACTORY_USAGE_DIRS` lists the folders `usage.sh` searches for Pi run records, space-separated. It defaults to `.pi/subagents`, `~/.pi/agent` and the temp folder.
 
