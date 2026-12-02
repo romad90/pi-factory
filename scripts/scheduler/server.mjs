@@ -10,14 +10,17 @@
 //     FACTORY_SCHEDULER_PASSWORD  the person's token: queue a job, list jobs, answer a human step
 //     FACTORY_SCHEDULER_RUNNERS   "name:token,name:token": a runner's token names it, so it
 //                                 can take runs and report on its own runs, nothing else
+//     FACTORY_SCHEDULER_DAY_CAP   dollars a day (UTC) the runs may cost, default 25, 0 for no cap:
+//                                 at the cap no new run starts; runs in progress finish (D207)
 //
 // Routes, JSON in and out, "Authorization: Bearer <token>":
 //   person   POST /api/jobs                     queue a job (the same key twice: one job)
-//            GET  /api/jobs                     every job
+//            GET  /api/jobs                     every job, and `hold` when the day's cap stops new runs
 //            POST /api/jobs/<id>/answer         {answer}: a waiting job is queued again
 //   runner   POST /api/runner/poll              {repos}: a run, or 204 when there is none
-//            POST /api/runner/runs/<id>/heartbeat  {snapshot?}: 409 when the run is no longer its own
-//            POST /api/runner/runs/<id>/complete   {outcome, step?, question?, note?}
+//            POST /api/runner/runs/<id>/heartbeat  {snapshot?, cost?}: 409 when the run is no longer its own
+//            POST /api/runner/runs/<id>/complete   {outcome, step?, question?, note?, cost?}
+//            cost: dollars this run has cost so far
 //   anyone   GET  /healthz
 import http from "node:http";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -37,10 +40,13 @@ export function parseRunners(text) {
   return out;
 }
 
-// serve({ db, password, runners, now? }) → { server, store, tick }.
+export const DAY_CAP = 25;   // dollars; three missions cost $8.79 on 2026-12-02
+
+// serve({ db, password, runners, cap?, now? }) → { server, store, tick }.
 // `now` (seconds) is the clock; a test passes its own.
-export function serve({ db, password, runners, now = () => Math.floor(Date.now() / 1000) }) {
+export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.floor(Date.now() / 1000) }) {
   if (!password) throw new Error("FACTORY_SCHEDULER_PASSWORD is not set: the control plane will not start open to anyone");
+  if (!(cap >= 0)) throw new Error("FACTORY_SCHEDULER_DAY_CAP is not a number of dollars (0 for no cap)");
   const store = open(db);
   const who = (req) => {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || ""); if (!m) return null;
@@ -54,6 +60,13 @@ export function serve({ db, password, runners, now = () => Math.floor(Date.now()
     req.on("end", () => { try { done(parts.length ? JSON.parse(Buffer.concat(parts).toString("utf8")) : {}); } catch { fail(Object.assign(new Error("body is not JSON"), { status: 400 })); } });
     req.on("error", fail);
   });
+  // The day's cap (D207): why no new run starts, or null. A day starts at 00:00 UTC.
+  // ponytail: a run counts on the day it started, also past midnight.
+  const hold = () => {
+    if (!(cap > 0)) return null;
+    const spent = store.spent(now() - (now() % 86400));
+    return spent >= cap ? `the day's cap is reached: runs cost $${spent.toFixed(2)} since 00:00 UTC, the cap is $${cap.toFixed(2)}. Queued jobs wait until 00:00 UTC, or until FACTORY_SCHEDULER_DAY_CAP is higher` : null;
+  };
   const bad = (status, error) => Object.assign(new Error(error), { status });
 
   async function route(req) {
@@ -63,7 +76,7 @@ export function serve({ db, password, runners, now = () => Math.floor(Date.now()
     let p;
     if (path === "/api/jobs" || (p = /^\/api\/jobs\/(\d+)\/answer$/.exec(path))) {
       if (!me.person) throw bad(403, "a runner's token cannot do this");
-      if (m === "GET" && !p) return [200, { jobs: store.jobs() }];
+      if (m === "GET" && !p) return [200, { jobs: store.jobs(), hold: hold() }];
       if (m !== "POST") throw bad(405, "method not allowed");
       const b = await read(req);
       if (p) {
@@ -82,18 +95,18 @@ export function serve({ db, password, runners, now = () => Math.floor(Date.now()
       const b = await read(req);
       if (path === "/api/runner/poll") {
         if (!Array.isArray(b.repos)) throw bad(400, "repos is missing");
-        const t = store.take(me.runner, b.repos.map(String), now());
+        const t = hold() ? null : store.take(me.runner, b.repos.map(String), now());
         return t ? [200, t] : [204, null];
       }
       if ((p = /^\/api\/runner\/runs\/(\d+)\/(heartbeat|complete)$/.exec(path))) {
         const id = Number(p[1]);
         if (p[2] === "heartbeat") {
           const snap = b.snapshot === undefined || b.snapshot === null ? null : JSON.stringify(b.snapshot);
-          if (!store.heartbeat(id, me.runner, snap, now())) throw bad(409, "this run is not yours any more: stop it");
+          if (!store.heartbeat(id, me.runner, snap, now(), b.cost)) throw bad(409, "this run is not yours any more: stop it");
           return [200, { ok: true }];
         }
         if (!ENDS[b.outcome] || b.outcome === "lost") throw bad(400, "outcome is not one a runner reports");
-        const j = store.complete(id, me.runner, b.outcome, { step: b.step, question: b.question, note: b.note }, now());
+        const j = store.complete(id, me.runner, b.outcome, { step: b.step, question: b.question, note: b.note, cost: b.cost }, now());
         if (!j) throw bad(409, "this run is not yours any more");
         return [200, { job: j }];
       }
@@ -120,7 +133,7 @@ export function serve({ db, password, runners, now = () => Math.floor(Date.now()
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = process.env;
   try {
-    const { server } = serve({ db: env.FACTORY_SCHEDULER_DB || "store.db", password: env.FACTORY_SCHEDULER_PASSWORD, runners: parseRunners(env.FACTORY_SCHEDULER_RUNNERS) });
+    const { server } = serve({ db: env.FACTORY_SCHEDULER_DB || "store.db", password: env.FACTORY_SCHEDULER_PASSWORD, runners: parseRunners(env.FACTORY_SCHEDULER_RUNNERS), cap: env.FACTORY_SCHEDULER_DAY_CAP ? Number(env.FACTORY_SCHEDULER_DAY_CAP) : DAY_CAP });
     const port = Number(env.FACTORY_SCHEDULER_PORT || 7400);
     server.listen(port, () => console.log(`scheduler: listening on ${port}`));
     for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { server.close(() => process.exit(0)); server.closeIdleConnections(); });

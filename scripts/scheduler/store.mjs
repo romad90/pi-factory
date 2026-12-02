@@ -33,19 +33,23 @@ create table if not exists jobs (
 create table if not exists runs (
   id integer primary key, job_id integer not null references jobs(id), runner text not null,
   started integer not null, lease_until integer not null, heartbeat integer not null,
-  snapshot text, ended integer, outcome text);
+  snapshot text, ended integer, outcome text, cost real not null default 0);
 create index if not exists runs_live on runs(lease_until) where ended is null;`;
 
 export function open(file) {
   const db = new DatabaseSync(file);
   db.exec("pragma journal_mode = wal; pragma busy_timeout = 5000; pragma foreign_keys = on;");
   db.exec(SCHEMA);
+  // A file made before the spend cap (D207) has no cost column.
+  if (!db.prepare("pragma table_info(runs)").all().some((c) => c.name === "cost")) db.exec("alter table runs add column cost real not null default 0");
   const q = (sql) => db.prepare(sql);
   // Every change runs in one write transaction: a second process waits its turn.
   const tx = (fn) => {
     db.exec("begin immediate");
     try { const r = fn(); db.exec("commit"); return r; } catch (e) { db.exec("rollback"); throw e; }
   };
+  // What a runner says a run has cost so far, in dollars; null when it says nothing usable.
+  const dollars = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
   const job = (id) => q("select * from jobs where id = ?").get(id);
   const liveRun = (id, runner) => q("select * from runs where id = ? and runner = ? and ended is null").get(id, runner);
 
@@ -55,7 +59,7 @@ export function open(file) {
     const j = job(run.job_id);
     let state = rule.state, retries = j.retries, note = detail.note ?? null;
     if (rule.retry && ++retries > MAX_RETRIES) { state = "failed"; note = `${outcome} ${retries} times${note ? `: ${note}` : ""}`; }
-    q("update runs set ended = ?, outcome = ? where id = ?").run(now, outcome, run.id);
+    q("update runs set ended = ?, outcome = ?, cost = ? where id = ?").run(now, outcome, dollars(detail.cost) ?? run.cost, run.id);
     q("update jobs set state = ?, retries = ?, not_before = ?, step = ?, question = ?, note = ?, updated = ? where id = ?")
       .run(state, retries, now + (rule.delay || 0), detail.step ?? null, detail.question ?? null, note, now, j.id);
     return job(j.id);
@@ -94,13 +98,16 @@ export function open(file) {
 
     // Renews the lease. False tells the runner the run is no longer its own
     // (the lease ended, or the store was rebuilt): it must stop the run.
-    heartbeat(runId, runner, snapshot, now) {
+    heartbeat(runId, runner, snapshot, now, cost) {
       return tx(() => {
         const run = liveRun(runId, runner); if (!run) return false;
-        q("update runs set lease_until = ?, heartbeat = ?, snapshot = coalesce(?, snapshot) where id = ?").run(now + LEASE, now, snapshot ?? null, runId);
+        q("update runs set lease_until = ?, heartbeat = ?, snapshot = coalesce(?, snapshot), cost = coalesce(?, cost) where id = ?").run(now + LEASE, now, snapshot ?? null, dollars(cost), runId);
         return true;
       });
     },
+
+    // Dollars the runs that started at `since` or later have cost, as their runners reported (D207).
+    spent: (since) => q("select coalesce(sum(cost), 0) as total from runs where started >= ?").get(since).total,
 
     // The runner reports how its run ended. Null when the run is not its own.
     complete(runId, runner, outcome, detail = {}, now) {

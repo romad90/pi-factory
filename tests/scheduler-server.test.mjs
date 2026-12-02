@@ -124,3 +124,46 @@ test("the process refuses to start without a password", async () => {
   const code = await new Promise((done) => p.on("close", done));
   assert.equal(code, 2); assert.match(err, /FACTORY_SCHEDULER_PASSWORD is not set/);
 });
+
+test("the day's cap: at the cap no new run starts and the reason is said; runs in progress finish; the next day starts again (D207)", async (t) => {
+  assert.throws(() => serve({ db: dbFile(), password: "pw", runners: [], cap: NaN }), /FACTORY_SCHEDULER_DAY_CAP is not a number/);
+  const clock = { now: 10 * 86400 + 3600 };   // 01:00 UTC
+  const { server } = serve({ db: dbFile(), password: "pw", runners: parseRunners(RUNNERS), cap: 3, now: () => clock.now });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => new Promise((done) => { server.close(done); server.closeAllConnections(); }));
+  const api = call(`http://127.0.0.1:${server.address().port}`);
+  const poll = () => api("token-a", "POST", "/api/runner/poll", { repos: [R] });
+  for (const mission of ["one", "two", "three"]) await api("pw", "POST", "/api/jobs", { repo: R, mission });
+
+  const [, first] = await poll();
+  await api("token-a", "POST", `/api/runner/runs/${first.run}/heartbeat`, { cost: 2.5 });
+  const [status, second] = await poll();
+  assert.equal(status, 200, "under the cap a run starts");
+  assert.equal((await api("pw", "GET", "/api/jobs"))[1].hold, null);
+
+  await api("token-a", "POST", `/api/runner/runs/${second.run}/heartbeat`, { cost: 0.6 });
+  assert.equal((await poll())[0], 204, "at the cap no run starts");
+  const [, list] = await api("pw", "GET", "/api/jobs");
+  assert.match(list.hold, /the day's cap is reached: runs cost \$3\.10 since 00:00 UTC, the cap is \$3\.00/);
+  assert.deepEqual(list.jobs.map((j) => j.state), ["running", "running", "queued"]);
+
+  // Runs in progress finish: their heartbeats and their reports are taken.
+  assert.equal((await api("token-a", "POST", `/api/runner/runs/${first.run}/heartbeat`, { cost: 2.7 }))[0], 200);
+  assert.equal((await api("token-a", "POST", `/api/runner/runs/${second.run}/complete`, { outcome: "pr_open", cost: 0.9 }))[1].job.state, "pr_open");
+  assert.equal((await poll())[0], 204);
+
+  clock.now += 86400;
+  assert.equal((await api("pw", "GET", "/api/jobs"))[1].hold, null);
+  assert.equal((await poll())[1].job.mission, "three");
+});
+
+test("the day's cap: 0 is no cap", async (t) => {
+  const { server } = serve({ db: dbFile(), password: "pw", runners: parseRunners(RUNNERS), cap: 0, now: () => 1000 });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => new Promise((done) => { server.close(done); server.closeAllConnections(); }));
+  const api = call(`http://127.0.0.1:${server.address().port}`);
+  for (const mission of ["one", "two"]) await api("pw", "POST", "/api/jobs", { repo: R, mission });
+  const [, first] = await api("token-a", "POST", "/api/runner/poll", { repos: [R] });
+  await api("token-a", "POST", `/api/runner/runs/${first.run}/heartbeat`, { cost: 1000 });
+  assert.equal((await api("token-a", "POST", "/api/runner/poll", { repos: [R] }))[0], 200);
+});
