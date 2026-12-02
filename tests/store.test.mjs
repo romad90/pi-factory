@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,4 +153,32 @@ console.log(n);`);
   const [a, b] = await Promise.all([one("A"), one("B")]);
   assert.equal(a + b, 100, `A took ${a}, B took ${b}`);
   for (const j of s.jobs()) assert.equal(s.runs(j.id).length, 1, `${j.mission} has one run`);
+});
+
+test("cost: a run keeps the last cost its runner reported, and spent() sums the runs since a time (D207)", () => {
+  const s = fresh();
+  s.enqueue({ repo: R, mission: "a" }, 0); s.enqueue({ repo: R, mission: "b" }, 0);
+  const a = s.take("A", [R], 100), b = s.take("A", [R], 200);
+  assert.equal(s.spent(0), 0);
+  s.heartbeat(a.run, "A", null, 110, 1.25);
+  s.heartbeat(a.run, "A", null, 120);                 // a heartbeat with no cost keeps the last one
+  s.heartbeat(b.run, "A", null, 210, "a lot");        // not a number: ignored
+  s.heartbeat(b.run, "A", null, 215, -3);             // not a cost: ignored
+  assert.equal(s.spent(0), 1.25);
+  s.complete(a.run, "A", "pr_open", { cost: 2 }, 130);
+  s.complete(b.run, "A", "failed", {}, 220);
+  s.heartbeat(b.run, "A", null, 230, 0.5);            // a run that ended takes no more cost
+  assert.deepEqual([s.runs(a.job.id)[0].cost, s.runs(b.job.id)[0].cost], [2, 0]);
+  assert.equal(s.spent(0), 2); assert.equal(s.spent(150), 0); assert.equal(s.spent(100), 2);
+});
+
+test("cost: a file made before the cap gets the column, and keeps its rows (D207)", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "store-")), "store.db");
+  const old = new DatabaseSync(file);
+  old.exec("create table runs (id integer primary key, job_id integer not null, runner text not null, started integer not null, lease_until integer not null, heartbeat integer not null, snapshot text, ended integer, outcome text); insert into runs (job_id, runner, started, lease_until, heartbeat) values (1, 'A', 5, 605, 5);");
+  old.close();
+  const s = open(file);
+  assert.equal(s.spent(0), 0);
+  assert.equal(s.runs(1)[0].cost, 0);
+  s.close(); open(file).close();   // a second open changes nothing
 });
