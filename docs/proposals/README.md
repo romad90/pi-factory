@@ -51,6 +51,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P44 | [A model decides the merge](P44-model-merge-gate.md) | rejected | — |
 | P45 | [Jira automation, webhooks and CI jobs as triggers, now](P45-jira-and-webhook-triggers.md) | rejected for now | — |
 | P46 | [The factory acts on the forge under an identity of its own](P46-agent-identity.md) | draft, third after P37 and P36 step 1 | P37, D101 |
+| P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | draft, direction decided 2026-12-02; stages 1 and 2 first | D91, D151, D189, D199; P37 |
 
 ## Why these four, in this order
 
@@ -110,3 +111,5 @@ P33 and P34 come from Google's Elephant-Goldfish Model plugin, read at its sourc
 P37 to P45 answer whether a labelled issue can start a mission, and what to take from machinist, read at its source. The [index](issues-as-triggers-2026-11.md) sorts them and holds the capability table, the trigger options, the threat model and a dry run of five real issues. Its finding: the label is the easy part. The step from an issue to a spec is the hard one, and the first experiment measures it.
 
 The [December review](review-tactics-2026-12.md) tests P37 to P45 against the code and the gym's records, and weighs five tactics for reviewing AI code. P37's hole is wider than it says: every agent can read the owner's admin-scoped token. The owner's account merged two mission PRs red, both after their CI showed it. So it ranks P37, P36's `merge.sh` and P46 first. P46 gives the factory a forge account and a machine user of its own.
+
+P47 is the owner's choice of 2026-12-02 after three missions ran at once: run the factory as machinist runs, with a queue, runners that hold a lease, and one cockpit. It reads machinist's architecture at its source and keeps git as the checkpoint. It takes over part of P12 and gives P36, P40, P41, P42 and P46 a place to plug in.
