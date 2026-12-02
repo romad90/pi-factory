@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+// The scheduler's runner (P47 stage 1, D205): a daemon with slots. It dials
+// out to the control plane (D204), takes a job when a slot is free, and does
+// what a person's launch script did on 2026-12-02: the mission's worktree,
+// commands.env, the factory's links, the dependencies, then run.sh. While
+// run.sh works it sends a heartbeat with the mission's snapshot; at the end it
+// reports how the run ended. It decides nothing about a mission: run.sh does.
+//
+// Usage, on a machine with the factory installed:
+//   factory runner [--slots N] [<project folder>...]     default: 3 slots, this folder
+// Settings, from the environment:
+//   FACTORY_SCHEDULER_URL   the control plane (default http://127.0.0.1:7400)
+//   FACTORY_RUNNER_TOKEN    this runner's token, one of FACTORY_SCHEDULER_RUNNERS
+//
+// A project folder is a clone the runner may add worktrees to. Its name on the
+// control plane is the last two parts of origin's URL (owner/name). A mission
+// runs in <clone>-<mission>, on the branch mission/<mission>.
+// One runner per clone: at its start a runner stops every run.sh an earlier
+// runner left in its clones.
+import { spawn, execFile, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+const exec = promisify(execFile);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // a mission's name ends up in a path and a ref
+// What a person's answer may start with: a human.sh command, or "go" when the
+// person already acted in the worktree by hand.
+const ANSWERS = ["approve", "decide", "amend", "accept-unverified"];
+const NOTE = 1500;                         // characters of a run's last output kept in a report
+
+const sh = async (cwd, cmd, args) => (await exec(cmd, args, { cwd, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
+const git = (cwd, ...args) => sh(cwd, "git", args);
+const ok = (p) => p.then(() => true, () => false);
+const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+// The reason a command failed, not Node's "Command failed: …" line.
+const why = (e) => String(e.stderr || e.stdout || e.message).trim().split("\n").slice(-5).join("\n");
+
+// Stops run.sh and every process it started. A wave runs in its own process
+// group (run.sh, B12), so killing run.sh's group alone would leave pi working.
+function stopRun(pid) {
+  let rows = [];
+  try { rows = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number)); } catch {}
+  const seen = new Set([pid]), groups = new Set([pid]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [p, parent, group] of rows) if (seen.has(parent) && !seen.has(p)) { seen.add(p); groups.add(group); grew = true; }
+  }
+  for (const g of groups) try { process.kill(-g, "SIGKILL"); } catch {}
+}
+
+async function project(folder) {
+  const dir = fs.realpathSync(folder);
+  const top = await git(dir, "rev-parse", "--show-toplevel");
+  const url = await git(dir, "remote", "get-url", "origin");
+  const m = /([^/:]+\/[^/]+?)(\.git)?\/?$/.exec(url);
+  if (!m) throw new Error(`${folder}: origin's URL (${url}) does not end in owner/name`);
+  const env = (() => { try { return fs.readFileSync(path.join(dir, ".factory/commands.env"), "utf8"); } catch { return ""; } })();
+  return {
+    dir, top, repo: m[1], prefix: path.relative(top, dir),
+    common: path.resolve(dir, await git(dir, "rev-parse", "--git-common-dir")),
+    lock: Promise.resolve(),
+    // A setting from the environment, else its last NAME=... line in commands.env (as worktree-hook.mjs reads it).
+    setting(name) {
+      if (process.env[name] !== undefined) return process.env[name];
+      let v = "";
+      for (const line of env.split("\n")) { const s = line.match(new RegExp(`^\\s*(?:export\\s+)?${name}=(.*)$`)); if (s) v = s[1].trim().replace(/^(["'])(.*)\1$/, "$2"); }
+      return v;
+    },
+  };
+}
+
+// runner({ url, token, folders, slots, scripts, poll, beat, say }) → { stop() }
+// scripts: where run.sh, link.sh, status.sh and human.sh live (a test passes its own).
+// poll, beat: seconds between two polls, and between two heartbeats.
+export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, say = (t) => console.log(`runner: ${t}`) }) {
+  if (!token) throw new Error("FACTORY_RUNNER_TOKEN is not set: the control plane accepts no runner without its token");
+  const projects = [];
+  for (const f of folders) {
+    const p = await project(f);
+    if (projects.some((x) => x.repo === p.repo)) throw new Error(`two folders are ${p.repo}: a runner serves one clone per repository`);
+    projects.push(p);
+  }
+  const live = new Map();   // run id → run.sh's pid
+  let free = slots, stopping = false, down = false;
+
+  // null when the control plane did not answer: the caller tries again later.
+  const api = async (route, body) => {
+    try {
+      const r = await fetch(url + route, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      const json = await r.json().catch(() => null);
+      if (r.status >= 500) throw new Error(`it answered ${r.status}`);
+      if (down) { down = false; say("the control plane answers again"); }
+      return { status: r.status, body: json };
+    } catch (e) {
+      if (!down) { down = true; say(`the control plane does not answer (${e.cause?.code || e.message}): the runs go on, and I keep trying`); }
+      return null;
+    }
+  };
+
+  const pidFile = (p, mission) => path.join(p.common, "pi-factory/runs", mission, "runner.pid");
+  // A runner killed with -9 leaves its run.sh working. The next one stops it first.
+  const sweep = (p, missions) => {
+    for (const m of missions) {
+      const f = pidFile(p, m);
+      let pid; try { pid = Number(fs.readFileSync(f, "utf8")); } catch { continue; }
+      let cmd = ""; try { cmd = execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" }); } catch {}
+      if (cmd.includes("run.sh")) { stopRun(pid); say(`stopped the run.sh an earlier runner left on ${m} (pid ${pid})`); }
+      fs.rmSync(f, { force: true });
+    }
+  };
+  for (const p of projects) { let ms = []; try { ms = fs.readdirSync(path.join(p.common, "pi-factory/runs")); } catch {} sweep(p, ms); }
+
+  const snapshot = async (cwd, mission) => {
+    try { return JSON.parse(await sh(cwd, "bash", [path.join(scripts, "status.sh"), mission, "--json"])).missions[0] ?? null; } catch { return null; }
+  };
+
+  // The mission's worktree, ready for run.sh; returns the project's folder in it.
+  async function prepare(p, job) {
+    const m = job.mission, wt = `${p.top}-${m}`, cwd = path.join(wt, p.prefix), branch = `mission/${m}`, ref = `refs/factory/${m}`;
+    // The hidden ref (D202) is the mission as its last run left it, on any disk.
+    // An origin that does not answer is a reason to try later, not a failed mission.
+    const sha = (await git(p.top, "ls-remote", "origin", ref).catch((e) => { throw Object.assign(e, { outcome: "paused" }); })).split(/\s/)[0];
+    if (!exists(wt)) {
+      await git(p.top, "worktree", "prune");
+      if (sha) await git(p.top, "fetch", "-q", "origin", ref);
+      if (await ok(git(p.top, "show-ref", "-q", "--verify", `refs/heads/${branch}`))) await git(p.top, "worktree", "add", "-q", wt, branch);
+      else if (sha) await git(p.top, "worktree", "add", "-q", "-b", branch, wt, sha);
+      else {
+        const base = p.setting("FACTORY_MR_TARGET") || (await git(p.top, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").catch(() => "")).replace(/^origin\//, "");
+        if (!base) throw new Error("no base branch: set FACTORY_MR_TARGET in .factory/commands.env, or run git remote set-head origin -a in the clone");
+        await git(p.top, "fetch", "-q", "origin", base);
+        await git(p.top, "worktree", "add", "-q", "-b", branch, wt, `origin/${base}`);
+      }
+    }
+    // Another runner may have gone further since this worktree last ran.
+    if (sha) { await git(wt, "fetch", "-q", "origin", ref); await git(wt, "merge", "-q", "--ff-only", sha); }
+    const spec = path.join(cwd, process.env.FACTORY_DIR || ".scratch", m, "spec.md");
+    if (job.spec && !exists(spec)) { fs.mkdirSync(path.dirname(spec), { recursive: true }); fs.writeFileSync(spec, job.spec); }
+    // commands.env is often ignored by git (*.env): the worktree gets the clone's.
+    const cmds = path.join(p.dir, ".factory/commands.env");
+    if (exists(cmds) && !exists(path.join(cwd, ".factory/commands.env"))) { fs.mkdirSync(path.join(cwd, ".factory"), { recursive: true }); fs.copyFileSync(cmds, path.join(cwd, ".factory/commands.env")); }
+    await sh(cwd, "bash", [path.join(scripts, "link.sh")]);
+    // Dependencies, as the worktree hook gives them to a worker (D65).
+    const deps = p.setting("FACTORY_DEPS_CMD");
+    if (deps) await sh(cwd, "bash", ["-c", deps]);
+    else for (const d of new Set([p.prefix, ""])) for (const n of (p.setting("FACTORY_DEPS_LINKS") || "node_modules .venv").split(/\s+/).filter(Boolean)) {
+      const from = path.join(p.top, d, n), to = path.join(wt, d, n);
+      if (exists(from) && !exists(to)) fs.symlinkSync(from, to, "dir");
+    }
+    if (job.answer) {
+      const [verb, ...rest] = job.answer.trim().split(/\s+/);
+      if (ANSWERS.includes(verb)) await sh(cwd, "bash", [path.join(scripts, "human.sh"), verb, m, ...rest]);
+      else if (verb !== "go") throw Object.assign(new Error(`the answer starts with "${verb}": start it with ${ANSWERS.join(", ")} (a human.sh command), or with go when you already acted in the worktree`), { outcome: "waiting" });
+    }
+    return cwd;
+  }
+
+  async function mission(p, { run: id, job }) {
+    let outcome, detail = {};
+    try {
+      if (!NAME.test(job.mission)) throw new Error(`"${job.mission}" is not a mission name (lowercase words and dashes)`);
+      sweep(p, [job.mission]);
+      // One worktree at a time per clone: git's own files, and an install, do not like two.
+      const turn = p.lock.then(() => prepare(p, job)); p.lock = turn.catch(() => {});
+      const cwd = await turn;
+      const logFile = path.join(path.dirname(pidFile(p, job.mission)), "runner.log");
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      const log = fs.openSync(logFile, "a"), from = fs.fstatSync(log).size;
+      // Its own session: a Ctrl-C on the runner must not reach run.sh before the runner decides.
+      const child = spawn("bash", [path.join(scripts, "run.sh"), job.mission], { cwd, detached: true, stdio: ["ignore", log, log] });
+      fs.closeSync(log);
+      fs.writeFileSync(pidFile(p, job.mission), String(child.pid));
+      live.set(id, child.pid);
+      say(`run ${id}: ${p.repo} ${job.mission} in ${cwd}`);
+      let lost = false, busy = false;
+      const timer = setInterval(async () => {
+        if (busy) return; busy = true;
+        const r = await api(`/api/runner/runs/${id}/heartbeat`, { snapshot: await snapshot(cwd, job.mission) });
+        if (r?.status === 409 && !lost) { lost = true; say(`run ${id}: the control plane gave ${job.mission} to another run; stopping this one`); stopRun(child.pid); }
+        busy = false;
+      }, beat * 1000);
+      const code = await new Promise((done) => { child.on("error", () => done(2)); child.on("exit", (c) => done(c ?? 2)); });
+      clearInterval(timer); live.delete(id); fs.rmSync(pidFile(p, job.mission), { force: true });
+      if (lost || stopping) return;      // not this runner's run any more: nothing to report
+      const tail = fs.readFileSync(logFile, "utf8").slice(from).trim().slice(-NOTE);
+      if (code === 3) { outcome = "paused"; detail = { note: tail }; }
+      else if (code !== 0) { outcome = "failed"; detail = { note: tail }; }
+      else {
+        const s = await snapshot(cwd, job.mission);
+        if (s?.step === "mr-open") outcome = "pr_open";
+        else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next }; }
+        else { outcome = "failed"; detail = { note: `run.sh ended at step "${s?.step ?? "unknown"}", which is neither an open pull request nor a step for a person\n${tail}` }; }
+      }
+    } catch (e) {
+      outcome = e.outcome || "failed";
+      detail = outcome === "waiting" ? { step: job.step, question: e.message } : { note: why(e).slice(-NOTE) };
+    }
+    // The control plane may be away: the report waits for it, the run is over either way.
+    for (;;) {
+      const r = await api(`/api/runner/runs/${id}/complete`, { outcome, ...detail });
+      if (r) { say(`run ${id}: ${job.mission} ${r.status === 200 ? `ended ${outcome}` : `ended ${outcome}, and the control plane refused the report (${r.body?.error || r.status})`}`); return; }
+      if (stopping) return;
+      await sleep(poll * 1000);
+    }
+  }
+
+  const loop = (async () => {
+    while (!stopping) {
+      if (free > 0) {
+        const r = await api("/api/runner/poll", { repos: projects.map((p) => p.repo) });
+        if (r?.status === 401 || r?.status === 403) throw new Error(`the control plane refuses this runner's token (${r.body?.error || r.status})`);
+        if (r?.status === 200) {
+          free--;
+          mission(projects.find((p) => p.repo === r.body.job.repo), r.body).finally(() => { free++; });
+          continue;
+        }
+      }
+      await sleep(poll * 1000);
+    }
+  })();
+  say(`${slots} slot(s) for ${projects.map((p) => p.repo).join(", ")} on ${url}`);
+  return {
+    done: loop,
+    // Stops every run and reports nothing: each lease ends, and the job is offered again.
+    stop() { stopping = true; for (const pid of live.values()) stopRun(pid); },
+  };
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2), folders = [];
+  let slots = 3;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--slots") slots = Number(args[++i]);
+    else if (args[i].startsWith("-")) { console.error(`runner: unknown option: ${args[i]}`); process.exit(2); }
+    else folders.push(args[i]);
+  }
+  if (!(slots >= 1)) { console.error("runner: --slots needs a number, 1 or more"); process.exit(2); }
+  try {
+    const r = await runner({ url: (process.env.FACTORY_SCHEDULER_URL || "http://127.0.0.1:7400").replace(/\/+$/, ""), token: process.env.FACTORY_RUNNER_TOKEN, folders: folders.length ? folders : ["."], slots });
+    for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { r.stop(); process.exit(0); });
+    await r.done;
+  } catch (e) { console.error(`runner: ${e.message}`); process.exit(2); }
+}

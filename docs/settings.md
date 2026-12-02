@@ -86,6 +86,8 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_SCHEDULER_RUNNERS` lists the runners the control plane accepts, as `name:token,name:token`. A runner's token names it.
 - `FACTORY_SCHEDULER_DB` is the control plane's SQLite file. It defaults to `store.db`; the image sets `/data/store.db`, on its volume.
 - `FACTORY_SCHEDULER_PORT` is the port the control plane listens on. It defaults to `7400`.
+- `FACTORY_SCHEDULER_URL` is where `factory runner` finds the control plane. It defaults to `http://127.0.0.1:7400`.
+- `FACTORY_RUNNER_TOKEN` is the token `factory runner` sends: one of the tokens in `FACTORY_SCHEDULER_RUNNERS`. The runner does not start without it.
 - `FACTORY_CONTEXT_BUDGET` is the token budget `tokens.mjs` uses when `--budget` is not given. It defaults to `0`, no budget.
 - `FACTORY_USAGE_DIRS` lists the folders `usage.sh` searches for Pi run records, space-separated. It defaults to `.pi/subagents`, `~/.pi/agent` and the temp folder.
 
