@@ -182,7 +182,9 @@ const withoutFreshOptions = (i) => {
 // D75: the one direct call a factory agent needs: a reviewer dispatching a
 // code-review axis to the read-only factory-review-axis agent, fresh.
 const AXIS_ALLOWED = new Set(["agent", "task", "context", "async", "cwd"]);
-const READ_ACTIONS = new Set(["status", "list", "get", "doctor", "interrupt"]);
+// guide only returns the tool's own reference; its schema tells an agent to call
+// it to discover actions, and a reviewer did (E92, D199).
+const READ_ACTIONS = new Set(["status", "list", "get", "doctor", "interrupt", "guide"]);
 // The reviewer may name its own project as cwd (seen on pi-subagents 0.87), never another.
 // output: false (E40) asks for no output file; a path or true would write one.
 const isAxisDispatch = (i, cwd = process.cwd()) => i.agent === "factory-review-axis" && typeof i.task === "string"
