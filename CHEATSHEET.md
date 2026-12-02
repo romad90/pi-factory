@@ -270,11 +270,13 @@ What holds (each rule has a test, D101):
 - **The command guard** sees every tool call of the lead and the agents once Pi trusts the project. It matches each command as written, with quotes and backslashes removed, and with git's global options removed: `c''url`, `\curl` and `git -c x=y push` are caught. Network rules apply in command position only, so `grep -rn http src` passes.
 - **Workers and bench agents** (`FACTORY_ROLE=worker`) get no network by rule (downloads, installs, git remotes, inline interpreter network code), no writes to the shared dependencies, nothing in `.factory/`, CI, hooks or `instrument/`.
 - **Nobody pushes**, the lead included; context clones have no push URL and allow only read-only git.
+- **No agent runs the forge's CLI** (`gh`, `glab`, `hub`), in any role, and none reads its credentials: git's credential helper, `~/.config/gh`, `~/.config/glab-cli`, `~/.pi-factory/*token*` (D201). The factory's scripts open and read pull requests. In a Pi session of your own in a factory project, the guard refuses your `gh` too: run it in a terminal.
 - **Bash runs without credential variables.** A refused call is logged redacted. The run archive keeps only this checkout's runs, redacted the same way.
 - **Approvals need the human's `decisions.tsv` row.**
 - **The patch guard** re-checks every patch; MRs are opened by a person.
 
 What doesn't hold (no OS sandbox without root):
+- The forge's token stays on the machine. A script file an agent writes can still call `gh`; only an account of its own for the factory removes that (P46).
 - The guard reads command lines. A command built at run time (a variable, base64, a script file the agent wrote, `$'\x63url'`) is not seen.
 - The scrub is a rule-level defence, not proof against a determined injection: the harness process's own environment is readable by the same user, and a network route the rules don't name stays open.
 - The lead can run `human.sh approve` itself; the decision log records who, so read it.

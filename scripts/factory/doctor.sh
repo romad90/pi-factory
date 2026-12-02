@@ -87,7 +87,14 @@ if [ "${1:-}" = "--quick" ]; then
       [ -n "$f" ] || continue
       c="$(sed -n 's/.*`\$ \([^`]*\)`.*/\1/p' <<<"$f")"
       if [ -z "$c" ]; then unproven=$((unproven + 1)); continue; fi
-      bash -c "$c" >/dev/null 2>&1 || bad "a Known fact of $(mission_dir "$2")/spec.md does not hold: \`$c\` exits non-zero here. Correct the spec before the contract is written"
+      # Like verify.sh: the command guard reads it first, as a worker's command.
+      if ! why="$(FACTORY_ROLE=worker node -e '
+          import(process.argv[1]).then(({ check }) => {
+            const hit = check({ tool: "bash", input: { command: process.argv[2] }, cwd: process.cwd() });
+            if (hit) { console.log(hit.rule + ": " + hit.reason); process.exit(1); } });' "$here/guard-rules.mjs" "$c")"; then
+        bad "a Known fact of $(mission_dir "$2")/spec.md carries a command the guard refuses: \`$c\` ($why)"; continue
+      fi
+      bash -c "$c" >/dev/null 2>&1 </dev/null || bad "a Known fact of $(mission_dir "$2")/spec.md does not hold: \`$c\` exits non-zero here. Correct the spec before the contract is written"
     done <<<"$facts"
     [ "$unproven" = 0 ] || printf '  ! %s Known fact(s) carry no command: add one in backticks after "$ " that exits 0 when the fact holds, and the pre-flight runs it\n' "$unproven"
   fi

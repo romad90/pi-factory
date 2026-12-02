@@ -41,7 +41,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | draft, early for mission drift | C10, P17 |
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | draft | `mr.sh`, P35 |
-| P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | draft, do first | D51, D101 |
+| P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | done (D201) | D51, D101 |
 | P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | draft, do first | D99, P37 |
 | P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | draft, do first | D68, D141 |
 | P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | draft, later | P37, P39; P16 step 1 |
