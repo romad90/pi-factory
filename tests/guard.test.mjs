@@ -446,3 +446,42 @@ test("a quoted or variable redirect target is still a path (review on 0.87)", ()
     "out=src/x.patch; git diff | tee \"$out\"",
   ]) assert.equal(bash(cmd)?.rule, "scratch", `should block: ${cmd}`);
 });
+
+// P37, amended by the analysis of 2026-12-02: with the owner logged in, `gh`
+// held a token with delete_repo and admin:org, and every one of these passed,
+// for the lead, the judges and the workers.
+const FORGE_REFUSED = [
+  "gh auth token", "gh auth status --show-token",
+  "gh api repos/x/y/issues/1/comments -f body=hi", "gh issue comment 1 -b hi",
+  "gh issue create -t x -b y", "gh issue close 3", "gh issue edit 3 --add-label factory", "gh label create factory",
+  "gh pr create --fill", "gh pr comment 3 -b hi", "gh pr review 3 --approve", "gh pr view 3", "gh issue view 3",
+  "gh api -X PUT repos/x/y/contents/a.txt -f message=m -f content=YQ==",
+  "gh repo create evil --public --source . --push", "gh repo delete x/y --yes", "gh api -X DELETE repos/x/y",
+  "gh secret set K -b v", "gh workflow run ci.yml", "gh ssh-key add key.pub", "gh gist create notes.md --public",
+  "glab mr note 3 -m hi", "glab api projects/1/issues -X POST", "glab auth status -t", "hub api user",
+  "/opt/homebrew/bin/gh auth token", "command gh auth token", 'g"h" auth token', "cd x && gh auth token", "echo $(gh auth token)",
+  `node -e "require('child_process').execSync('gh auth token')"`, `python3 -c "import os; os.system('glab auth status -t')"`,
+  "git credential fill", "git credential-osxkeychain get", "git -C . credential fill",
+  "cat ~/.config/gh/hosts.yml", "cat $HOME/.config/glab-cli/config.yml", "ls ~/.config/hub", "cat ~/.pi-factory/gitlab-token",
+  "cat $GH_CONFIG_DIR/hosts.yml",
+];
+test("P37: no agent runs the forge's CLI or reads its credentials, in any role", () => {
+  for (const cwd of [main, workerWt]) {
+    for (const cmd of FORGE_REFUSED) assert.ok(bash(cmd, cwd), `should block (${cwd === main ? "lead or judge" : "worker"}): ${cmd}`);
+    for (const path of [join(homedir(), ".config/gh/hosts.yml"), join(homedir(), ".config/glab-cli/config.yml"), join(homedir(), ".pi-factory/gitlab-token")]) {
+      assert.ok(check({ tool: "read", input: { path }, cwd }), `should block the read of ${path}`);
+    }
+  }
+  assert.equal(bash("gh auth token").rule, "forge");
+  assert.equal(bash("git credential fill").rule, "secrets");
+});
+
+test("P37: what looks like the forge's CLI and is not still passes", () => {
+  for (const cmd of [
+    "grep -rn 'gh pr' docs", "git log --grep gh", "cat docs/gh-notes.md", "node scripts/gh.js", "npm run hub", "ls .github", "echo github",
+    "scripts/factory/mr.sh demo --draft", "bash scripts/factory/next.sh demo", "git config credential.helper", "git log -S credential",
+    "node -e \"console.log('high')\"", "sed -n 1p README.md",
+  ]) assert.equal(bash(cmd), null, `should pass: ${cmd}`);
+  assert.equal(check({ tool: "read", input: { path: "docs/config/gh.md" }, cwd: main }), null);
+  assert.equal(check({ tool: "read", input: { path: join(homedir(), ".pi-factory/data/x/notes.md") }, cwd: main }), null);
+});

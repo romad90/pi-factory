@@ -1,6 +1,6 @@
 # P37. The command guard refuses the forge's CLI to every agent
 
-**Status:** draft, do first · **Effort:** S · **Depends on:** D51, D101; needed before P40 puts a forge token on the machine for a trigger
+**Status:** done (D201), amended by the analysis of 2026-12 (pull request 241): also git's credential helper and the token paths; point 2 was already in the code · **Effort:** S · **Depends on:** D51, D101; needed before P40 puts a forge token on the machine for a trigger
 
 ## Problem
 

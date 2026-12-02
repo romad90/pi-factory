@@ -932,12 +932,13 @@ grep -q '"OperationsError:" is not a command' "$work/pf.log" && grep -q '"lint:c
   && t "pre-flight refuses a backticked text under Done when that is not a command, and leaves commands and paths alone" || fail "pre-flight done when" "$(cat "$work/pf.log")"
 cp "$work/spec.keep" $m/spec.md
 # D196: before the contract exists, pre-flight runs each Known fact that carries a command.
-printf '# Demo\n\n## Known facts\n\n- The tree has a spec: `$ test -f %s/spec.md`.\n- The file has 29 assertions: `$ test 28 = 29`.\n- From memory, with a `name` and no command.\n\n## Done when\n\n`true`\n' "$m" > $m/spec.md
+printf '# Demo\n\n## Known facts\n\n- The tree has a spec: `$ test -f %s/spec.md`.\n- The file has 29 assertions: `$ test 28 = 29`.\n- From memory, with a `name` and no command.\n- A token is at hand: `$ gh auth token`.\n\n## Done when\n\n`true`\n' "$m" > $m/spec.md
 bash scripts/factory/doctor.sh --quick demo > "$work/kf.log" 2>&1 || true
 cp "$work/spec.keep" $m/spec.md; bash scripts/factory/doctor.sh --quick demo > "$work/kf2.log" 2>&1 || true
 grep -q 'does not hold: `test 28 = 29` exits non-zero' "$work/kf.log" && ! grep -q 'does not hold: `test -f' "$work/kf.log" && grep -q '! 1 Known fact(s) carry no command' "$work/kf.log" \
+  && grep -q 'carries a command the guard refuses: `gh auth token` (forge:' "$work/kf.log" \
   && ! grep -q 'Known fact' "$work/kf2.log" \
-  && t "pre-flight runs the command of each Known fact before the contract exists: a false one stops the mission, one without a command is counted (D196)" || fail "known facts" "$(cat "$work/kf.log" "$work/kf2.log")"
+  && t "pre-flight runs the command of each Known fact before the contract exists: a false one stops the mission, one the guard refuses is not run, one without a command is counted (D196, D201)" || fail "known facts" "$(cat "$work/kf.log" "$work/kf2.log")"
 out="$(bash scripts/factory/record-no-patch.sh dmeo 01-hello 2>&1 || true)"
 grep -q "Did you mean 'demo'" <<<"$out" && t "record-no-patch refuses a misspelled mission with the closest name" || fail "record-no-patch typo" "$out"
 orig="$(git branch --show-current)"

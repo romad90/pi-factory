@@ -50,7 +50,11 @@ const BASH_RULES = [
   ["egress", /\b(scp|sftp|rsync\s+\S*\s+\S*:|nc|ncat|netcat|socat|telnet|ssh)\s/, "remote copy or shell"],
   ["egress", /\/dev\/(tcp|udp)\//, "raw network socket"],
   // Secrets on the machine
-  ["secrets", /(~|\$HOME|\/home\/[^/\s]+|\/Users\/[^/\s]+)\/\.(ssh|aws|gnupg|kube|docker|netrc|npmrc|pypirc|config\/gcloud)/, "reading credentials from the home folder"],
+  ["secrets", /(~|\$HOME|\/home\/[^/\s]+|\/Users\/[^/\s]+)\/\.(ssh|aws|gnupg|kube|docker|netrc|npmrc|pypirc|config\/gcloud|config\/gh|config\/glab-cli|config\/hub)/, "reading credentials from the home folder"],
+  // P37: the forge's token, by the other ways to it: git's credential helpers,
+  // the CLI's config folder by its variable, the token file mr.sh documents.
+  ["secrets", /\bgit\s+credential(-[\w-]+)?\b(?!\.)/, "asking git's credential helper for a stored password or token"],
+  ["secrets", /\$\{?(GH|GLAB)_CONFIG_DIR\b|\.pi-factory\/[^\s;&|]*token/, "reading the forge's token (the CLI's config folder, or the factory's token file)"],
   ["secrets", /(^|[\s"'=:])\/(var\/)?run\/secrets(\/|\s|$)/, "reading secrets mounted into a container (Kubernetes service account token)"],
   ["secrets", /\.pi\/agent\b|(~|\$HOME|\$\{HOME\})\/\.pi(\/|\s|$)|\$\{?PI_CODING_AGENT_DIR\b|\bagent\/(models|auth)\.json\b/, "reaching Pi's agent folder (its auth.json and models.json hold the provider keys)"],
   ["secrets", /(^|[;&|(]\s*)(printenv|env)\s*($|[;&|>)])|\/environ\b|\bproc\/(\d+|self|thread-self)\/|\bsecurity\s+find-(generic|internet)-password\b/, "dumping environment or keychain secrets"],
@@ -59,6 +63,11 @@ const BASH_RULES = [
   // Publishing and merging
   ["publish", /\b(npm|pnpm|yarn)\s+publish\b|\btwine\s+upload\b|\bcargo\s+publish\b|\bgem\s+push\b/, "publishing a package"],
   ["publish", /\b(gh|glab)\s+(pr|mr)\s+merge\b|\bgh\s+release\s+create\b|\bglab\s+release\s+create\b/, "merging or releasing"],
+  // P37: the forge's CLI is the scripts' (mr.sh opens the PR, next.sh reads its
+  // CI, retro.sh its comments), never an agent's, in any role. With the owner
+  // logged in, `gh` held a token that could delete repositories, and
+  // `gh auth token` printed it. In command position only: `grep gh docs` passes.
+  ["forge", new RegExp(`${CMDPOS}(?:\\S*\\/)?(?:gh|glab|hub)(?=\\s|$|[;&|)])`), "the forge's CLI (gh, glab, hub): the factory's scripts open and read pull requests, an agent never does"],
   // The guard itself
   ["guard", /FACTORY_GUARD\s*=/, "changing the guard"],
   // Context repos (D99): read them, never act in them. git there is analysed
@@ -195,7 +204,7 @@ const isAxisDispatch = (i, cwd = process.cwd()) => i.agent === "factory-review-a
 // Paths no agent writes or edits.
 const PROTECTED_WRITE = /^(\.git\/|\.factory\/|scripts\/factory\/|\.pi\/|\.github\/|\.gitlab-ci\.yml$|\.husky\/|\.pre-commit-config\.yaml$|lefthook\.yml$)/;
 // Paths no agent reads.
-const SECRET_READ = /(^|\/)\.pi\/agent\/(models|auth)\.json$|^\/(var\/)?run\/secrets(\/|$)|(^|\/)\.(ssh|aws|gnupg|kube|netrc|npmrc|pypirc)(\/|$)|(^|\/)\.env(\.[a-z]+)?$|(^|\/)id_(rsa|ed25519|ecdsa)(\.pub)?$/;
+const SECRET_READ = /(^|\/)\.pi\/agent\/(models|auth)\.json$|^\/(var\/)?run\/secrets(\/|$)|(^|\/)\.(ssh|aws|gnupg|kube|netrc|npmrc|pypirc)(\/|$)|(^|\/)\.config\/(gh|glab-cli|hub)(\/|$)|(^|\/)\.pi-factory\/[^/]*token[^/]*$|(^|\/)\.env(\.[a-z]+)?$|(^|\/)id_(rsa|ed25519|ecdsa)(\.pub)?$/;
 // Pi's agent folder (D101): ~/.pi/agent, or PI_CODING_AGENT_DIR when set.
 export function agentDir(env = process.env) {
   return resolve(env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"));
