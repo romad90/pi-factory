@@ -52,15 +52,21 @@ function stopRun(pid) {
   for (const g of groups) try { process.kill(-g, "SIGKILL"); } catch {}
 }
 
+// A repository's name on the control plane: the last two parts of its URL.
+// enqueue (jobs.mjs) names a job's repository with the same rule, so the two agree.
+export function repoName(url) {
+  const m = /([^/:]+\/[^/]+?)(\.git)?\/?$/.exec(String(url).trim());
+  if (!m) throw new Error(`${url} does not end in owner/name`);
+  return m[1];
+}
+
 async function project(folder) {
   const dir = fs.realpathSync(folder);
   const top = await git(dir, "rev-parse", "--show-toplevel");
-  const url = await git(dir, "remote", "get-url", "origin");
-  const m = /([^/:]+\/[^/]+?)(\.git)?\/?$/.exec(url);
-  if (!m) throw new Error(`${folder}: origin's URL (${url}) does not end in owner/name`);
+  const repo = repoName(await git(dir, "remote", "get-url", "origin"));
   const env = (() => { try { return fs.readFileSync(path.join(dir, ".factory/commands.env"), "utf8"); } catch { return ""; } })();
   return {
-    dir, top, repo: m[1], prefix: path.relative(top, dir),
+    dir, top, repo, prefix: path.relative(top, dir),
     common: path.resolve(dir, await git(dir, "rev-parse", "--git-common-dir")),
     lock: Promise.resolve(),
     // A setting from the environment, else its last NAME=... line in commands.env (as worktree-hook.mjs reads it).

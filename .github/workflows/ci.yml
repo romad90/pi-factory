@@ -29,7 +29,7 @@ jobs:
       - name: skills pin (v1.3.1, no shadows)
         run: bash scripts/factory/skills-pin.sh verify
       - name: command guard rules
-        run: node --test tests/guard.test.mjs tests/guard-replay.test.mjs tests/cache.test.mjs tests/prompts-check.test.mjs tests/learn-export.test.mjs tests/cockpit-contract.test.mjs tests/run-detail.test.mjs tests/archive.test.mjs tests/node-version.test.mjs tests/gate-doc.test.mjs tests/format-skeleton.test.mjs tests/committee.test.mjs tests/store.test.mjs tests/scheduler-server.test.mjs tests/runner.test.mjs
+        run: node --test tests/guard.test.mjs tests/guard-replay.test.mjs tests/cache.test.mjs tests/prompts-check.test.mjs tests/learn-export.test.mjs tests/cockpit-contract.test.mjs tests/run-detail.test.mjs tests/archive.test.mjs tests/node-version.test.mjs tests/gate-doc.test.mjs tests/format-skeleton.test.mjs tests/committee.test.mjs tests/store.test.mjs tests/scheduler-server.test.mjs tests/runner.test.mjs tests/jobs.test.mjs
       - name: the scheduler's image builds, starts, and survives a kill (D204)
         run: |
           docker build -q -t pi-factory-scheduler scripts/scheduler
