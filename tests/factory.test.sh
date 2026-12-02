@@ -2309,6 +2309,25 @@ grep -q 'run: step 1: verify' <<<"$vfail" && grep -q 'WAITING: human (verify-fai
 ---
 $out"
 cp "$work/runner-spec.md" $r/spec.md; rm -f $r/verify.md; bash scripts/factory/checkpoint.sh runner >/dev/null
+# D202 (#246): a mission lived on one disk until mr.sh. run.sh pushes it to a hidden ref; restore.sh brings it back.
+git init -q --bare "$work/keep-origin.git"; git remote add origin "$work/keep-origin.git"
+FACTORY_REMOTE_CHECKPOINT=0 FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight >/dev/null 2>&1 || fail "run.sh, remote checkpoint off"
+[ -z "$(git ls-remote origin)" ] && t "run.sh: FACTORY_REMOTE_CHECKPOINT=0 pushes nothing (D202)" || fail "remote checkpoint off" "$(git ls-remote origin)"
+FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight >/dev/null 2>&1 || fail "run.sh, remote checkpoint"
+[ "$(git ls-remote origin)" = "$(git rev-parse HEAD)	refs/factory/runner" ] \
+  && t "run.sh: the mission's commits are on origin as refs/factory/<mission>, and no branch is (D202)" || fail "remote checkpoint" "$(git ls-remote origin)"
+git clone -q "$work/keep-origin.git" "$work/keep-clone" 2>/dev/null
+out="$(cd "$work/keep-clone" && bash "$OLDPWD/scripts/factory/restore.sh" runner "$work/keep-restored" 2>&1)" || fail "restore.sh" "$out"
+[ "$(git -C "$work/keep-restored" rev-parse HEAD)" = "$(git rev-parse HEAD)" ] && [ "$(git -C "$work/keep-restored" branch --show-current)" = mission/runner ] \
+  && [ -f "$work/keep-restored/$(git rev-parse --show-prefix)$r/spec.md" ] && grep -q '^NEXT: cd .* factory run runner' <<<"$out" \
+  && t "restore.sh: a clone with an empty disk gets the mission back on its branch, from the hidden ref (D202)" || fail "restore.sh" "$out"
+out="$(cd "$work/keep-clone" && bash "$OLDPWD/scripts/factory/restore.sh" nosuch "$work/keep-none" 2>&1)" && fail "restore.sh must refuse a mission origin does not have"
+grep -q 'origin has no refs/factory/nosuch' <<<"$out" && t "restore.sh: says so when origin has no such mission" || fail "restore.sh nosuch" "$out"
+git remote set-url origin "$work/gone.git"
+out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh must go on when origin does not answer" "$out"
+grep -q 'could not push refs/factory/runner' <<<"$out" && grep -q 'WAITING: human (pr)' <<<"$out" \
+  && t "run.sh: an origin that does not answer never stops a mission; the run says so once (D202)" || fail "remote checkpoint, origin gone" "$out"
+git remote remove origin
 unset FAKE_LOG FAKE_STATE FAKE_PATCH
 
 # D98: the benchmark replays a real ticket with another model setup, scored by the gates.

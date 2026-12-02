@@ -309,6 +309,7 @@ If the merge left your branch's dependency versions, take the target's `package.
 |---|---|
 | `scripts/factory/next.sh <f>` | where is this mission? |
 | `/factory-pause <f> ["<reason>"]` | stop now and pick up later: writes `PAUSED.md`; `/factory <f>` in a new session resumes |
+| `factory restore <f> [<folder>]` | the disk that ran a mission is gone: any clone of the project gets the mission back in a new worktree, from the hidden ref `factory run` pushes after each step (D202) |
 | `scripts/factory/doctor.sh [--quick]` | after install or a model change / before a run |
 | `factory setup [--write]` | after onboarding or a change to the test setup: commands found, rehearsed offline, written (D102) |
 | `factory report [--full]` | something is wrong and you need help: one redacted text with what a diagnosis needs (D102) |
