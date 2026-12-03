@@ -1130,6 +1130,9 @@ steward_verdict src/tools/hello.js src/tools/count.js
 bash scripts/factory/collect.sh demo >/dev/null
 grep -q '^\*\*Model:\*\* gw/judge-1 (configured for factory-code-steward)' $m/verdicts/health.md && t "steward verdict recorded with the configured model" || fail "steward model"
 expect_step pr "G5 passed"
+# B18, D209: the notification where the person decides the merge carries the mission's cost.
+FACTORY_NOTIFY=1 FACTORY_NOTIFY_CMD='printf "%s" "$FACTORY_MESSAGE" > "$NOTE_OUT"' NOTE_OUT="$work/note.txt" bash scripts/factory/next.sh demo >/dev/null 2>&1 || true
+grep -q '^pr: .* · cost' "$work/note.txt" && t "the pr notification states the mission's cost (B18)" || fail "pr notification cost" "$(cat "$work/note.txt" 2>&1)"
 # F7: a mission whose MR is open, or that was closed without one, no longer
 # waits for /pr (the cockpit showed "pr · needs you" on a closed mission).
 lc="$(bash scripts/factory/mr.sh demo --local "private repository" 2>&1)" || true
@@ -2057,6 +2060,30 @@ out="$(FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/dat
   && grep -q 'gh pr create --repo o/p --base production' <<<"$out" && ! grep -qi 'gitlab' <<<"$out" \
   && t "mr.sh on GitHub without a logged-in gh prints the GitHub steps" || fail "mr gh steps" "$out"
 rm "$work/bin/gh"
+# B18 (run archive, 2026-12-02: 26 missions, median $4.28; one at $28.70, 6.7x,
+# its contract author $23.37): the PR and the merge notification say what the
+# mission cost, the role that cost most, and the multiple of the median (D209).
+cost_root="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/archive"
+mv "$cost_root" "$work/archive.keep"
+cost_run() {   # <mission> <run dir> <agent> <cost> [turns] [cacheRead]
+  mkdir -p "$cost_root/$1/$2"
+  printf '{"run":"%s","agent":"%s","model":"gw/model-a:high","usage":{"input":1000,"output":10,"cacheRead":%s,"cacheWrite":0,"cost":%s,"turns":%s}}\n' "$2" "$3" "${6:-0}" "$4" "${5:-3}" > "$cost_root/$1/$2/run.json"
+}
+cost_run past-a r1 factory-worker 2; cost_run past-b r1 factory-worker 3; cost_run past-b r2 factory-reviewer 1; cost_run past-c r1 factory-worker 6
+cost_run demo aaa_factory-worker factory-worker 2.5 12 0; cost_run demo bbb_factory-contract-author factory-contract-author 9 40 9000; cost_run demo ccc_factory-reviewer factory-reviewer 1.5 8 0
+printf '#!/usr/bin/env bash\nexit 1\n' > "$work/bin/gh"
+FACTORY_USAGE_DIRS="$work/none" FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo > "$work/cost-mr.log" 2>&1 || fail "mr cost run" "$(cat "$work/cost-mr.log")"
+cost_desc="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/mr-description-demo.md"
+grep -q '^## Cost' "$cost_desc" && grep -q 'This mission cost \$13.00 in 3 run(s). The contract-author cost most: \$9.00. That is 3.2x the median' "$cost_desc" \
+  && grep -q 'The most expensive run: contract-author on gw/model-a, \$9.00, 40 turns, 90% of its input from cache (`.*/pi-factory/archive/demo/bbb_factory-contract-author`)' "$cost_desc" \
+  && t "mr.sh: the PR body gives the mission's cost, the top role, 3.2x the median, and above 2x the run that cost most (B18)" || fail "PR cost" "$(cat "$cost_desc" "$work/cost-mr.log")"
+out="$(FACTORY_USAGE_DIRS="$work/none" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --dry-run 2>&1)"
+grep -q 'cost \$13.00, most in contract-author (\$9.00), 3.2x the median of 3 archived mission(s) (\$4.00)' <<<"$out" \
+  && t "mr.sh --dry-run prints the cost line" || fail "dry-run cost" "$out"
+rm -rf "$cost_root/demo"
+out="$(FACTORY_USAGE_DIRS="$work/none" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --dry-run 2>&1)"
+grep -q 'cost: no run archive for demo, so no number' <<<"$out" && t "a mission with no archived cost says so instead of a number (B18)" || fail "no archive cost" "$out"
+rm "$work/bin/gh"; rm -rf "$cost_root"; mv "$work/archive.keep" "$cost_root"
 git remote remove upstream; git remote remove origin; rm -f $m/pr.md $m/mr.url
 
 # D96: new tests must disagree with the code before the change, as the intent says.

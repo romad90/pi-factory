@@ -30,6 +30,8 @@
 #      ~/.pi-factory/gitlab-token (mode 600; FACTORY_GITLAB_TOKEN_FILE)
 #      The MR is set to squash, and the description ends with "Also in this MR":
 #      commits that aren't the mission's work, and how many files are its record.
+# Every description ends with "Cost" (D209): the mission's cost from the run
+#      archive, the role that cost most, and the multiple of the project's median.
 #   3. push options (title and target set); the description is printed to paste
 # Run it again after editing pr.md: an open MR for the branch gets the new body.
 set -euo pipefail
@@ -39,7 +41,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 warn() { printf 'factory: %s\n' "$*" >&2; }
 
-case "${1:-}" in ""|-h|--help|help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
+case "${1:-}" in ""|-h|--help|help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
 feature="${1}"; shift
 draft=""; dry=""; local_why=""
 while [ $# -gt 0 ]; do
@@ -161,6 +163,14 @@ also_in_mr() {
   printf '\nMerge with **squash**%s: `%s` gets one commit; the detailed history stays here.\n' "$([ -n "$github" ] || echo ' (set on this MR)')" "$target"
 }
 also_in_mr >> "$desc" || true
+# B18, D209: what the mission cost, where the person decides the merge: the
+# total, the role that cost most, the multiple of this project's median, and
+# above 2x the median the run that cost most. From the run archive.
+cost_root="$(dirname "$(dirname "$(dirname "$(draft_patch "$feature" x)")")")/archive"
+bash "$here/archive.sh" collect "$feature" >/dev/null 2>&1 || true
+cost_shown="$(cd "$(git rev-parse --show-toplevel)" && git rev-parse --git-common-dir)/pi-factory/archive"
+cost_line="$(node "$here/mission-cost.mjs" "$cost_root" "$feature" 2>/dev/null || true)"
+{ printf '\n'; node "$here/mission-cost.mjs" "$cost_root" "$feature" --md --shown-as "$cost_shown"; } >> "$desc" 2>/dev/null || true
 if [ -n "$stacked" ]; then
   printf '\n## Builds on\n\nMission `%s` of job `%s` (%s): merge that MR first; this one then moves onto its target by itself.\n' \
     "$stacked" "$job" "$(cat "$(mission_dir "$stacked")/mr.url" 2>/dev/null || echo "its MR")" >> "$desc"
@@ -171,6 +181,7 @@ echo "MR: $branch → $target"
 echo "    title: $title"
 echo "    body:  $body_file"
 [ -z "$reviewer" ] || echo "    reviewer: $reviewer"
+[ -z "$cost_line" ] || echo "    $cost_line"
 if [ -n "$dry" ]; then echo "(dry run: nothing pushed)"; exit 0; fi
 
 # D192: the committee's numbers go into the MR with the mission's state.
