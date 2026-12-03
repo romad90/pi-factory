@@ -690,7 +690,9 @@ printf '{"repoRoot":"%s","worktreePath":"%s","index":0}' "$(git rev-parse --show
   && grep -q 'node_modules' "$work/hook.json" && t "the worktree hook links the installed dependencies (D65)" \
   || fail "dependency link" "$(ls -la "$wt_project"; cat "$work/hook.json")"
 # D66: the worker runs integration's checks itself before handing over.
-sc() { (cd "$wt_project" && bash scripts/factory/self-check.sh demo) > "$work/sc.log" 2>&1; }
+# The demo change has no test file to map (its test command only checks a
+# file exists); the requirement map has its own checks below (D208).
+sc() { (cd "$wt_project" && FACTORY_REQUIREMENT_MAP=0 bash scripts/factory/self-check.sh demo) > "$work/sc.log" 2>&1; }
 # E37 (F5): a project that ignores *.env never commits .factory/commands.env,
 # so worker worktrees had none, and self-check passed without lint or tests.
 cfp="$(git rev-parse --show-prefix).factory/commands.env"; git -C "$wt" update-index --skip-worktree "$cfp"   # as if git never had it
@@ -2176,6 +2178,59 @@ tob_sub="$(git rev-parse --show-prefix)"
 grep -q '^SELF-CHECK: FAIL test-on-base' "$work/tob-sc.log" && t "self-check runs the same check, so the worker sees it before handing over" || fail "tob self-check" "$(cat "$work/tob-sc.log")"
 git worktree remove --force "$work/tob-wt"; git branch -q -D pi-subagents/01-a-tob-s0-t0
 git reset -q --hard "$tob0"
+
+# B17 (error-codes-970 ticket 01, round 1: the ticket asked one test per
+# operation and the change had one test for all; the worker had it in its
+# brief). The worker hands over a requirement map, and self-check checks it
+# before PASS: every requirement has a line, every test is in the change,
+# every file:line is inside it (D208).
+echo "Requirement map (D208)"
+rm0="$(git rev-parse HEAD)"
+printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD='"'"'for f in tests/rm/*.check; do [ -e "$f" ] || continue; sh "$f" || exit 1; done'"'"'\nFACTORY_TEST_ON_BASE=0\n' > .factory/commands.env
+mkdir -p .scratch/rm/issues
+printf '# Rm\n**Intent:** feature\n\n## Frozen paths\n- none\n\n## Validation contract\n\n### VAL-CODE-001: add\nGiven an unknown code, when add fails, then the caller gets the code.\n\n### VAL-CODE-002: modify\nGiven an unknown code, when modify fails, then the caller gets the code.\n' > .scratch/rm/spec.md
+printf '# 01 codes\n**Size:** S\n\n## Covers\nVAL-CODE-001, VAL-CODE-002\n' > .scratch/rm/issues/01-codes.md
+git add -A; git commit -qm "test: requirement map mission"
+git worktree add -q -b pi-subagents/01-codes-rm-s0-t0 "$work/rm-wt" HEAD
+rm_p="$work/rm-wt/$(git rev-parse --show-prefix)"
+mkdir -p "$rm_p/src/rm" "$rm_p/tests/rm"
+printf 'add 53\nmodify 53\n' > "$rm_p/src/rm/codes.txt"
+printf '# test: add passes an unknown code to the caller\ngrep -qx "add 53" src/rm/codes.txt\n' > "$rm_p/tests/rm/add.check"
+rm_sc() { (cd "$rm_p" && bash scripts/factory/self-check.sh rm) > "$work/rm-sc.log" 2>&1; }
+rm_map() { (cd "$rm_p" && bash scripts/factory/map.sh rm) > "$work/rm-map.log" 2>&1 || fail "map.sh saves the map" "$(cat "$work/rm-map.log")"; }
+rm_sc && fail "self-check must refuse a change with no requirement map" "$(cat "$work/rm-sc.log")"
+grep -q '^SELF-CHECK: FAIL map' "$work/rm-sc.log" && grep -q 'VAL-CODE-001, VAL-CODE-002' "$work/rm-sc.log" \
+  && t "self-check: no requirement map is a FAIL map naming the ticket's requirements" || fail "no map" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\n' | rm_map
+rm_sc && fail "self-check must refuse a map that leaves a Covers id out" "$(cat "$work/rm-sc.log")"
+grep -q '^SELF-CHECK: FAIL map' "$work/rm-sc.log" && grep -q 'VAL-CODE-002: no line in the map' "$work/rm-sc.log" && ! grep -q 'VAL-CODE-001' "$work/rm-sc.log" \
+  && t "self-check: two Covers ids, tests for one: FAIL map names the other (B17)" || fail "map one of two" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
+rm_sc && fail "self-check must refuse a test that is not in the change" "$(cat "$work/rm-sc.log")"
+grep -q 'VAL-CODE-002: test "modify passes an unknown code to the caller" is not in the change' "$work/rm-sc.log" \
+  && t "self-check: a cited test the change doesn't have is a FAIL map" || fail "map test missing" "$(cat "$work/rm-sc.log")"
+printf '# test: modify passes an unknown code to the caller\ngrep -qx "modify 53" src/rm/codes.txt\n' > "$rm_p/tests/rm/modify.check"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:9\n' | rm_map
+rm_sc && fail "self-check must refuse a file:line outside the change" "$(cat "$work/rm-sc.log")"
+grep -q 'VAL-CODE-002: src/rm/codes.txt:9 is outside the change' "$work/rm-sc.log" \
+  && t "self-check: a file:line outside the change is a FAIL map" || fail "map line outside" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
+rm_sc && grep -q '^SELF-CHECK: PASS (guard, lint, tests, map;' "$work/rm-sc.log" \
+  && t "self-check: both Covers ids mapped to tests and lines in the change: PASS (B17)" || fail "map pass" "$(cat "$work/rm-sc.log")"
+printf '\n## Acceptance\n1. one test per operation\n' >> "$rm_p/.scratch/rm/issues/01-codes.md"
+rm_sc && fail "self-check must refuse an unmapped acceptance line" "$(cat "$work/rm-sc.log")"
+grep -q 'A1 (one test per operation): no line in the map' "$work/rm-sc.log" \
+  && t "self-check: a line under ## Acceptance is a requirement too (A1)" || fail "map acceptance" "$(cat "$work/rm-sc.log")"
+git -C "$work/rm-wt" checkout -q -- .
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
+rm_sc || fail "self-check pass before integration" "$(cat "$work/rm-sc.log")"
+rm_draft="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/drafts/rm/01-codes.patch"
+bash scripts/factory/integrate.sh rm 01-codes "$rm_draft" > "$work/rm-int.log" 2>&1 || fail "integrate the mapped change" "$(cat "$work/rm-int.log")"
+[ -f .scratch/rm/maps/01-codes.tsv ] && [ ! -e "$rm_draft.map" ] && grep -q 'VAL-CODE-002 | modify passes' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
+  && grep -q 'requirement map' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
+  && t "integration moves the map into the mission, and the reviewer's brief carries it" || fail "map to reviewer" "$(ls .scratch/rm; bash scripts/factory/brief.sh reviewer rm 01-codes | head -30)"
+git worktree remove --force "$work/rm-wt"; git branch -q -D pi-subagents/01-codes-rm-s0-t0
+git reset -q --hard "$rm0"
 
 # D91: the scripted lead runs a mission's loop with no LLM lead.
 echo "Scripted lead (run.sh)"

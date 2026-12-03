@@ -9,7 +9,10 @@
 #      skipped or deleted tests, links, secrets), the hook's links left out;
 #   1b. the new tests against the code before the change (D96);
 #   2. lint, failing only on errors new against the baseline (D62);
-#   3. tests; 4. the extra check (.factory/commands.env).
+#   3. tests; 4. the extra check (.factory/commands.env);
+#   5. the requirement map (D208): one line per requirement of the ticket,
+#      its test in the change and its line inside the change
+#      (FACTORY_REQUIREMENT_MAP=0 turns it off).
 # Changes nothing: the change is read through a temporary index.
 # Each run also saves the change as a draft patch in the repository's shared
 # git folder (D73), so a wave that times out or a worktree that pi-subagents
@@ -88,5 +91,17 @@ for check in tests extra; do
   bash -c "$cmd" > "$tmp/$check.out" 2>&1 || fail "$check" "$tmp/$check.out"
 done
 
+# 5. The requirement map (B17, D208): each requirement the ticket lists has a
+#    line, its test is in the change and passed in the run above, its
+#    file:line is inside the change. The reviewer's brief carries the map.
+mapped=""
+if [ -n "$draft" ] && [ "${FACTORY_REQUIREMENT_MAP:-1}" != 0 ]; then
+  tf="$(mission_dir "$feature")/issues/$ticket.md"
+  node "$here/requirement-map.mjs" --ticket "$tf" --patch "$tmp/change.patch" --map "$draft.map" \
+    --ids "$(ticket_covers "$tf" | paste -sd' ' -)" --tests-out "$tmp/tests.out" --how "scripts/factory/map.sh $feature" > "$tmp/map.out" 2>&1 \
+    || fail map "$tmp/map.out"
+  mapped=", map"
+fi
+
 status PASS
-echo "SELF-CHECK: PASS (guard, lint, tests${FACTORY_EXTRA_CMD:+, extra}; $(grep -c '^diff --git' "$tmp/change.patch") files changed)"
+echo "SELF-CHECK: PASS (guard, lint, tests${FACTORY_EXTRA_CMD:+, extra}${mapped}; $(grep -c '^diff --git' "$tmp/change.patch") files changed)"

@@ -163,6 +163,16 @@ if [[ "$text" == *"{{TICKET_DIFF}}"* ]]; then
   td+=" Fixed point for the code-review skill: $tb."
   text="${text//"{{TICKET_DIFF}}"/"$td"}"
 fi
+# B17, D208: the worker's requirement map, which self-check checked mechanically.
+if [[ "$text" == *"{{REQUIREMENT_MAP}}"* ]]; then
+  mf="$(mission_dir "$feature")/maps/$ticket.tsv"; rm_text=""
+  if [ -s "$mf" ]; then
+    rm_text="The worker's requirement map (.scratch/$feature/maps/$ticket.tsv), one line per requirement: the requirement, the test that proves it, the line that satisfies it. Self-check found each test in the change and each line inside it; it did not judge them. Your first question on the Spec axis is whether each line holds: does that test, at that line, prove that requirement as the ticket and its assertion state it? A line that does not hold is a [blocking] FAIL of its requirement."$'\n'"$(grep '|' "$mf")"
+  else
+    rm_text="No requirement map was recorded for this ticket: check each requirement from the ticket itself."
+  fi
+  text="${text//"{{REQUIREMENT_MAP}}"/"$rm_text"}"
+fi
 if [[ "$text" == *"{{TEST_FILES_CMD}}"* ]]; then
   load_commands
   text="${text//"{{TEST_FILES_CMD}}"/"\`${FACTORY_TEST_FILES_CMD:-${FACTORY_TEST_CMD:-none configured}}\`"}"

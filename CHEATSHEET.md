@@ -250,6 +250,7 @@ Keep specs to roughly 12 stories or fewer; split anything bigger into two missio
 The codebase is the fuel that brings value to customers, so every mission must leave it **safe, understandable by any human, battle-tested and predictable**. Two layers:
 
 - **Tests that test something (D96):** at integration and in self-check, a ticket's new tests run alone on the code before the change. Feature and bugfix: they must fail there. Maintenance and refactor: they must pass there. A ticket opts out with `## Test on base: skip — <reason>` (a decision, logged); `FACTORY_TEST_ON_BASE=0` turns it off. One extra test run per ticket with tests.
+- **A requirement map (D208):** the worker saves one line per requirement of its ticket (each `Covers` id, each line under `## Acceptance`) with `map.sh`: the test that proves it and the `file:line` that satisfies it. Self-check fails `map` on a requirement with no line, a test not in the change, or a line outside it; the reviewer's brief carries the map. `FACTORY_REQUIREMENT_MAP=0` turns the check off.
 - **Measured (no model):** `health.sh check` compares duplication, large files, deep nesting, debt markers and skipped tests to `.factory/health-baseline.json`. A mission may improve them, never make them worse. Your repo tool (`FACTORY_HEALTH_CMD`) must pass too. Pick its thresholds on **maximum complexity** and **duplicated-code share** first: of 41 deterministic quality metrics in a long-horizon benchmark (SlopCodeBench), those two were the ones that told good and bad code apart; most others barely moved. A justified exception: a human runs `scripts/factory/health.sh baseline` and commits it with the reason.
 - **Judged:** the code steward (fresh, on another family than the workers) reads the whole mission diff against `docs/agents/quality-bar.md`. Every `QB-` item gets evidence or a label, and every changed source file gets a three-sentence explanation. A file it can't explain fails the gate: a human wouldn't understand it either.
 
@@ -343,6 +344,7 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `/factory-deps <mission> "<what>"` | You made a dependency change by hand (install, upgrade, lockfile) and committed it; workers never install (D124). Reviewers count its files as delivered, and test-on-base skips a base older than it. |
 | `/factory-deliver <mission> <ticket> "<what>"` | A ticket that changes only paths reserved for people (CI, hooks, the factory) waits for you (`STEP: hand`): make the change, commit it, run this. The commit becomes the ticket's integration and goes to review; a failed review comes back to you, never to a worker (B3). |
 | `scripts/factory/self-check.sh <f>` | from a worker's worktree: the checks integration will run (workers run it themselves) |
+| `scripts/factory/map.sh <f>` | from a worker's worktree: save the requirement map self-check checks (D208) |
 | `scripts/factory/resolve.sh <f> <ticket> "<question>"` | would this question be auto-answered, and by which rule? |
 | `scripts/factory/health.sh baseline` | after setting `FACTORY_LINT_CMD`: records today's lint errors, so only new ones fail |
 
