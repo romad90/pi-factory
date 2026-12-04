@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { open, ENDS, LEASE, RETRY_DELAY, MAX_RETRIES } from "../scripts/scheduler/store.mjs";
+import { open, ENDS, STATES, LEASE, RETRY_DELAY, MAX_RETRIES } from "../scripts/scheduler/store.mjs";
 
 const lib = fileURLToPath(new URL("../scripts/scheduler/store.mjs", import.meta.url));
 const R = "o/p";
@@ -213,4 +213,67 @@ test("cost: a file made before the cap gets the column, and keeps its rows (D207
   assert.equal(s.spent(0), 0);
   assert.equal(s.runs(1)[0].cost, 0);
   s.close(); open(file).close();   // a second open changes nothing
+});
+
+// Every order of calls, not the orders someone thought of: a breadth-first walk
+// of the real store (two runners, one mission), with the rules checked after
+// each call. A broken rule prints a shortest sequence that breaks it.
+// ponytail: bounded at DEPTH, the states have no end (runs pile up). Losing a
+// lease four times takes 12 calls, so the retry limit is out of reach here; raise DEPTH to 13 to walk it (about 30 s).
+test("walk: the rules hold after every sequence of 9 calls", () => {
+  const DEPTH = 9, M = { repo: R, mission: "m" };
+  const A = {
+    "enqueue": (s, c) => s.enqueue(M, c.now),
+    "tick lease": (s, c) => { c.now += LEASE + 1; },
+    "tick retry": (s, c) => { c.now += RETRY_DELAY; },
+    "expire": (s, c) => s.expire(c.now),
+    "answer": (s, c) => s.answer(1, "go", c.now),
+    "rebuild: A has the run": (s, c) => s.rebuild([{ ...M, running: true }], "A", c.now),
+    "rebuild: B sees mr-open": (s, c) => s.rebuild([{ ...M, step: "mr-open" }], "B", c.now),
+    "rebuild: B sees closed": (s, c) => s.rebuild([{ ...M, step: "closed" }], "B", c.now),
+    "rebuild: B sees a human step": (s, c) => s.rebuild([{ ...M, step: "plan-review", human: true, next: "ok?" }], "B", c.now),
+  };
+  for (const w of ["passed", "failed", "closed"]) A[`pr ${w}`] = (s, c) => s.pr(1, w, c.now);
+  for (const r of ["A", "B"]) {
+    A[`take ${r}`] = (s, c) => s.take(r, [R], c.now);
+    for (const run of [1, 2]) {
+      A[`heartbeat ${r} run ${run}`] = (s, c) => s.heartbeat(run, r, null, c.now, 1);
+      for (const o of ["pr_open", "waiting", "paused", "failed"]) A[`complete ${r} run ${run} ${o}`] = (s, c) => s.complete(run, r, o, {}, c.now);
+    }
+  }
+  const replay = (path) => { const s = open(":memory:"), c = { now: 1000 }; for (const a of path) A[a](s, c); return [s, c]; };
+  // What the next calls can tell apart: no ids, and of time only before or after now.
+  const shape = (s, c) => JSON.stringify([
+    s.jobs().map((j) => [j.state, j.retries, j.not_before > c.now, j.origin, j.answer, j.step]),
+    s.jobs().flatMap((j) => s.runs(j.id).map((r) => [r.runner, r.ended === null ? r.lease_until < c.now : r.outcome])),
+  ]);
+  const broken = (was, s, a) => {
+    for (const j of s.jobs()) {
+      const open = s.runs(j.id).filter((r) => r.ended === null).length, from = was.find((b) => b.id === j.id)?.state;
+      if (!STATES.includes(j.state)) return `unknown state ${j.state}`;
+      if ((j.state === "running") !== (open === 1)) return `a ${j.state} job with ${open} open run(s)`;
+      if (j.retries > MAX_RETRIES && j.state !== "failed") return `${j.retries} retries and not failed`;
+      if (!from || from === j.state) continue;
+      if (from === "failed") return `a failed job became ${j.state}`;
+      // D209: a runner that still has the run takes a rebuilt job back, even one another runner saw closed.
+      if (from === "closed" && a !== "rebuild: A has the run") return `a closed job became ${j.state}`;
+      if (j.state === "running" && !/^(take|rebuild)/.test(a)) return `a job began to run on "${a}"`;
+    }
+  };
+  let frontier = [[]];
+  const seen = new Set([shape(...replay([]))]);
+  for (let d = 0; d < DEPTH; d++) {
+    const next = [];
+    for (const path of frontier) for (const a of Object.keys(A)) {
+      const [s, c] = replay(path), was = s.jobs();
+      A[a](s, c);
+      const bad = broken(was, s, a);
+      assert.equal(bad, undefined, `${bad}, after:\n  ${[...path, a].join("\n  ")}`);
+      const k = shape(s, c);
+      if (!seen.has(k)) { seen.add(k); next.push([...path, a]); }
+      s.close();
+    }
+    frontier = next;
+  }
+  assert.ok(seen.size > 500, `the walk saw ${seen.size} states: too few to mean anything`);
 });
