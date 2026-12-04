@@ -118,23 +118,55 @@ test("every way a run ends has a row, and every row a test above", () => {
   assert.deepEqual(Object.keys(ENDS).sort(), ["failed", "lost", "paused", "pr_open", "waiting"]);
 });
 
-test("rebuild: a lost file comes back with the same states, from what the runners find", () => {
+test("rebuild: a lost file comes back with the same states, from what the runners find (D209)", () => {
   const s = fresh();
   for (const m of ["waits", "open", "works"]) s.enqueue({ repo: R, mission: m }, 0);
-  s.complete(s.take("A", [R], 0).run, "A", "waiting", { step: "approve-tickets" }, 1);
+  s.complete(s.take("A", [R], 0).run, "A", "waiting", { step: "approve-tickets", question: "approve the tickets" }, 1);
   s.complete(s.take("A", [R], 0).run, "A", "pr_open", {}, 1);
-  s.complete(s.take("A", [R], 0).run, "A", "paused", {}, 1);
-  const before = s.jobs().map((j) => [j.mission, j.state, j.step]);
+  s.take("A", [R], 0);
+  const row = (j) => [j.mission, j.state, j.step, j.question], before = s.jobs().map(row);
   const found = [
-    { repo: R, mission: "waits", step: "approve-tickets", human: true },
+    { repo: R, mission: "waits", step: "approve-tickets", human: true, next: "approve the tickets" },
     { repo: R, mission: "open", step: "mr-open", human: false },
-    { repo: R, mission: "works", step: "build", human: false },
+    { repo: R, mission: "works", running: true },
   ];
   const again = fresh();
-  assert.deepEqual(again.rebuild(found, 9).map((j) => [j.mission, j.state, j.step]), before);
-  assert.equal(again.rebuild(found, 10).length, 3, "a second rebuild adds nothing");
-  const more = fresh().rebuild([{ repo: R, mission: "p", step: "paused", human: true }, { repo: R, mission: "c", step: "ci-failed", human: true }, { repo: R, mission: "d", step: "closed", human: false }], 0);
-  assert.deepEqual(more.map((j) => j.state), ["queued", "ci_failed", "closed"]);
+  assert.notEqual(again.id, s.id, "each file has its own name");
+  const kept = again.rebuild(found, "A", 9);
+  assert.deepEqual(again.jobs().map(row), before);
+  assert.deepEqual(kept.map((k) => [k.repo, k.mission]), [[R, "works"]]);
+  assert.equal(again.heartbeat(kept[0].run, "B", null, 10), false, "the run is runner A's");
+  assert.equal(again.heartbeat(kept[0].run, "A", null, 10), true, "and it goes on under its new id");
+  assert.deepEqual(again.rebuild(found, "A", 11), [], "a second report changes nothing");
+  assert.equal(again.jobs().length, 3); assert.equal(again.runs(again.jobs()[2].id).length, 1);
+});
+
+test("rebuild: nothing starts on its own, and only a rebuilt job that never ran is taken back (D209)", () => {
+  // A mission in progress that no runner has waits for a person's "go".
+  const s = fresh();
+  s.rebuild([{ repo: R, mission: "b", step: "build", human: false }, { repo: R, mission: "c", step: "ci-failed", human: true, next: "fix CI" }, { repo: R, mission: "d", step: "closed" }, { repo: R, mission: "e" }], "A", 0);
+  assert.deepEqual(s.jobs().map((j) => j.state), ["waiting", "ci_failed", "closed", "waiting"]);
+  assert.deepEqual(s.jobs().filter((j) => j.state === "waiting").map((j) => j.step), ["build", "unknown"]);
+  assert.match(s.jobs()[0].question, /Answer "go"/);
+  assert.equal(s.take("A", [R], 1), null, "a rebuild queues nothing");
+  s.answer(s.jobs()[0].id, "go", 2);
+  assert.equal(s.take("A", [R], 3).job.mission, "b");
+  // A job a person queued is not a runner's to take by a report.
+  const own = fresh(); own.enqueue({ repo: R, mission: "q" }, 0);
+  assert.deepEqual(own.rebuild([{ repo: R, mission: "q", running: true }], "A", 1), []);
+  assert.equal(own.jobs()[0].state, "queued");
+  // Runner B reported the mission first; runner A, which runs it, still keeps its run.
+  const two = fresh();
+  two.rebuild([{ repo: R, mission: "w", step: "build" }], "B", 0);
+  assert.equal(two.rebuild([{ repo: R, mission: "w", running: true }], "A", 1).length, 1);
+  assert.equal(two.jobs()[0].state, "running");
+  // Its lease ended: the run is lost, and no report takes it back.
+  two.expire(1 + LEASE + 1);
+  assert.deepEqual(two.rebuild([{ repo: R, mission: "w", running: true }], "A", LEASE + 3), []);
+  assert.equal(two.jobs()[0].state, "queued");
+  // The file's name stays with the file.
+  const file = join(mkdtempSync(join(tmpdir(), "store-")), "store.db"), a = open(file), id = a.id; a.close();
+  assert.equal(open(file).id, id);
 });
 
 test("two runners, 100 jobs, two processes: every job runs once", async () => {
