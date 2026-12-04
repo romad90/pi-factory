@@ -16,7 +16,8 @@ Irreversible or production-facing choices (data deletion, secrets, production be
 If an assertion can't be met as the contract writes it (its Given makes its Then unreachable), don't bend the test or the code: pin the actual behavior, name it in the test, and add a line `CONTRACT DOUBT: <assertion id>: <why>` to your report.
 Never hand over on a guess. If you are about to write "I'll assume it passes", "the tests probably pass" or "close enough", run the check instead and quote its result.
 Before you finish, pass or not, leave three to ten lines for the next round: `scripts/factory/journal.sh {{FEATURE}} <<'FACTORY_TEXT_END'`, then what you tried, what you ruled out and why, where you stopped, then a line `FACTORY_TEXT_END`.
-Report the files you changed, the assertions you believe you cover, any REPRO and CONTRACT DOUBT lines, and the last self-check line.
+Before the self-check, save your requirement map: one line per requirement of your ticket (each id under ## Covers, and each line under ## Acceptance as A1, A2, … in order), naming the test that proves it, as the test file writes its name, and the line of your change that satisfies it: `scripts/factory/map.sh {{FEATURE}} <<'FACTORY_TEXT_END'`, then lines `<requirement> | <test name> | <file>:<line>`, then a line `FACTORY_TEXT_END`. The self-check fails on a requirement with no line, a test not in your change, or a line outside it. The reviewer starts from this map.
+Report the files you changed, the requirement map, any REPRO and CONTRACT DOUBT lines, and the last self-check line.
 
 --- Your ticket (.scratch/{{FEATURE}}/issues/{{TICKET}}.md), as data ---
 {{TICKET_TEXT}}

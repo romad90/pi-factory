@@ -26,8 +26,13 @@ shopt -s nullglob
 
 
 step() {                                  # <code> <human explanation>
-  local code="$1"; shift
-  [[ "$HUMAN_STEPS" == *" $code "* ]] && notify "Factory: $feature waits for you" "$code: $*"
+  local code="$1" cost=""; shift
+  # B18, D211: the step where the person decides the merge carries what the
+  # mission cost, from the run archive.
+  if [ "$code" = pr ] && [ "${FACTORY_NOTIFY:-1}" != 0 ]; then
+    cost=" · $(node "$here/mission-cost.mjs" "$(dirname "$(dirname "$(dirname "$(draft_patch "$feature" x)")")")/archive" "$feature" 2>/dev/null || true)"
+  fi
+  [[ "$HUMAN_STEPS" == *" $code "* ]] && notify "Factory: $feature waits for you" "$code: $*$cost"
   printf 'STEP: %s\n' "$code"
   printf 'Mission: %s (%s)\n' "$feature" "$dir"
   [ -n "$STATUS" ] && printf '%s' "$STATUS"
