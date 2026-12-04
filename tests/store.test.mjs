@@ -204,6 +204,13 @@ test("cost: a run keeps the last cost its runner reported, and spent() sums the 
   assert.equal(s.spent(0), 2); assert.equal(s.spent(150), 0); assert.equal(s.spent(100), 2);
 });
 
+test("cost: take says what the job's earlier runs reported, so the next run reports only its own (#261)", () => {
+  const { s, t } = running();
+  assert.equal(t.spent, 0);
+  s.complete(t.run, "A", "paused", { cost: 0.93 }, 10);
+  assert.equal(s.take("B", [R], 10 + RETRY_DELAY).spent, 0.93);
+});
+
 test("cost: a file made before the cap gets the column, and keeps its rows (D207)", () => {
   const file = join(mkdtempSync(join(tmpdir(), "store-")), "store.db");
   const old = new DatabaseSync(file);

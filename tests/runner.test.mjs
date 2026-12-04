@@ -24,7 +24,8 @@ async function until(what, fn, ms = 15000) {
 //   ok-*    a pull request is open           ask-*   a step for a person, until human.sh ran
 //   pause-* exit 3                           bad-*   exit 2
 //   nap-*   one second, then a pull request  slow-*  one commit on the hidden ref, then a long sleep;
-//                                                    a run that finds the commit opens the pull request
+//                                                    a run that finds the commit opens the pull request.
+//                                                    The first costs 0.93; the mission costs 2.69 at its end
 const STUBS = {
   "run.sh": `m="$1"; echo "run: $m starts"
 case "$m" in
@@ -33,8 +34,8 @@ case "$m" in
   pause-*) echo "provider error 529"; exit 3 ;;
   bad-*) echo "boom: the script failed"; exit 2 ;;
   nap-*) sleep 1; echo mr-open > .step ;;
-  slow-*) if [ -f step1 ]; then echo mr-open > .step; exit 0; fi
-    echo build > .step; touch step1; git add step1; git commit -qm step1; git push -q origin "HEAD:refs/factory/$m"
+  slow-*) if [ -f step1 ]; then echo mr-open > .step; echo 2.69 > .cost; exit 0; fi
+    echo build > .step; echo 0.93 > .cost; touch step1; git add step1; git commit -qm step1; git push -q origin "HEAD:refs/factory/$m"
     set -m; sleep 120 & set +m; echo $! > .wave; wait ;;   # its own process group, as run.sh starts a wave
 esac`,
   "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; [ "$s" != approve ] || h=true
@@ -167,6 +168,7 @@ test("kill -9 of a runner: after the lease another runner takes the mission up f
   t.after(() => a.kill("SIGKILL"));
   const sha = (await until("the hidden ref", () => git(w.dirs.a, "ls-remote", "origin", "refs/factory/slow-two"))).split(/\s/)[0];
   const orphan = Number(readFileSync(join(w.dirs.a, ".git/pi-factory/runs/slow-two/runner.pid"), "utf8"));
+  await until("runner A to report what its wave cost", () => cp.store.runs(id)[0].cost === 0.93);
   a.kill("SIGKILL");
   await until("runner A to die", () => a.exitCode !== null || a.signalCode !== null);
   assert.ok(alive(orphan), "kill -9 of the runner leaves its run.sh working");
@@ -178,6 +180,9 @@ test("kill -9 of a runner: after the lease another runner takes the mission up f
   assert.equal(git(wt, "rev-parse", "HEAD"), sha, "runner B starts from what runner A pushed");
   assert.equal(git(wt, "rev-list", "--count", "origin/main..HEAD"), "1", "the step runner A finished is not done twice");
   assert.deepEqual(cp.store.runs(id).map((x) => [x.runner, x.outcome]), [["A", "lost"], ["B", "pr_open"]]);
+  // B's disk had no cost at its start (.cost is not in git) and its mission ends at 2.69, A's wave included:
+  // B reports 2.69 less the 0.93 A reported, so the runs sum to the mission's cost (#261).
+  assert.equal(cp.store.spent(0).toFixed(2), "2.69");
 
   // A runner that starts again on A's clone stops what the dead one left.
   await start(t, cp, w, { token: "token-a", clone: "a" });
