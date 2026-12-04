@@ -80,6 +80,20 @@ test("runner A's token on runner B's run is refused", async (t) => {
   assert.equal((await api("pw", "GET", "/api/jobs"))[1].jobs[0].state, "running", "B's run is untouched");
 });
 
+test("a store made again: a runner's report brings the missions back, and it keeps its run (D209)", async (t) => {
+  const { api } = await plane(t);
+  const missions = [{ repo: R, mission: "open", step: "mr-open" }, { repo: R, mission: "half", step: "build" }, { repo: R, mission: "works", running: true }];
+  assert.equal((await api("pw", "POST", "/api/runner/report", { missions }))[0], 403, "a person's token reports nothing");
+  assert.equal((await api("token-a", "POST", "/api/runner/report", {}))[0], 400);
+  assert.equal((await api("token-a", "POST", "/api/runner/report", { missions: [{ repo: R }] }))[0], 400);
+  const [status, kept] = await api("token-a", "POST", "/api/runner/report", { missions });
+  assert.equal(status, 200); assert.deepEqual(kept.runs.map((r) => r.mission), ["works"]);
+  assert.equal((await api("token-b", "POST", `/api/runner/runs/${kept.runs[0].run}/heartbeat`, {}))[0], 409);
+  assert.equal((await api("token-a", "POST", `/api/runner/runs/${kept.runs[0].run}/heartbeat`, {}))[0], 200);
+  assert.deepEqual((await api("pw", "GET", "/api/jobs"))[1].jobs.map((j) => [j.mission, j.state]), [["open", "pr_open"], ["half", "waiting"], ["works", "running"]]);
+  assert.equal((await api("token-a", "POST", "/api/runner/poll", { repos: [R] }))[0], 204, "nothing rebuilt is offered before a person says go");
+});
+
 test("a lease that ends: the job goes to another runner, and the first one is told to stop", async (t) => {
   const { api, clock, tick } = await plane(t);
   await api("pw", "POST", "/api/jobs", { repo: R, mission: "m" });

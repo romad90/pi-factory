@@ -21,6 +21,9 @@
 //            POST /api/runner/runs/<id>/heartbeat  {snapshot?, cost?}: 409 when the run is no longer its own
 //            POST /api/runner/runs/<id>/complete   {outcome, step?, question?, note?, cost?}
 //            cost: dollars this run has cost so far
+//            POST /api/runner/report            {missions}: what the runner finds on the forge, for a store
+//                                               that was lost (D209); the answer gives the runs it keeps
+// Every answer names the store in "x-factory-store": a runner that reads a new name reports.
 //   anyone   GET  /healthz
 import http from "node:http";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -98,6 +101,10 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
         const t = hold() ? null : store.take(me.runner, b.repos.map(String), now());
         return t ? [200, t] : [204, null];
       }
+      if (path === "/api/runner/report") {
+        if (!Array.isArray(b.missions) || b.missions.some((f) => typeof f?.repo !== "string" || !f.repo || typeof f.mission !== "string" || !f.mission)) throw bad(400, "missions is missing, or one has no repo or no mission");
+        return [200, { runs: store.rebuild(b.missions, me.runner, now()) }];
+      }
       if ((p = /^\/api\/runner\/runs\/(\d+)\/(heartbeat|complete)$/.exec(path))) {
         const id = Number(p[1]);
         if (p[2] === "heartbeat") {
@@ -118,7 +125,7 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
     route(req).then(([status, body]) => [status, body], (e) => [e.status || 500, { error: e.status ? e.message : "internal error" }])
       .then(([status, body]) => {
         if (status === 500) console.error("scheduler: internal error on", req.method, req.url);
-        res.writeHead(status, body ? { "content-type": "application/json" } : {});
+        res.writeHead(status, { "x-factory-store": store.id, ...(body ? { "content-type": "application/json" } : {}) });
         res.end(body ? JSON.stringify(body) : undefined);
       });
   });

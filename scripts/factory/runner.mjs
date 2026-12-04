@@ -5,6 +5,9 @@
 // commands.env, the factory's links, the dependencies, then run.sh. While
 // run.sh works it sends a heartbeat with the mission's snapshot; at the end it
 // reports how the run ended. It decides nothing about a mission: run.sh does.
+// When the control plane has a store this runner never talked to (its first
+// answer, or a store made again after a loss), the runner reports the missions
+// it finds on the forge and keeps the runs it has (D209).
 //
 // Usage, on a machine with the factory installed:
 //   factory runner [--slots N] [<project folder>...]     default: 3 slots, this folder
@@ -90,21 +93,30 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
     if (projects.some((x) => x.repo === p.repo)) throw new Error(`two folders are ${p.repo}: a runner serves one clone per repository`);
     projects.push(p);
   }
-  const live = new Map();   // run id → run.sh's pid
+  const mine = new Set();   // { id, repo, mission, pid }: this runner's runs, from the take to the report
   let free = slots, stopping = false, down = false;
+  let store = null, reporting = null;   // the store this runner last reported to, and a report in progress
 
   // null when the control plane did not answer: the caller tries again later.
-  const api = async (route, body) => {
+  const api = async (route, body, reports = true) => {
+    let r;
     try {
-      const r = await fetch(url + route, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      r = await fetch(url + route, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
       const json = await r.json().catch(() => null);
       if (r.status >= 500) throw new Error(`it answered ${r.status}`);
       if (down) { down = false; say("the control plane answers again"); }
-      return { status: r.status, body: json };
+      r = { status: r.status, body: json, store: r.headers.get("x-factory-store") };
     } catch (e) {
       if (!down) { down = true; say(`the control plane does not answer (${e.cause?.code || e.message}): the runs go on, and I keep trying`); }
       return null;
     }
+    // A store this runner has not reported to knows none of its runs: its "no" to
+    // a heartbeat is no reason to stop one. Until the report is in, it gave no answer.
+    if (reports && r.store && r.store !== store) {
+      reporting ??= report(r.store).finally(() => { reporting = null; });
+      if (!(await reporting) && mine.size) return null;
+    }
+    return r;
   };
 
   const pidFile = (p, mission) => path.join(p.common, "pi-factory/runs", mission, "runner.pid");
@@ -123,6 +135,40 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
   const snapshot = async (cwd, mission) => {
     try { return JSON.parse(await sh(cwd, "bash", [path.join(scripts, "status.sh"), mission, "--json"])).missions[0] ?? null; } catch { return null; }
   };
+
+  // D209: tells a store this runner never talked to what is on the forge, and
+  // keeps this runner's runs under the ids the store gives. False: try again.
+  // Nothing here changes a mission (D199): a fetch of objects, and reads.
+  // ponytail: with no worktree of the mission at the ref's commit on this disk,
+  // only its branch on origin says its pull request is open (mr.url is ignored
+  // by git): a merged mission whose branch was deleted comes back waiting. Ask
+  // the forge's API if that list grows.
+  async function report(name) {
+    const found = [];
+    try {
+      for (const p of projects) {
+        const tips = new Map(), open = new Set();
+        for (const line of (await git(p.top, "ls-remote", "origin", "refs/factory/*", "refs/heads/mission/*")).split("\n")) {
+          const [sha, ref = ""] = line.split(/\s+/), m = ref.replace(/^refs\/(factory|heads\/mission)\//, "");
+          if (!NAME.test(m)) continue;
+          if (ref.startsWith("refs/factory/")) tips.set(m, sha); else open.add(m);
+        }
+        for (const r of mine) if (r.repo === p.repo) tips.delete(r.mission);
+        for (const [m, sha] of tips) {
+          const wt = `${p.top}-${m}`;
+          const s = exists(wt) && (await git(wt, "rev-parse", "HEAD").catch(() => "")) === sha ? await snapshot(path.join(wt, p.prefix), m) : null;
+          found.push(s?.step ? { repo: p.repo, mission: m, step: s.step, human: !!s.human, next: s.next } : { repo: p.repo, mission: m, step: open.has(m) ? "mr-open" : undefined });
+        }
+      }
+    } catch (e) { say(`could not read the missions on origin for the control plane's new store (${why(e).split("\n").pop()}): I try again`); return false; }
+    const runs = [...mine];
+    const r = await api("/api/runner/report", { missions: [...found, ...runs.map((x) => ({ repo: x.repo, mission: x.mission, running: true }))] }, false);
+    if (r?.status !== 200 || r.store !== name) return false;
+    for (const t of r.body.runs) { const x = runs.find((y) => y.repo === t.repo && y.mission === t.mission); if (x) x.id = t.run; }
+    store = name;
+    say(`the control plane has a store I had not talked to: told it of ${found.length} mission(s) on origin, and kept ${r.body.runs.length} run(s) of ${runs.length} here`);
+    return true;
+  }
 
   // The mission's worktree, ready for run.sh; returns the project's folder in it.
   async function prepare(p, job) {
@@ -165,7 +211,13 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
     return cwd;
   }
 
-  async function mission(p, { run: id, job }) {
+  async function mission(p, { run, job }) {
+    // me.id changes when a store made again gives this run a new id (D209).
+    const me = { id: run, repo: p.repo, mission: job.mission };
+    mine.add(me);
+    try { await work(p, me, job); } finally { mine.delete(me); }
+  }
+  async function work(p, me, job) {
     let outcome, detail = {};
     try {
       if (!NAME.test(job.mission)) throw new Error(`"${job.mission}" is not a mission name (lowercase words and dashes)`);
@@ -183,18 +235,19 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       const child = spawn("bash", [path.join(scripts, "run.sh"), job.mission], { cwd, detached: true, stdio: ["ignore", log, log] });
       fs.closeSync(log);
       fs.writeFileSync(pidFile(p, job.mission), String(child.pid));
-      live.set(id, child.pid);
-      say(`run ${id}: ${p.repo} ${job.mission} in ${cwd}`);
+      me.pid = child.pid;
+      say(`run ${me.id}: ${p.repo} ${job.mission} in ${cwd}`);
       let lost = false, busy = false;
       const timer = setInterval(async () => {
         if (busy) return; busy = true;
         const now = await snapshot(cwd, job.mission);
-        const r = await api(`/api/runner/runs/${id}/heartbeat`, { snapshot: now, cost: cost(now) });
-        if (r?.status === 409 && !lost) { lost = true; say(`run ${id}: the control plane gave ${job.mission} to another run; stopping this one`); stopRun(child.pid); }
+        const id = me.id, r = await api(`/api/runner/runs/${id}/heartbeat`, { snapshot: now, cost: cost(now) });
+        // A "no" to the old id of a run the new store just took back is not a "no".
+        if (r?.status === 409 && me.id === id && !lost) { lost = true; say(`run ${id}: the control plane gave ${job.mission} to another run; stopping this one`); stopRun(child.pid); }
         busy = false;
       }, beat * 1000);
       const code = await new Promise((done) => { child.on("error", () => done(2)); child.on("exit", (c) => done(c ?? 2)); });
-      clearInterval(timer); live.delete(id); fs.rmSync(pidFile(p, job.mission), { force: true });
+      clearInterval(timer); me.pid = undefined; fs.rmSync(pidFile(p, job.mission), { force: true });
       if (lost || stopping) return;      // not this runner's run any more: nothing to report
       const tail = fs.readFileSync(logFile, "utf8").slice(from).trim().slice(-NOTE);
       const s = await snapshot(cwd, job.mission);
@@ -212,7 +265,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
     }
     // The control plane may be away: the report waits for it, the run is over either way.
     for (;;) {
-      const r = await api(`/api/runner/runs/${id}/complete`, { outcome, ...detail });
+      const id = me.id, r = await api(`/api/runner/runs/${id}/complete`, { outcome, ...detail });
+      if (r && me.id !== id) continue;   // the store was made again meanwhile: report under the new id
       if (r) { say(`run ${id}: ${job.mission} ${r.status === 200 ? `ended ${outcome}` : `ended ${outcome}, and the control plane refused the report (${r.body?.error || r.status})`}`); return; }
       if (stopping) return;
       await sleep(poll * 1000);
@@ -237,7 +291,7 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
   return {
     done: loop,
     // Stops every run and reports nothing: each lease ends, and the job is offered again.
-    stop() { stopping = true; for (const pid of live.values()) stopRun(pid); },
+    stop() { stopping = true; for (const r of mine) if (r.pid) stopRun(r.pid); },
   };
 }
 

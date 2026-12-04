@@ -1,13 +1,14 @@
 // The scheduler's store (P47 stage 1, D203): jobs, runs and leases in one
 // SQLite file. It says who runs what now; it is not the record. A mission's
 // decisions, verdicts and costs stay in its folder, in git. When this file is
-// lost, rebuild() makes it again from what the runners find on the forge.
+// lost, rebuild() makes it again from what the runners find on the forge (D209).
 //
 // No HTTP here and no clock: every call takes `now` (seconds), so a test can
 // move time. The control plane (#248) is the only process that opens the file.
 //
 // Needs Node 22.13 or newer (node:sqlite), which the control plane's image pins.
 import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
 
 export const LEASE = 600;        // seconds a run lives without a heartbeat (machinist: 10 minutes)
 export const RETRY_DELAY = 300;  // seconds before a paused job is offered again
@@ -34,7 +35,8 @@ create table if not exists runs (
   id integer primary key, job_id integer not null references jobs(id), runner text not null,
   started integer not null, lease_until integer not null, heartbeat integer not null,
   snapshot text, ended integer, outcome text, cost real not null default 0);
-create index if not exists runs_live on runs(lease_until) where ended is null;`;
+create index if not exists runs_live on runs(lease_until) where ended is null;
+create table if not exists meta (store text not null);`;
 
 export function open(file) {
   const db = new DatabaseSync(file);
@@ -43,6 +45,9 @@ export function open(file) {
   // A file made before the spend cap (D207) has no cost column.
   if (!db.prepare("pragma table_info(runs)").all().some((c) => c.name === "cost")) db.exec("alter table runs add column cost real not null default 0");
   const q = (sql) => db.prepare(sql);
+  // The file's own name, made once: a runner that reads another one knows the store was lost (D209).
+  if (!q("select store from meta").get()) q("insert into meta (store) values (?)").run(randomUUID());
+  const id = q("select store from meta").get().store;
   // Every change runs in one write transaction: a second process waits its turn.
   const tx = (fn) => {
     db.exec("begin immediate");
@@ -67,6 +72,7 @@ export function open(file) {
 
   return {
     close: () => db.close(),
+    id,
     job,
     jobs: () => q("select * from jobs order by id").all(),
     runs: (jobId) => q("select * from runs where job_id = ? order by id").all(jobId),
@@ -138,18 +144,38 @@ export function open(file) {
       });
     },
 
-    // The file was lost. Runners report each mission they find on the forge
-    // (refs/factory/*, D202) with the step next.sh gives. No run survives: a
-    // runner still on a mission learns it at its next heartbeat and stops.
-    // ponytail: a job that had failed comes back queued, with its retries at 0.
-    rebuild(found, now) {
-      for (const f of found) {
-        const { job: j, created } = this.enqueue({ repo: f.repo, mission: f.mission, origin: "rebuild" }, now);
-        if (!created) continue;
-        const state = f.step === "closed" ? "closed" : f.step === "ci-failed" ? "ci_failed" : f.step === "mr-open" ? "pr_open" : f.human && f.step !== "paused" ? "waiting" : "queued";
-        q("update jobs set state = ?, step = ? where id = ?").run(state, state === "waiting" ? f.step : null, j.id);
-      }
-      return this.jobs();
+    // The file was lost (D209). A runner reports each mission it finds on the
+    // forge (refs/factory/*, D202): { repo, mission, step, human, next }, or
+    // { repo, mission, running: true } for a run it still has. A mission the
+    // store does not know becomes a job; a job the store has is left as it is.
+    // A run the runner still has goes on under a new id: the answer gives it,
+    // as { repo, mission, run }. Only a rebuilt job that never ran is taken
+    // back this way, so a runner whose lease ended cannot take its run back.
+    // A mission in progress that no runner has comes back waiting, not queued:
+    // the forge cannot tell a queued mission from one a person gave up, and a
+    // rebuild must not start spending on its own.
+    // ponytail: the cost of the runs before the loss is gone, so the day's cap (D207) starts from 0.
+    rebuild(found, runner, now) {
+      return tx(() => {
+        const taken = [];
+        for (const f of found) {
+          const key = `${f.repo}#${f.mission}`;
+          let j = q("select * from jobs where key = ?").get(key);
+          if (!j) {
+            const state = f.running ? "running" : f.step === "closed" ? "closed" : f.step === "ci-failed" ? "ci_failed" : f.step === "mr-open" ? "pr_open" : "waiting";
+            const question = state !== "waiting" ? null : f.human && f.next ? f.next
+              : 'this store did not know the mission. No runner has it, and the forge does not say whether it was queued or given up. Answer "go" to run it on';
+            const r = q("insert into jobs (key, repo, mission, origin, state, step, question, created, updated) values (?, ?, ?, 'rebuild', ?, ?, ?, ?, ?)")
+              .run(key, f.repo, f.mission, state, state === "waiting" ? f.step ?? "unknown" : null, question, now, now);
+            j = job(Number(r.lastInsertRowid));
+          }
+          if (!f.running || j.origin !== "rebuild" || q("select 1 from runs where job_id = ?").get(j.id)) continue;
+          q("update jobs set state = 'running', step = null, question = null, updated = ? where id = ?").run(now, j.id);
+          const r = q("insert into runs (job_id, runner, started, lease_until, heartbeat) values (?, ?, ?, ?, ?)").run(j.id, runner, now, now + LEASE, now);
+          taken.push({ repo: f.repo, mission: f.mission, run: Number(r.lastInsertRowid) });
+        }
+        return taken;
+      });
     },
   };
 }

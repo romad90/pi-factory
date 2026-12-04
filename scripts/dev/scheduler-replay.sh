@@ -36,9 +36,12 @@ echo $! >"$out/runner.pid"
 for spec in "$@"; do (spec="$(cd "$(dirname "$spec")" && pwd)/$(basename "$spec")"; cd "$clone" && bash "$root/scripts/factory/factory.sh" enqueue "$spec"); done
 
 # One sample: "<running> <open> <waiting>", open being the jobs not yet at a pull request or a failure.
+# Only this replay's missions: a new store also learns the project's older ones from the runner (D209).
+# A job the store does not list is open too: a store made again is empty until the runner reports.
+names=(); for spec in "$@"; do names+=("$(basename "$spec" .md)"); done
 sample() {
   curl -fs -H "authorization: Bearer $FACTORY_SCHEDULER_PASSWORD" "$FACTORY_SCHEDULER_URL/api/jobs" |
-    node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{const j=JSON.parse(s).jobs,n=(...st)=>j.filter((x)=>st.includes(x.state)).length;console.log(n("running"),n("queued","running","waiting"),n("waiting"))})'
+    node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{const mine=process.argv.slice(1),j=JSON.parse(s).jobs.filter((x)=>mine.includes(x.mission)),n=(...st)=>j.filter((x)=>st.includes(x.state)).length;console.log(n("running"),mine.length-n("pr_open","ci_failed","failed","closed"),n("waiting"))})' "${names[@]}"
 }
 start="$(date +%s)"; most=0; waits=0; was=0
 printf 'time\trunning\topen\twaiting\n' >"$out/samples.tsv"
@@ -54,7 +57,7 @@ while :; do
 done
 
 (cd "$clone" && bash "$root/scripts/factory/factory.sh" jobs) | tee "$out/jobs.txt"
-prs="$(grep -c '  pr_open  ' "$out/jobs.txt" || true)"
+prs=0; for m in "${names[@]}"; do if grep -q "  pr_open  .*  $m\$" "$out/jobs.txt"; then prs=$((prs + 1)); fi; done
 cost="$(node -e 'import(process.argv[1]).then(({open})=>console.log(open(process.argv[2]).spent(0).toFixed(2)))' "$root/scripts/scheduler/store.mjs" "$out/store.db")"
 echo "replay: $prs of $# jobs at an open pull request; at most $most ran at once ($slots slots); $(( ($(date +%s) - start + 30) / 60 )) minutes; \$$cost; a job waited for a person $waits time(s)"
 echo "replay: store and logs in $out"
