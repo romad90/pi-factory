@@ -148,7 +148,7 @@ if check_lint && run_check tests "$FACTORY_TEST_CMD" \
   git commit -q --author="$FACTORY_AUTHOR" -m "${FACTORY_COMMIT_TYPE:-$type}($feature): $ticket" \
     -m "Integrated by the factory after lint and tests passed." -m "Factory-Script: integrate" -- . ":(exclude)${FACTORY_DIR}"
   git rev-parse HEAD > "$dir/state/$ticket.integrated"
-  # D208: the worker's requirement map goes to the reviewer with the mission.
+  # D210: the worker's requirement map goes to the reviewer with the mission.
   if [ -s "$(draft_patch "$feature" "$ticket").map" ]; then
     mkdir -p "$dir/maps"; mv "$(draft_patch "$feature" "$ticket").map" "$dir/maps/$ticket.tsv"
   fi

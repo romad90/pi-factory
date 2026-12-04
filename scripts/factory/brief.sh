@@ -163,7 +163,7 @@ if [[ "$text" == *"{{TICKET_DIFF}}"* ]]; then
   td+=" Fixed point for the code-review skill: $tb."
   text="${text//"{{TICKET_DIFF}}"/"$td"}"
 fi
-# B17, D208: the worker's requirement map, which self-check checked mechanically.
+# B17, D210: the worker's requirement map, which self-check checked mechanically.
 if [[ "$text" == *"{{REQUIREMENT_MAP}}"* ]]; then
   mf="$(mission_dir "$feature")/maps/$ticket.tsv"; rm_text=""
   if [ -s "$mf" ]; then

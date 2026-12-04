@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The worker's requirement map (B17, D208): one line per requirement its
+# The worker's requirement map (B17, D210): one line per requirement its
 # ticket lists, each id under ## Covers and each line under ## Acceptance
 # (A1, A2, … in order), with the test that proves it and the line of the
 # change that satisfies it. Run from the worker's worktree; the map goes next

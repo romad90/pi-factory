@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The worker's requirement map, checked before its self-check passes (B17, D208).
+// The worker's requirement map, checked before its self-check passes (B17, D210).
 // One line per requirement of the ticket: each id under ## Covers, and each
 // numbered or bulleted line under ## Acceptance (A1, A2, … in order):
 //

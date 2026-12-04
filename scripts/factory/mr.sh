@@ -30,7 +30,7 @@
 #      ~/.pi-factory/gitlab-token (mode 600; FACTORY_GITLAB_TOKEN_FILE)
 #      The MR is set to squash, and the description ends with "Also in this MR":
 #      commits that aren't the mission's work, and how many files are its record.
-# Every description ends with "Cost" (D209): the mission's cost from the run
+# Every description ends with "Cost" (D211): the mission's cost from the run
 #      archive, the role that cost most, and the multiple of the project's median.
 #   3. push options (title and target set); the description is printed to paste
 # Run it again after editing pr.md: an open MR for the branch gets the new body.
@@ -163,7 +163,7 @@ also_in_mr() {
   printf '\nMerge with **squash**%s: `%s` gets one commit; the detailed history stays here.\n' "$([ -n "$github" ] || echo ' (set on this MR)')" "$target"
 }
 also_in_mr >> "$desc" || true
-# B18, D209: what the mission cost, where the person decides the merge: the
+# B18, D211: what the mission cost, where the person decides the merge: the
 # total, the role that cost most, the multiple of this project's median, and
 # above 2x the median the run that cost most. From the run archive.
 cost_root="$(dirname "$(dirname "$(dirname "$(draft_patch "$feature" x)")")")/archive"

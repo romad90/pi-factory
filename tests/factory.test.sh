@@ -691,7 +691,7 @@ printf '{"repoRoot":"%s","worktreePath":"%s","index":0}' "$(git rev-parse --show
   || fail "dependency link" "$(ls -la "$wt_project"; cat "$work/hook.json")"
 # D66: the worker runs integration's checks itself before handing over.
 # The demo change has no test file to map (its test command only checks a
-# file exists); the requirement map has its own checks below (D208).
+# file exists); the requirement map has its own checks below (D210).
 sc() { (cd "$wt_project" && FACTORY_REQUIREMENT_MAP=0 bash scripts/factory/self-check.sh demo) > "$work/sc.log" 2>&1; }
 # E37 (F5): a project that ignores *.env never commits .factory/commands.env,
 # so worker worktrees had none, and self-check passed without lint or tests.
@@ -1130,7 +1130,7 @@ steward_verdict src/tools/hello.js src/tools/count.js
 bash scripts/factory/collect.sh demo >/dev/null
 grep -q '^\*\*Model:\*\* gw/judge-1 (configured for factory-code-steward)' $m/verdicts/health.md && t "steward verdict recorded with the configured model" || fail "steward model"
 expect_step pr "G5 passed"
-# B18, D209: the notification where the person decides the merge carries the mission's cost.
+# B18, D211: the notification where the person decides the merge carries the mission's cost.
 FACTORY_NOTIFY=1 FACTORY_NOTIFY_CMD='printf "%s" "$FACTORY_MESSAGE" > "$NOTE_OUT"' NOTE_OUT="$work/note.txt" bash scripts/factory/next.sh demo >/dev/null 2>&1 || true
 grep -q '^pr: .* · cost' "$work/note.txt" && t "the pr notification states the mission's cost (B18)" || fail "pr notification cost" "$(cat "$work/note.txt" 2>&1)"
 # F7: a mission whose MR is open, or that was closed without one, no longer
@@ -2062,7 +2062,7 @@ out="$(FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/dat
 rm "$work/bin/gh"
 # B18 (run archive, 2026-12-02: 26 missions, median $4.28; one at $28.70, 6.7x,
 # its contract author $23.37): the PR and the merge notification say what the
-# mission cost, the role that cost most, and the multiple of the median (D209).
+# mission cost, the role that cost most, and the multiple of the median (D211).
 cost_root="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/archive"
 mv "$cost_root" "$work/archive.keep"
 cost_run() {   # <mission> <run dir> <agent> <cost> [turns] [cacheRead]
@@ -2210,8 +2210,8 @@ git reset -q --hard "$tob0"
 # operation and the change had one test for all; the worker had it in its
 # brief). The worker hands over a requirement map, and self-check checks it
 # before PASS: every requirement has a line, every test is in the change,
-# every file:line is inside it (D208).
-echo "Requirement map (D208)"
+# every file:line is inside it (D210).
+echo "Requirement map (D210)"
 rm0="$(git rev-parse HEAD)"
 printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD='"'"'for f in tests/rm/*.check; do [ -e "$f" ] || continue; sh "$f" || exit 1; done'"'"'\nFACTORY_TEST_ON_BASE=0\n' > .factory/commands.env
 mkdir -p .scratch/rm/issues

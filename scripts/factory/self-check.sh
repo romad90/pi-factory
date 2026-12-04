@@ -10,7 +10,7 @@
 #   1b. the new tests against the code before the change (D96);
 #   2. lint, failing only on errors new against the baseline (D62);
 #   3. tests; 4. the extra check (.factory/commands.env);
-#   5. the requirement map (D208): one line per requirement of the ticket,
+#   5. the requirement map (D210): one line per requirement of the ticket,
 #      its test in the change and its line inside the change
 #      (FACTORY_REQUIREMENT_MAP=0 turns it off).
 # Changes nothing: the change is read through a temporary index.
@@ -91,7 +91,7 @@ for check in tests extra; do
   bash -c "$cmd" > "$tmp/$check.out" 2>&1 || fail "$check" "$tmp/$check.out"
 done
 
-# 5. The requirement map (B17, D208): each requirement the ticket lists has a
+# 5. The requirement map (B17, D210): each requirement the ticket lists has a
 #    line, its test is in the change and passed in the run above, its
 #    file:line is inside the change. The reviewer's brief carries the map.
 mapped=""
