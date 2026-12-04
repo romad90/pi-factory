@@ -184,6 +184,45 @@ test("kill -9 of a runner: after the lease another runner takes the mission up f
   await until("the orphan run.sh to be stopped", () => !alive(orphan));
 });
 
+test("the store is lost with three missions in three states: the same states come back, and the run in progress goes on (D209)", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const open = queue(cp, w, "ok-one"), asks = queue(cp, w, "ask-two");
+  queue(cp, w, "slow-three");
+  await start(t, cp, w, { slots: 3 });
+  await state(cp, open, "pr_open"); await state(cp, asks, "waiting");
+  await until("the hidden ref", () => git(w.dirs.a, "ls-remote", "origin", "refs/factory/slow-three"));
+  // run.sh pushes the hidden ref after each step; the stand-in does it for slow-* only.
+  for (const m of ["ok-one", "ask-two"]) git(`${w.dirs.a}-${m}`, "push", "-q", "origin", `HEAD:refs/factory/${m}`);
+  const pid = Number(readFileSync(join(w.dirs.a, ".git/pi-factory/runs/slow-three/runner.pid"), "utf8"));
+  const rows = (s) => s.jobs().map((j) => [j.mission, j.state, j.step, j.question]).sort();
+  const before = rows(cp.store);
+  await cp.close();
+  const back = await plane(t, { port: cp.port, clock: cp.clock });   // the same address, a new file
+  await until("the three jobs", () => back.store.jobs().length === 3);
+  assert.deepEqual(rows(back.store), before);
+  const job = (m) => back.store.jobs().find((j) => j.mission === m);
+  await until("a heartbeat on the run the runner kept", () => back.store.runs(job("slow-three").id)[0]?.snapshot);
+  assert.ok(alive(pid), "run.sh was not stopped");
+  // A person's answer and the end of the run both reach the new store.
+  back.store.answer(job("ask-two").id, "approve tickets", back.clock.now);
+  await state(back, job("ask-two").id, "pr_open");
+  process.kill(Number(readFileSync(`${w.dirs.a}-slow-three/.wave`, "utf8")));
+  await state(back, job("slow-three").id, "failed");
+  assert.deepEqual(back.store.runs(job("slow-three").id).map((r) => r.outcome), ["failed"], "the run reported its own end, under its new id");
+});
+
+test("a store made again and a runner with an empty disk: a branch on origin is an open pull request, any other mission waits for a person", async (t) => {
+  const w = world(t, ["a", "b"]), cp = await plane(t);
+  git(w.dirs.a, "push", "-q", "origin", "HEAD:refs/factory/done-one", "HEAD:refs/heads/mission/done-one", "HEAD:refs/factory/half-two", "HEAD:refs/factory/Not_A_Name");
+  await start(t, cp, w, { token: "token-b", clone: "b" });
+  const jobs = await until("the two jobs", () => { const j = cp.store.jobs(); return j.length === 2 && j; });
+  assert.deepEqual(jobs.map((j) => [j.mission, j.state, j.origin]), [["done-one", "pr_open", "rebuild"], ["half-two", "waiting", "rebuild"]]);
+  assert.match(jobs[1].question, /Answer "go"/);
+  await new Promise((r) => setTimeout(r, 300));   // several polls later
+  assert.equal(cp.store.runs(jobs[1].id).length, 0, "nothing runs before a person says go");
+  assert.ok(!existsSync(`${w.dirs.b}-half-two`), "and looking made no worktree");
+});
+
 test("origin does not answer: the job is queued again for later, not failed", async (t) => {
   const w = world(t), cp = await plane(t);
   renameSync(join(w.tmp, "origin.git"), join(w.tmp, "gone.git"));
