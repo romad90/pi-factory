@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// The worker's requirement map, checked before its self-check passes (B17, D210).
+// One line per requirement of the ticket: each id under ## Covers, and each
+// numbered or bulleted line under ## Acceptance (A1, A2, … in order):
+//
+//   <requirement> | <test name> | <file>:<line>
+//
+// A line holds when the cited test is in the change (an added line names it),
+// the run self-check just made doesn't report it failing, and <file>:<line>
+// falls inside a hunk of the change. Whether the test really proves the
+// requirement is the reviewer's first question; this only checks the map.
+//
+// Usage: node requirement-map.mjs --ticket <issues/NN.md> --patch <change.patch>
+//          --map <file> [--ids "VAL-A-001 VAL-A-002"] [--tests-out <log>] [--how "<command>"]
+// Prints the problems, one per line, and exits 1; exits 0 with one line otherwise.
+import { readFileSync, existsSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] ?? "" : ""; };
+const read = (f) => (f && existsSync(f) ? readFileSync(f, "utf8") : "");
+
+// The numbered or bulleted lines under "## Acceptance", in order.
+export function acceptance(ticket) {
+  const out = []; let inside = false;
+  for (const line of ticket.split("\n")) {
+    if (/^## /.test(line)) { inside = /^## Acceptance\b/i.test(line); continue; }
+    if (!inside) continue;
+    const m = line.match(/^(?:[-*]|\d+[.)])\s+(.+)/);
+    if (m) out.push(m[1].trim());
+  }
+  return out;
+}
+
+// Per file of the change: the new-side line ranges of its hunks, and its added text.
+export function changeOf(patch) {
+  const files = new Map(); let cur = null, line = 0, inHunk = false;
+  for (const l of patch.split("\n")) {
+    if (l.startsWith("diff --git ")) { cur = null; inHunk = false; continue; }
+    if (!inHunk && l.startsWith("+++ ")) {
+      const p = l.slice(4).replace(/^b\//, "").replace(/\t.*$/, "");
+      cur = p === "/dev/null" ? null : (files.get(p) ?? { hunks: [], added: [] });
+      if (cur) files.set(p, cur);
+      continue;
+    }
+    const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (h) { inHunk = true; line = Number(h[1]); if (cur) cur.hunks.push([line, line + Math.max(Number(h[2] ?? 1), 1) - 1]); continue; }
+    if (!inHunk || !cur) continue;
+    if (l.startsWith("+")) { cur.added.push(l.slice(1)); line++; }
+    else if (l.startsWith(" ")) line++;
+  }
+  return files;
+}
+
+export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = "" }) {
+  const accept = acceptance(ticket);
+  const reqs = [...ids.map((id) => ({ id, label: id })), ...accept.map((text, i) => ({ id: `A${i + 1}`, label: `A${i + 1} (${text.slice(0, 80)})` }))];
+  if (!reqs.length) return { reqs, problems: [] };
+  const files = changeOf(patch);
+  const added = [...files.values()].flatMap((f) => f.added).join("\n");
+  const failing = testsOut.split("\n").filter((l) => /\bnot ok\b|✗|✖|\bFAIL\b|\bfailing\b/i.test(l));
+  const lines = map.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.includes("|"))
+    .map((l) => l.split("|").map((x) => x.trim().replace(/^`|`$/g, "")));
+  const problems = [];
+  if (!map.trim()) problems.push(`no requirement map: ${reqs.length} requirement(s) need one line each (${reqs.map((r) => r.label).join(", ")})`);
+  for (const r of reqs) {
+    const mine = lines.filter((f) => (f[0].match(/^[A-Za-z0-9-]+/) || [""])[0].toUpperCase() === r.id.toUpperCase());
+    if (!mine.length) { if (map.trim()) problems.push(`${r.label}: no line in the map`); continue; }
+    for (const [, test = "", where = ""] of mine) {
+      if (!test) { problems.push(`${r.label}: no test named`); continue; }
+      if (!added.includes(test)) problems.push(`${r.label}: test "${test}" is not in the change (no added line names it)`);
+      else if (failing.some((l) => l.includes(test))) problems.push(`${r.label}: test "${test}" fails in this self-check's run`);
+      const m = where.match(/^(.+?):(\d+)(?:-\d+)?$/);
+      if (!m) { problems.push(`${r.label}: "${where}" is not <file>:<line>`); continue; }
+      const f = files.get(m[1].replace(/^\.\//, ""));
+      if (!f) problems.push(`${r.label}: ${m[1]} is not in the change`);
+      else if (!f.hunks.some(([a, b]) => Number(m[2]) >= a && Number(m[2]) <= b)) problems.push(`${r.label}: ${where} is outside the change (its hunks: ${f.hunks.map(([a, b]) => `${a}-${b}`).join(", ")})`);
+    }
+  }
+  return { reqs, problems };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const ids = opt("--ids").split(/[\s,]+/).filter((x) => x && x !== "enabler");
+  const { reqs, problems } = check({ ids, ticket: read(opt("--ticket")), patch: read(opt("--patch")), map: read(opt("--map")), testsOut: read(opt("--tests-out")) });
+  if (problems.length) {
+    for (const p of problems) console.log(p);
+    console.log(`One line per requirement: <requirement> | <test name> | <file>:<line>${opt("--how") ? `, saved with ${opt("--how")}` : ""}.`);
+    process.exit(1);
+  }
+  console.log(reqs.length ? `requirement map: ${reqs.length} requirement(s), each with a test and a line in the change` : "requirement map: the ticket lists no requirement");
+}
