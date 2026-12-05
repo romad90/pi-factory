@@ -1,6 +1,6 @@
 # P39. An issue's text is data: the spec lines that act are a person's
 
-**Status:** draft, do first (before any trigger) · **Effort:** S · **Depends on:** D68, D141, P40's snapshot
+**Status:** points 1 and 4 built (D213, D214); points 2 and 3 wait for a build that starts from an issue · **Effort:** S · **Depends on:** D68, D141, P40's snapshot
 
 ## Problem
 

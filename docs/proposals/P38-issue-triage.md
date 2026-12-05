@@ -1,6 +1,6 @@
 # P38. Triage before a spec: reproduce the issue on today's master, then say what kind of job it is
 
-**Status:** draft, do first · **Effort:** S (a brief and a verdict format on the investigation lane) · **Depends on:** the investigation lane (D99), P37
+**Status:** built as D213 (the lane, the class, the probe in the record); the 16-issue test is not run · **Effort:** S (a brief and a verdict format on the investigation lane) · **Depends on:** the investigation lane (D99), P37
 
 ## Problem
 
