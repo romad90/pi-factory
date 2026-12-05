@@ -75,7 +75,7 @@ The audit report is input for the spec, not a replacement for it: the contract a
 ## 3. Once per laptop
 
 ```bash
-pi install npm:pi-subagents@0.87.0       # remove @tintinweb/pi-subagents if present
+pi install npm:pi-subagents@0.90.0       # remove @tintinweb/pi-subagents if present
 scripts/factory/install-pi-config.sh     # worktree hook (hides instrument/), concurrency
 ```
 
