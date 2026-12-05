@@ -2994,6 +2994,23 @@ sed -i.bak 's/^\*\*Intent:\*\* exploration/**Intent:** bugfix/' .scratch/tri/spe
 [ "$(tstep)" = "STEP: blocked" ] && grep -q 'this mission is a triage' <<<"$(bash scripts/factory/next.sh tri)" && [ ! -e "$work/pwned" ] \
   && t "a spec that builds beside an issue's text is blocked, and no line of the issue ran" || fail "triage never builds" "$(bash scripts/factory/next.sh tri 2>&1)"
 rm -rf .scratch/tri; git add -A .scratch; git commit -qm "test: triage done" >/dev/null 2>&1 || true
+# A wave's cost is recorded when the wave ends: a triage never reaches collect.sh or integrate.sh.
+mkdir -p .scratch/trirun "$work/usage/tri"
+printf '# Triage\n**Intent:** exploration\n\nDoes the issue in issue.md happen on this code?\n' > .scratch/trirun/spec.md
+printf '# Issue 8\n\n````\nit breaks\n````\n' > .scratch/trirun/issue.md
+git add .scratch/trirun; git commit -qm "test: triage run"
+cat > "$work/bin/faketriage" <<EOF
+#!/usr/bin/env bash
+m=.scratch/trirun; mkdir -p \$m/probes; echo 'process.exit(0)' > \$m/probes/p.js
+printf '# Investigation: trirun\n\n## Conclusion\n**Cause:** fixed since.\n**Class:** already-fixed\n**Probe:** .scratch/trirun/probes/p.js\n' > \$m/investigation.md
+printf '{"model":"gw/maker-1","usage":{"input":1000,"output":100,"cost":0.42,"turns":3},"durationMs":30000,"cwd":"%s"}' "\$(git rev-parse --show-toplevel)" > "$work/usage/tri/t1tri_factory-investigator_meta.json"
+echo '{}'
+EOF
+chmod +x "$work/bin/faketriage"
+out="$(FACTORY_USAGE_DIRS="$work/usage" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/faketriage" bash scripts/factory/run.sh trirun --no-preflight 2>&1)" || true
+grep -q 'WAITING: human (approve-conclusion)' <<<"$out" && grep -q t1tri .scratch/trirun/usage.tsv 2>/dev/null \
+  && t "run.sh takes a triage to its class in one wave, and the wave's cost is in the record before any build (D85)" || fail "triage run and its cost" "$out"$'\n'"$(cat .scratch/trirun/usage.tsv 2>&1)"
+rm -rf .scratch/trirun; git add -A .scratch; git commit -qm "test: triage run done" >/dev/null 2>&1 || true
 
 echo "Install once (D92)"
 mkdir -p "$PI_CODING_AGENT_DIR"
