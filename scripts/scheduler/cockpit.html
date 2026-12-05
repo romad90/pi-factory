@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-factory: jobs</title>
+<!-- The scheduler's cockpit (P47 stage 2, D215): every job of every repository,
+     and the answer to a job that waits for a person. The control plane serves
+     this file as it is. Every text from a job is shown as text, never as HTML:
+     an issue's words and a model's words are data. -->
+<style>
+  :root { color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif; }
+  body { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  [hidden] { display: none !important; }
+  header { display: flex; gap: 1rem; align-items: baseline; }
+  h1 { font-size: 1.2rem; margin: 0 auto 0 0; }
+  #hold, #err, .failed { color: #b3261e; }
+  section { border: 1px solid #8884; border-radius: 6px; padding: .6rem .8rem; margin: .6rem 0; }
+  section.waiting { border-color: #b26a00; border-width: 2px; }
+  .line { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+  .state { font-weight: 600; }
+  .dim { opacity: .7; }
+  pre, .question { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre { background: #8881; padding: .6rem; border-radius: 4px; max-height: 30rem; overflow: auto; }
+  form { display: flex; gap: .5rem; margin-top: .5rem; }
+  input { flex: 1; font: inherit; padding: .3rem .5rem; }
+  button { font: inherit; padding: .3rem .8rem; }
+</style>
+</head>
+<body>
+<header><h1>Jobs</h1><span id="when" class="dim"></span><button id="out" hidden>Log out</button></header>
+<p id="hold" role="status"></p>
+<form id="login" hidden>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <button>Log in</button>
+</form>
+<p id="err" role="alert"></p>
+<main id="jobs"></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const api = async (method, path, body) => {
+  const r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
+  const json = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== "/login") { show(false); throw new Error("log in to go on"); }
+  if (!r.ok) throw new Error(json.error || `the control plane answered ${r.status}`);
+  return json;
+};
+const show = (inside) => { $("login").hidden = inside; $("out").hidden = !inside; if (!inside) { $("jobs").replaceChildren(); $("hold").textContent = ""; shown = ""; } };
+const say = (e) => { $("err").textContent = e ? e.message : ""; };
+// A step's usual answer, for the person to read and send or change.
+const usual = (step) => (step || "").startsWith("approve-") ? `approve ${step.slice(8)}` : "";
+const fold = (title, text, key, open) => {
+  const d = el("details"); d.dataset.key = key; d.open = open.has(key);
+  d.append(el("summary", title), el("pre", text)); return d;
+};
+const ORDER = ["waiting", "running", "queued", "ci_failed", "failed", "pr_open", "closed"];
+
+function card(j, open) {
+  const s = el("section", null, j.state);
+  const line = el("div", null, "line");
+  line.append(el("span", `#${j.id}`, "dim"), el("span", j.state.replace("_", " "), "state"), el("span", j.repo), el("span", j.mission),
+    el("span", `${j.kind}, $${j.cost.toFixed(2)}`, "dim"));
+  s.append(line);
+  if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
+  if (j.state !== "waiting") return s;
+  s.append(el("p", `${j.step}: ${j.question}`, "question"));
+  if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
+  if (j.doc) s.append(fold("What the factory concluded", j.doc, `doc-${j.id}`, open));
+  const f = el("form"), input = el("input"), label = el("label", "Answer");
+  input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true; input.value = usual(j.step);
+  input.placeholder = "approve …, decide …, amend …, accept-unverified …, or go";
+  f.append(label, input, el("button", "Send answer"));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await api("POST", `/api/jobs/${j.id}/answer`, { answer: input.value.trim() }); say(); input.blur(); await load(true); } catch (x) { say(x); }
+  });
+  s.append(f); return s;
+}
+
+let shown = "";
+async function load(force) {
+  // A person who is typing an answer keeps the page as it is.
+  if (!force && $("jobs").contains(document.activeElement)) return;
+  let r; try { r = await api("GET", "/api/jobs"); } catch (e) { if (!$("login").hidden) return; return say(e); }
+  show(true); say();
+  const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.dataset.key));
+  $("hold").textContent = r.hold || "";
+  $("when").textContent = `${r.jobs.length} job${r.jobs.length === 1 ? "" : "s"}, read at ${new Date(r.now * 1000).toLocaleTimeString()}`;
+  // Nothing new: the page stays as it is, with the place a person has read to.
+  const text = JSON.stringify(r.jobs); if (text === shown) return; shown = text;
+  const jobs = r.jobs.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.id - a.id);
+  $("jobs").replaceChildren(...(jobs.length ? jobs.map((j) => card(j, open)) : [el("p", "No job yet.", "dim")]));
+}
+
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await api("POST", "/login", { password: $("pw").value }); $("pw").value = ""; say(); await load(true); } catch (x) { say(x); }
+});
+$("out").addEventListener("click", async () => { await api("POST", "/logout").catch(() => {}); show(false); });
+load(true);
+setInterval(load, 5000);
+</script>
+</body>
+</html>

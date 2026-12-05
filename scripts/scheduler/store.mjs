@@ -30,7 +30,7 @@ create table if not exists jobs (
   id integer primary key, key text not null unique,
   repo text not null, mission text not null, spec text, issue text, origin text, kind text not null default 'mission',
   state text not null default 'queued', retries integer not null default 0, not_before integer not null default 0,
-  step text, question text, answer text, note text, created integer not null, updated integer not null);
+  step text, question text, doc text, answer text, note text, created integer not null, updated integer not null);
 create table if not exists runs (
   id integer primary key, job_id integer not null references jobs(id), runner text not null,
   started integer not null, lease_until integer not null, heartbeat integer not null,
@@ -46,6 +46,8 @@ export function open(file) {
   if (!db.prepare("pragma table_info(runs)").all().some((c) => c.name === "cost")) db.exec("alter table runs add column cost real not null default 0");
   // A file made before the triage intake (D214) has no issue column.
   if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "issue")) db.exec("alter table jobs add column issue text");
+  // A file made before the cockpit (D215) has no doc column.
+  if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "doc")) db.exec("alter table jobs add column doc text");
   const q = (sql) => db.prepare(sql);
   // The file's own name, made once: a runner that reads another one knows the store was lost (D209).
   if (!q("select store from meta").get()) q("insert into meta (store) values (?)").run(randomUUID());
@@ -67,8 +69,8 @@ export function open(file) {
     let state = rule.state, retries = j.retries, note = detail.note ?? null;
     if (rule.retry && ++retries > MAX_RETRIES) { state = "failed"; note = `${outcome} ${retries} times${note ? `: ${note}` : ""}`; }
     q("update runs set ended = ?, outcome = ?, cost = ? where id = ?").run(now, outcome, dollars(detail.cost) ?? run.cost, run.id);
-    q("update jobs set state = ?, retries = ?, not_before = ?, step = ?, question = ?, note = ?, updated = ? where id = ?")
-      .run(state, retries, now + (rule.delay || 0), detail.step ?? null, detail.question ?? null, note, now, j.id);
+    q("update jobs set state = ?, retries = ?, not_before = ?, step = ?, question = ?, doc = ?, note = ?, updated = ? where id = ?")
+      .run(state, retries, now + (rule.delay || 0), detail.step ?? null, detail.question ?? null, detail.doc ?? null, note, now, j.id);
     return job(j.id);
   };
 
@@ -76,7 +78,8 @@ export function open(file) {
     close: () => db.close(),
     id,
     job,
-    jobs: () => q("select * from jobs order by id").all(),
+    // cost: dollars the job's runs have reported, all of them.
+    jobs: () => q("select j.*, (select coalesce(sum(cost), 0) from runs where job_id = j.id) as cost from jobs j order by id").all(),
     runs: (jobId) => q("select * from runs where job_id = ? order by id").all(jobId),
 
     // One intake for every caller. The same key twice makes one job.

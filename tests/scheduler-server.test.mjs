@@ -71,6 +71,50 @@ test("a mission from the intake to a draft PR, through a human step", async (t) 
   assert.deepEqual((await api("pw", "GET", "/api/jobs"))[1].jobs.map((j) => [j.mission, j.state]), [["m", "pr_open"]]);
 });
 
+test("the cockpit: the page holds no data, a login gives a cookie, and the cookie answers only from the page (D215)", async (t) => {
+  const { server } = serve({ db: dbFile(), password: "pw", runners: parseRunners(RUNNERS) });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => new Promise((done) => { server.close(done); server.closeAllConnections(); }));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, body, headers = {}) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const page = await fetch(base + "/");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy"), /default-src 'none'; script-src 'sha256-[^']+';/);
+  assert.match(await page.text(), /<form id="login"/);
+  assert.equal((await post("/login", { password: "no" })).status, 401);
+  const login = await post("/login", { password: "pw" });
+  const set = login.headers.get("set-cookie"), cookie = set.split(";")[0];
+  assert.match(set, /^factory_session=[0-9a-f]{64}; HttpOnly; SameSite=Strict; Path=\/; Max-Age=43200$/);
+  const [, { job }] = await call(base)("pw", "POST", "/api/jobs", { repo: R, mission: "m" });
+  const [, run] = await call(base)("token-a", "POST", "/api/runner/poll", { repos: [R] });
+  await call(base)("token-a", "POST", `/api/runner/runs/${run.run}/complete`, { outcome: "waiting", step: "approve-conclusion", question: "Right?", doc: "x".repeat(70000), cost: 0.5 });
+  const list = await (await fetch(base + "/api/jobs", { headers: { cookie } })).json();
+  assert.deepEqual(list.jobs.map((j) => [j.state, j.doc.length, j.cost]), [["waiting", 65536, 0.5]], "the list has what to read, cut at 64 KB, and the job's cost");
+  assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie })).status, 403, "no Origin: not the page");
+  assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: "http://evil.example" })).status, 403, "another site's page");
+  assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: base })).status, 200);
+  assert.equal((await post("/api/runner/poll", { repos: [R] }, { cookie, origin: base })).status, 403, "a person's cookie takes no run");
+  assert.equal((await post("/logout", {}, { cookie })).status, 200);
+  assert.equal((await fetch(base + "/api/jobs", { headers: { cookie } })).status, 401, "after the logout the cookie is nothing");
+  assert.equal((await fetch(base + "/api/jobs", { headers: { cookie: "factory_session=" + "0".repeat(64) } })).status, 401);
+});
+
+test("the cockpit: five wrong passwords in a minute and every login waits; a login ends after 12 hours", async (t) => {
+  const clock = { now: 1000 };
+  const { server } = serve({ db: dbFile(), password: "pw", runners: [], now: () => clock.now });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => new Promise((done) => { server.close(done); server.closeAllConnections(); }));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const login = (password) => fetch(base + "/login", { method: "POST", body: JSON.stringify({ password }) });
+  for (let i = 0; i < 5; i++) assert.equal((await login("no")).status, 401);
+  assert.equal((await login("pw")).status, 429, "the right password waits too");
+  clock.now += 61;
+  const cookie = (await login("pw")).headers.get("set-cookie").split(";")[0];
+  assert.equal((await fetch(base + "/api/jobs", { headers: { cookie } })).status, 200);
+  clock.now += 12 * 3600;
+  assert.equal((await fetch(base + "/api/jobs", { headers: { cookie } })).status, 401);
+});
+
 test("runner A's token on runner B's run is refused", async (t) => {
   const { api } = await plane(t);
   await api("pw", "POST", "/api/jobs", { repo: R, mission: "m" });
