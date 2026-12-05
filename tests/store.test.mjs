@@ -22,7 +22,15 @@ test("intake: the same key twice makes one job", () => {
   const a = s.enqueue({ repo: R, mission: "m", spec: "spec text" }, 1), b = s.enqueue({ repo: R, mission: "m" }, 2);
   assert.equal(a.created, true); assert.equal(b.created, false); assert.equal(b.job.id, a.job.id);
   assert.equal(s.jobs().length, 1); assert.equal(a.job.state, "queued"); assert.equal(a.job.kind, "mission");
-  assert.equal(s.enqueue({ key: "issue-7", repo: R, mission: "m2" }, 3).created, true);
+  const t = s.enqueue({ key: "issue-7", repo: R, mission: "m2", issue: "the issue's text", kind: "triage", origin: "intake" }, 3);
+  assert.deepEqual([t.created, t.job.issue, t.job.spec, t.job.kind], [true, "the issue's text", null, "triage"], "an issue's text is its own field, never the spec (D214)");
+});
+
+test("a file made before the triage intake gets the issue column", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "store-")), "store.db"), db = new DatabaseSync(file);
+  db.exec("create table jobs (id integer primary key, key text not null unique, repo text not null, mission text not null, spec text, origin text, kind text not null default 'mission', state text not null default 'queued', retries integer not null default 0, not_before integer not null default 0, step text, question text, answer text, note text, created integer not null, updated integer not null)");
+  db.close();
+  assert.equal(open(file).enqueue({ repo: R, mission: "m", issue: "text" }, 1).job.issue, "text");
 });
 
 test("take: oldest queued job of a repository the runner serves, then none", () => {

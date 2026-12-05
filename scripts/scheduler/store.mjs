@@ -28,7 +28,7 @@ export const STATES = ["queued", "running", "waiting", "pr_open", "ci_failed", "
 const SCHEMA = `
 create table if not exists jobs (
   id integer primary key, key text not null unique,
-  repo text not null, mission text not null, spec text, origin text, kind text not null default 'mission',
+  repo text not null, mission text not null, spec text, issue text, origin text, kind text not null default 'mission',
   state text not null default 'queued', retries integer not null default 0, not_before integer not null default 0,
   step text, question text, answer text, note text, created integer not null, updated integer not null);
 create table if not exists runs (
@@ -44,6 +44,8 @@ export function open(file) {
   db.exec(SCHEMA);
   // A file made before the spend cap (D207) has no cost column.
   if (!db.prepare("pragma table_info(runs)").all().some((c) => c.name === "cost")) db.exec("alter table runs add column cost real not null default 0");
+  // A file made before the triage intake (D214) has no issue column.
+  if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "issue")) db.exec("alter table jobs add column issue text");
   const q = (sql) => db.prepare(sql);
   // The file's own name, made once: a runner that reads another one knows the store was lost (D209).
   if (!q("select store from meta").get()) q("insert into meta (store) values (?)").run(randomUUID());
@@ -78,13 +80,15 @@ export function open(file) {
     runs: (jobId) => q("select * from runs where job_id = ? order by id").all(jobId),
 
     // One intake for every caller. The same key twice makes one job.
-    enqueue({ key, repo, mission, spec = null, origin = "cli", kind = "mission" }, now) {
+    // issue: a forge issue's text, kept apart from the spec (D214): the runner
+    // writes it to issue.md, and a mission with that file builds nothing (D213).
+    enqueue({ key, repo, mission, spec = null, issue = null, origin = "cli", kind = "mission" }, now) {
       key ??= `${repo}#${mission}`;
       return tx(() => {
         const had = q("select * from jobs where key = ?").get(key);
         if (had) return { job: had, created: false };
-        const r = q("insert into jobs (key, repo, mission, spec, origin, kind, created, updated) values (?, ?, ?, ?, ?, ?, ?, ?)")
-          .run(key, repo, mission, spec, origin, kind, now, now);
+        const r = q("insert into jobs (key, repo, mission, spec, issue, origin, kind, created, updated) values (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(key, repo, mission, spec, issue, origin, kind, now, now);
         return { job: job(Number(r.lastInsertRowid)), created: true };
       });
     },
