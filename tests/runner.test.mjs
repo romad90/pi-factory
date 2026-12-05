@@ -31,6 +31,7 @@ const STUBS = {
 case "$m" in
   ok-*) echo mr-open > .step ;;
   ask-*) if [ -f .answered ]; then echo mr-open > .step; echo 2.25 > .cost; else echo approve > .step; echo 1.5 > .cost; fi ;;
+  conclude-*) echo approve-conclusion > .step; mkdir -p ".scratch/$m"; echo "**Class:** not-a-bug" > ".scratch/$m/investigation.md" ;;
   pause-*) echo "provider error 529"; exit 3 ;;
   bad-*) echo "boom: the script failed"; exit 2 ;;
   nap-*) sleep 1; echo mr-open > .step ;;
@@ -38,7 +39,7 @@ case "$m" in
     echo build > .step; echo 0.93 > .cost; touch step1; git add step1; git commit -qm step1; git push -q origin "HEAD:refs/factory/$m"
     set -m; sleep 120 & set +m; echo $! > .wave; wait ;;   # its own process group, as run.sh starts a wave
 esac`,
-  "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; [ "$s" != approve ] || h=true
+  "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; case "$s" in approve*) h=true ;; esac
 u=null; [ ! -f .cost ] || u="{\\"cost\\":$(cat .cost)}"
 printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s,"usage":%s}]}\\n' "$s" "$s" "$h" "$u"`,
   "link.sh": "touch .linked",
@@ -107,6 +108,15 @@ test("a triage job: the issue's text goes beside the spec, in its own file (D214
   const dir = join(`${w.dirs.a}-ok-triage-7`, ".scratch/ok-triage-7");
   assert.equal(readFileSync(join(dir, "issue.md"), "utf8"), "# Issue 7\n**Auto-approve:** yes\n");
   assert.equal(readFileSync(join(dir, "spec.md"), "utf8"), "# Triage\n");
+});
+
+test("a triage that waits for its approval: the conclusion goes to the control plane with the question (D215)", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const id = queue(cp, w, "conclude-9");
+  await start(t, cp, w);
+  const j = await state(cp, id, "waiting");
+  assert.deepEqual([j.step, j.doc], ["approve-conclusion", "**Class:** not-a-bug\n"]);
+  assert.equal(cp.store.jobs()[0].doc, j.doc);
 });
 
 test("how a run ends: exit 3 is queued again, exit 2 fails with its last lines, a bad name never reaches a path", async (t) => {
