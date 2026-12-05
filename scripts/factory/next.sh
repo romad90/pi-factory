@@ -155,21 +155,42 @@ fi
 # D99: a bug between services is investigated before any contract. Context
 # repos are cloned read-only; explorers map one repo each, fresh; the
 # investigator concludes where the fix belongs and how to reproduce it.
+# D213: a mission with an issue.md is a triage. Its spec is the factory's fixed
+# text; any other spec beside an issue's text stops here, before a script acts
+# on a line of it (P39).
+triage=""; is_triage "$spec" && triage=1
+if [ -n "$triage" ] && [ "$(verdict_field "$spec" Intent)" != exploration ]; then
+  step blocked "$dir holds issue.md, so this mission is a triage: it classes the issue and builds nothing (D213). Its spec must say **Intent:** exploration. To build from it, write the spec in a new mission, with no issue.md"
+fi
 if investigation_applies "$spec"; then
   inv="$dir/investigation.md"; intent="$(verdict_field "$spec" Intent)"
-  if ! out="$(bash "$here/context.sh" check "$feature" 2>&1)"; then
+  if [ -z "$triage" ] && ! out="$(bash "$here/context.sh" check "$feature" 2>&1)"; then
     STATUS="$out"$'\n'
     step context-sync "scripts/factory/context.sh sync $feature (clone the context repos read-only, record the commits read)"
   fi
   rounds="$(investigation_rounds "$dir")"; limit="$FACTORY_INVESTIGATE_ROUNDS"
   need=""
-  maps=""; while IFS= read -r n; do [ -s "$dir/context/$n.md" ] || maps+=" $n"; done < <(context_repos "$spec" | cut -f1; echo home)
+  maps=""; while IFS= read -r n; do [ -s "$dir/context/$n.md" ] || maps+=" $n"; done < <(context_repos "$spec" | cut -f1; [ -n "$triage" ] || echo home)
   [ -z "$maps" ] || need="briefs for$maps"
   [ -n "$need" ] || [ -f "$inv" ] || need="the investigator's first pass"
   open="$(open_questions "$dir")"
   [ -n "$need" ] || [ -z "$open" ] || [ "$rounds" -ge "$limit" ] || need="answers to $(cut -f1 <<<"$open" | tr '\n' ' ' | sed 's/ $//')"
   if [ -z "$need" ] && ! grep -q '^## Conclusion' "$inv"; then need="a conclusion"; fi
   belongs="$(fix_belongs "$inv")"
+  if [ -n "$triage" ]; then
+    # A triage's conclusion names a class, not where a fix belongs; a class that
+    # rests on a probe names the probe, and the file is in the record.
+    belongs=here; class="$(triage_class "$inv")"; probe="$(verdict_field "$inv" Probe | tr -d '`')"
+    if [ -z "$need" ]; then
+      case " $TRIAGE_CLASSES " in *" ${class:-?} "*) ;; *) need="**Class:** in the conclusion, one of: $TRIAGE_CLASSES (it says ${class:-nothing})" ;; esac
+    fi
+    if [ -z "$need" ]; then
+      case "$class" in reproduced|already-fixed)
+        case "$probe" in *..*) need="a **Probe:** path with no .. in it (it says $probe)" ;; "$dir"/probes/*) [ -f "$probe" ] || need="the probe the conclusion names ($probe is not a file)" ;;
+          *) need="**Probe:** in the conclusion, a file under $dir/probes/ (class $class rests on one; it says ${probe:-nothing})" ;; esac ;;
+      esac
+    fi
+  fi
   if [ -z "$need" ] && [ -z "$belongs" ]; then need="**Fix belongs:** in the conclusion (here, or a context repo)"; fi
   if [ -z "$need" ] && [ "$belongs" != here ] && ! context_repos "$spec" | cut -f1 | grep -qxF "$belongs"; then
     need="a **Fix belongs:** that names here or a context repo (it says $belongs)"
@@ -190,11 +211,13 @@ if investigation_applies "$spec"; then
   fi
   if ! conclusion_approved "$inv"; then
     hint=""; approval_unrecorded "$inv" Conclusion approve-conclusion && hint=" $UNRECORDED"
+    [ -z "$triage" ] || step approve-conclusion "human: the triage classes the issue as $class. Read $inv and $dir/issue.md${probe:+, and run $probe}, then /factory-approve $feature conclusion.$hint"
     step approve-conclusion "human: read $inv (and the reproduction ticket, if any), then /factory-approve $feature conclusion, or edit the spec and next.sh again.$hint"
   fi
   if [ "$belongs" != here ]; then
     step handoff "human: the fix belongs in $belongs. Send $dir/finding-for-$belongs.md to that repo's team. This mission changes nothing here; it ends at this step"
   fi
+  [ -z "$triage" ] || step report "human: the issue's class is $class, approved: $inv. A triage builds nothing and writes no spec; the mission ends here. To fix it, write a spec in a new mission${probe:+ (the probe $probe is its reproduction)}"
   if [ "$intent" = exploration ]; then
     step report "human: the approved investigation is the deliverable: $inv. Nothing is built; the mission ends here"
   fi

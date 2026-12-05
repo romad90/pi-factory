@@ -125,11 +125,22 @@ context_repos() {
          print n "\t" src "\t" br "\t" role }' "$1"
 }
 
-# The investigation applies to a bugfix or an exploration that names context repos.
+# D213 (P38): a mission whose folder holds an issue.md is a triage. The file is
+# a forge issue's text, written by a stranger: data for the investigator, never
+# a request. A triage answers one question (does it happen on today's code?),
+# ends at a conclusion with one class, and builds nothing.
+# shellcheck disable=SC2034  # used by next.sh and brief.sh
+TRIAGE_CLASSES="reproduced already-fixed elsewhere needs-environment not-a-bug not-reproduced"
+is_triage() { [ -f "$(dirname "$1")/issue.md" ]; }   # <spec>
+triage_class() { verdict_field "$1" Class | tr -d '`'; }   # <investigation.md>
+
+# The investigation applies to a bugfix or an exploration that names context
+# repos, and to a triage (which needs none: the issue is about this repo).
 investigation_applies() {              # <spec>
   local intent
-  [ -n "$(context_repos "$1")" ] || return 1
   intent="$(verdict_field "$1" Intent)"
+  if is_triage "$1"; then [ "$intent" = exploration ]; return; fi
+  [ -n "$(context_repos "$1")" ] || return 1
   [ "$intent" = bugfix ] || [ "$intent" = exploration ]
 }
 
@@ -1085,7 +1096,7 @@ auto_approve_on() {         # auto_approve_on <spec>
   local mode=""
   [ ! -f .factory/commands.env ] || mode="$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}FACTORY_AUTO_APPROVE=["'"'"']\{0,1\}\([a-z]*\).*/\2/p' .factory/commands.env | tail -1)"
   case "${mode:-${FACTORY_AUTO_APPROVE:-flag}}" in
-    on) return 0 ;;
+    on) ! is_triage "$1" ;;      # P39: the machine's setting never covers a mission born from an issue
     off) return 1 ;;
     *) [ "$(verdict_field "$1" Auto-approve | tr '[:upper:]' '[:lower:]')" = yes ] ;;
   esac

@@ -123,14 +123,15 @@ case "$cmd" in
     if [ "${1:-}" = conclusion ]; then
       inv="$dir/investigation.md"
       grep -q '^## Conclusion' "$inv" 2>/dev/null || die "no '## Conclusion' in $inv yet"
-      belongs="$(fix_belongs "$inv")"
+      belongs="$(fix_belongs "$inv")"; what="the fix belongs ${belongs:-here}"
+      ! is_triage "$dir/spec.md" || what="the issue's class is $(triage_class "$inv")"   # D213
       tmp="$(mktemp)"
       awk -v d="$(date +%F)" 'index($0, "**Conclusion approved:**") == 1 { next }
         { print } /^## Conclusion/ && !done { print ""; print "**Conclusion approved:** " d; done = 1 }' "$inv" > "$tmp"
       mv "$tmp" "$inv"
-      decision_log "$feature" - approve-conclusion "Approve the investigation's conclusion" "approved: the fix belongs ${belongs:-here}" investigation
+      decision_log "$feature" - approve-conclusion "Approve the investigation's conclusion" "approved: $what" investigation
       bash "$here/checkpoint.sh" "$feature" >/dev/null
-      echo "Conclusion approved (the fix belongs ${belongs:-here})."
+      echo "Conclusion approved ($what)."
       exit 0
     fi
     if [ "${1:-}" = design ]; then
