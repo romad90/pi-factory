@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The scheduler's control plane (P47 stage 1, D204): the store over HTTP, and
-// nothing else. It hands queued jobs to runners that ask, renews their leases
+// the cockpit's page. It hands queued jobs to runners that ask, renews their leases
 // and expires them. It runs no mission and holds no worktree, no forge token,
 // no model key and no source code: losing it costs a queue, not a repository.
 //
@@ -19,18 +19,34 @@
 //            POST /api/jobs/<id>/answer         {answer}: a waiting job is queued again
 //   runner   POST /api/runner/poll              {repos}: a run, or 204 when there is none
 //            POST /api/runner/runs/<id>/heartbeat  {snapshot?, cost?}: 409 when the run is no longer its own
-//            POST /api/runner/runs/<id>/complete   {outcome, step?, question?, note?, cost?}
+//            POST /api/runner/runs/<id>/complete   {outcome, step?, question?, doc?, note?, cost?}
+//            doc: what the person must read before the answer, as text
 //            cost: dollars this run has cost so far
 //            POST /api/runner/report            {missions}: what the runner finds on the forge, for a store
 //                                               that was lost (D209); the answer gives the runs it keeps
 // Every answer names the store in "x-factory-store": a runner that reads a new name reports.
 //   anyone   GET  /healthz
+//            GET  /                             the cockpit's page (P47 stage 2, D215); it holds no data
+//            POST /login                        {password}: a session cookie, good for 12 hours
+//            POST /logout
+// The cookie stands for the person's token on the person's routes. A request
+// that changes something with it must come from the page itself (its Origin).
 import http from "node:http";
-import { timingSafeEqual, createHash } from "node:crypto";
+import { timingSafeEqual, createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { open, ENDS } from "./store.mjs";
 
 const MAX_BODY = 1 << 20;   // a spec or a snapshot; more is refused
+const MAX_DOC = 1 << 16;    // characters of what a person must read before an answer
+const SESSION = 12 * 3600;  // seconds a login lasts
+const TRIES = 5;            // wrong passwords in a minute before every login is refused
+// The page runs its one script and nothing else: the script's hash is in the policy.
+const PAGE = readFileSync(new URL("./cockpit.html", import.meta.url), "utf8");
+const PAGE_HEADERS = {
+  "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff",
+  "content-security-policy": `default-src 'none'; script-src 'sha256-${createHash("sha256").update(/<script>([\s\S]*?)<\/script>/.exec(PAGE)[1]).digest("base64")}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+};
 const same = (a, b) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
 export function parseRunners(text) {
@@ -51,8 +67,14 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
   if (!password) throw new Error("FACTORY_SCHEDULER_PASSWORD is not set: the control plane will not start open to anyone");
   if (!(cap >= 0)) throw new Error("FACTORY_SCHEDULER_DAY_CAP is not a number of dollars (0 for no cap)");
   const store = open(db);
+  // Logins live in memory: a restart asks for the password again.
+  const sessions = new Map();   // cookie → the second it ends
+  let fails = [];               // when the last wrong passwords came
+  const cookie = (req) => /(?:^|;\s*)factory_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || "")?.[1];
+  const ownPage = (req) => { try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
   const who = (req) => {
-    const m = /^Bearer (.+)$/.exec(req.headers.authorization || ""); if (!m) return null;
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+    if (!m) { const c = cookie(req); return c && sessions.get(c) > now() ? { person: true, cookie: true } : null; }
     if (same(m[1], password)) return { person: true };
     const r = runners.find((x) => same(m[1], x.token));
     return r ? { runner: r.name } : null;
@@ -75,7 +97,24 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
   async function route(req) {
     const path = new URL(req.url, "http://x").pathname, m = req.method;
     if (m === "GET" && path === "/healthz") return [200, { ok: true }];
+    if (m === "GET" && path === "/") return [200, PAGE, PAGE_HEADERS];
+    if (m === "POST" && path === "/login") {
+      // ponytail: one count for everyone, so wrong passwords from anywhere also keep the person
+      // out for a minute; the person's token still works. Count per address when that hurts.
+      fails = fails.filter((t) => t > now() - 60);
+      if (fails.length >= TRIES) throw bad(429, "too many wrong passwords: wait a minute");
+      const b = await read(req);
+      if (typeof b.password !== "string" || !same(b.password, password)) { fails.push(now()); throw bad(401, "wrong password"); }
+      for (const [k, until] of sessions) if (until <= now()) sessions.delete(k);
+      const id = randomBytes(32).toString("hex"); sessions.set(id, now() + SESSION);
+      return [200, { ok: true }, { "set-cookie": `factory_session=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION}${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}` }];
+    }
+    if (m === "POST" && path === "/logout") {
+      sessions.delete(cookie(req));
+      return [200, { ok: true }, { "set-cookie": "factory_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" }];
+    }
     const me = who(req); if (!me) throw bad(401, "no valid token");
+    if (me.cookie && m !== "GET" && !ownPage(req)) throw bad(403, "this request does not come from the cockpit's page");
     let p;
     if (path === "/api/jobs" || (p = /^\/api\/jobs\/(\d+)\/answer$/.exec(path))) {
       if (!me.person) throw bad(403, "a runner's token cannot do this");
@@ -113,7 +152,7 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
           return [200, { ok: true }];
         }
         if (!ENDS[b.outcome] || b.outcome === "lost") throw bad(400, "outcome is not one a runner reports");
-        const j = store.complete(id, me.runner, b.outcome, { step: b.step, question: b.question, note: b.note, cost: b.cost }, now());
+        const j = store.complete(id, me.runner, b.outcome, { step: b.step, question: b.question, doc: typeof b.doc === "string" ? b.doc.slice(0, MAX_DOC) : null, note: b.note, cost: b.cost }, now());
         if (!j) throw bad(409, "this run is not yours any more");
         return [200, { job: j }];
       }
@@ -122,11 +161,11 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
   }
 
   const server = http.createServer((req, res) => {
-    route(req).then(([status, body]) => [status, body], (e) => [e.status || 500, { error: e.status ? e.message : "internal error" }])
-      .then(([status, body]) => {
+    route(req).then((r) => r, (e) => [e.status || 500, { error: e.status ? e.message : "internal error" }])
+      .then(([status, body, headers]) => {
         if (status === 500) console.error("scheduler: internal error on", req.method, req.url);
-        res.writeHead(status, { "x-factory-store": store.id, ...(body ? { "content-type": "application/json" } : {}) });
-        res.end(body ? JSON.stringify(body) : undefined);
+        res.writeHead(status, { "x-factory-store": store.id, ...(body ? { "content-type": "application/json" } : {}), ...headers });
+        res.end(typeof body === "string" ? body : body ? JSON.stringify(body) : undefined);
       });
   });
   // Leases that ended, at the start and every 30 seconds after.

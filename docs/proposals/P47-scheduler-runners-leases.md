@@ -1,6 +1,6 @@
 # P47. A scheduler with runners and leases: a queue of missions, several at once, one cockpit
 
-**Status:** draft, revised on 2026-12-02 after the owner's answers: the resilient form, not the shortest · **Effort:** L, in four stages · **Depends on:** D91 (the scripted lead), D151 (idle watch), D189, D199; P37 done. P36, P40, P42 and P46 plug into it. It takes over part of P12
+**Status:** stage 1 built (D203 to D212); stage 2 built in part on 2026-12-05 (D215: one page for every job, the login, the answer box; a mission's board and timeline are not on it); stages 3 and 4 not built, but the label intake of stage 4 exists (D214). Revised on 2026-12-02 after the owner's answers: the resilient form, not the shortest · **Effort:** L, in four stages · **Depends on:** D91 (the scripted lead), D151 (idle watch), D189, D199; P37 done. P36, P40, P42 and P46 plug into it. It takes over part of P12
 
 ## Problem
 

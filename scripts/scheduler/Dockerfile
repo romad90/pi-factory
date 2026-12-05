@@ -3,9 +3,10 @@
 # Run (the store lives on the volume, so a restart loses nothing):
 #   docker run -d --restart unless-stopped -p 127.0.0.1:7400:7400 -v pi-factory-scheduler:/data \
 #     -e FACTORY_SCHEDULER_PASSWORD=... -e FACTORY_SCHEDULER_RUNNERS=laptop:... pi-factory-scheduler
+# The cockpit is then at http://127.0.0.1:7400/ (D215). On a network, put TLS in front.
 FROM node:24-alpine
 WORKDIR /app
-COPY store.mjs server.mjs ./
+COPY store.mjs server.mjs cockpit.html ./
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

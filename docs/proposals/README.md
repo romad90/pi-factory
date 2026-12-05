@@ -51,7 +51,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P44 | [A model decides the merge](P44-model-merge-gate.md) | rejected | — |
 | P45 | [Jira automation, webhooks and CI jobs as triggers, now](P45-jira-and-webhook-triggers.md) | rejected for now | — |
 | P46 | [The factory acts on the forge under an identity of its own](P46-agent-identity.md) | draft, third after P37 and P36 step 1 | P37, D101 |
-| P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | draft, revised 2026-12-02: control plane in a container, hidden ref after each step | D91, D151, D189, D199; P37 |
+| P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | stage 1 built (D203 to D212), stage 2 in part (D215), the intake of stage 4 (D214); stages 3 and 4 not built | D91, D151, D189, D199; P37 |
 
 ## Why these four, in this order
 
