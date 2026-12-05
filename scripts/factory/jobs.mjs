@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// A person's commands on the scheduler's control plane (P47 stage 1, D206),
-// until the cockpit of stage 2 exists:
+// A person's commands on the scheduler's control plane (P47 stage 1, D206).
+// The cockpit's page lists the jobs and takes an answer too (D215):
 //   factory enqueue <spec> [--repo <url>] [--mission <name>]   queue a mission
 //   factory jobs                                               every job and its state
 //   factory jobs answer <id> <words...>                        answer a job that waits for a person
