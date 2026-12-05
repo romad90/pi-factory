@@ -98,7 +98,9 @@ export function open(file) {
         if (!j) return null;
         q("update jobs set state = 'running', answer = null, updated = ? where id = ?").run(now, j.id);
         const r = q("insert into runs (job_id, runner, started, lease_until, heartbeat) values (?, ?, ?, ?, ?)").run(j.id, runner, now, now + LEASE, now);
-        return { run: Number(r.lastInsertRowid), job: { ...j, state: "running" }, leaseUntil: now + LEASE };
+        // spent: what this job's earlier runs reported, so the new run does not report it again (D212).
+        const spent = q("select coalesce(sum(cost), 0) as total from runs where job_id = ? and id <> ?").get(j.id, r.lastInsertRowid).total;
+        return { run: Number(r.lastInsertRowid), job: { ...j, state: "running" }, leaseUntil: now + LEASE, spent };
       });
     },
 

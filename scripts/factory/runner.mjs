@@ -211,13 +211,13 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
     return cwd;
   }
 
-  async function mission(p, { run, job }) {
+  async function mission(p, { run, job, spent }) {
     // me.id changes when a store made again gives this run a new id (D209).
     const me = { id: run, repo: p.repo, mission: job.mission };
     mine.add(me);
-    try { await work(p, me, job); } finally { mine.delete(me); }
+    try { await work(p, me, job, spent); } finally { mine.delete(me); }
   }
-  async function work(p, me, job) {
+  async function work(p, me, job, spent = 0) {
     let outcome, detail = {};
     try {
       if (!NAME.test(job.mission)) throw new Error(`"${job.mission}" is not a mission name (lowercase words and dashes)`);
@@ -226,7 +226,12 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       const turn = p.lock.then(() => prepare(p, job)); p.lock = turn.catch(() => {});
       const cwd = await turn;
       // What the mission had cost before this run: the run reports only its own share (D207).
-      const before = (await snapshot(cwd, job.mission))?.usage?.cost || 0;
+      // That is the larger of two numbers: what its files say now, and what the job's earlier
+      // runs reported. A run taken over on another disk starts from files that do not have the
+      // earlier runs' cost yet, and reads it later with its own (D212).
+      // ponytail: when the earlier cost never reaches this disk, this run reports less than it
+      // spent, by that amount at most; the runs still sum to the mission's own record.
+      const before = Math.max(spent, (await snapshot(cwd, job.mission))?.usage?.cost || 0);
       const cost = (s) => (s?.usage ? Math.max(0, s.usage.cost - before) : undefined);
       const logFile = path.join(path.dirname(pidFile(p, job.mission)), "runner.log");
       fs.mkdirSync(path.dirname(logFile), { recursive: true });
