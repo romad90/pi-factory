@@ -15,7 +15,7 @@
 //
 // Routes, JSON in and out, "Authorization: Bearer <token>":
 //   person   POST /api/jobs                     queue a job (the same key twice: one job)
-//            GET  /api/jobs                     every job, and `hold` when the day's cap stops new runs
+//            GET  /api/jobs                     every job, `hold` when the day's cap stops new runs, and `now`, this clock
 //            POST /api/jobs/<id>/answer         {answer}: a waiting job is queued again
 //   runner   POST /api/runner/poll              {repos}: a run, or 204 when there is none
 //            POST /api/runner/runs/<id>/heartbeat  {snapshot?, cost?}: 409 when the run is no longer its own
@@ -79,7 +79,7 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
     let p;
     if (path === "/api/jobs" || (p = /^\/api\/jobs\/(\d+)\/answer$/.exec(path))) {
       if (!me.person) throw bad(403, "a runner's token cannot do this");
-      if (m === "GET" && !p) return [200, { jobs: store.jobs(), hold: hold() }];
+      if (m === "GET" && !p) return [200, { jobs: store.jobs(), hold: hold(), now: now() }];
       if (m !== "POST") throw bad(405, "method not allowed");
       const b = await read(req);
       if (p) {
@@ -89,7 +89,7 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
         return [200, { job: j }];
       }
       if (!b.repo || !b.mission) throw bad(400, "repo and mission are needed");
-      const r = store.enqueue({ key: b.key, repo: b.repo, mission: b.mission, spec: b.spec, origin: b.origin, kind: b.kind }, now());
+      const r = store.enqueue({ key: b.key, repo: b.repo, mission: b.mission, spec: b.spec, issue: b.issue, origin: b.origin, kind: b.kind }, now());
       return [r.created ? 201 : 200, r];
     }
     if (path.startsWith("/api/runner/")) {

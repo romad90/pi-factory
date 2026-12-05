@@ -1,6 +1,6 @@
 # P40. Label intake by polling: who added the label, what the issue said then, at most N an hour
 
-**Status:** draft, later (after the first experiment of the [index](issues-as-triggers-2026-11.md)) · **Effort:** S · **Depends on:** P37, P39; it is step 1 of P16, made precise
+**Status:** built as D214 for GitHub, on the scheduler (P47), with no comment on the forge; GitLab and the comments are not built · **Effort:** S · **Depends on:** P37, P39; it is step 1 of P16, made precise
 
 ## Problem
 

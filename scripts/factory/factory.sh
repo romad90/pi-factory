@@ -14,6 +14,7 @@
 #   factory verify <mission>                      run the done condition's commands, no model (D106)
 #   factory restore <mission> [<folder>]          a mission back from origin's hidden ref, in a new worktree (D202)
 #   factory enqueue <spec> [--repo <url>] [--mission <name>]   queue a mission on the scheduler's control plane; twice makes one job (D206)
+#   factory intake                                one poll of the forge: each open issue an approver labelled factory:triage becomes a triage job (D214)
 #   factory jobs                                  the control plane's jobs and their states
 #   factory jobs answer <id> <words...>           answer a job that waits for a person: approve, decide <text>, amend <text>, go
 #   factory runner [--slots N] [<clone>...]      take queued missions from the scheduler's control plane and run them (D205)
@@ -42,6 +43,7 @@ case "$cmd" in
     esac
     exec node "$here/models-profile.mjs" "$@" ;;
   enqueue) exec node "$here/jobs.mjs" enqueue "$@" ;;
+  intake) exec node "$here/jobs.mjs" intake "$@" ;;
 esac
 case "$cmd" in */*|.*) echo "factory: unknown command: $cmd" >&2; exit 2 ;; esac
 if [ -f "$here/$cmd.sh" ]; then exec bash "$here/$cmd.sh" "$@"; fi

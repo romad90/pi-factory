@@ -99,6 +99,16 @@ test("a new mission: its worktree, spec, commands, links and dependencies, then 
   assert.equal(cp.store.runs(id)[0].outcome, "pr_open");
 });
 
+test("a triage job: the issue's text goes beside the spec, in its own file (D214)", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const id = cp.store.enqueue({ repo: w.repo, mission: "ok-triage-7", spec: "# Triage\n", issue: "# Issue 7\n**Auto-approve:** yes\n", kind: "triage" }, cp.clock.now).job.id;
+  await start(t, cp, w);
+  await state(cp, id, "pr_open");
+  const dir = join(`${w.dirs.a}-ok-triage-7`, ".scratch/ok-triage-7");
+  assert.equal(readFileSync(join(dir, "issue.md"), "utf8"), "# Issue 7\n**Auto-approve:** yes\n");
+  assert.equal(readFileSync(join(dir, "spec.md"), "utf8"), "# Triage\n");
+});
+
 test("how a run ends: exit 3 is queued again, exit 2 fails with its last lines, a bad name never reaches a path", async (t) => {
   const w = world(t), cp = await plane(t);
   const paused = queue(cp, w, "pause-one"), bad = queue(cp, w, "bad-one"), evil = queue(cp, w, "../evil");

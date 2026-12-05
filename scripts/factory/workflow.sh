@@ -68,14 +68,15 @@ case "$mode" in
     # questions in parallel; then the investigator reads them and updates
     # investigation.md. Each wave is one round, bounded by FACTORY_INVESTIGATE_ROUNDS.
     d="$(mission_dir "$feature")"
-    investigation_applies "$d/spec.md" || die "$feature has no '## Context repos' with Intent bugfix or exploration"
-    bash "$here/context.sh" check "$feature" >/dev/null || die "context repos not in sync: scripts/factory/context.sh sync $feature"
+    investigation_applies "$d/spec.md" || die "$feature has no '## Context repos' with Intent bugfix or exploration, and is not a triage"
+    triage=""; is_triage "$d/spec.md" && triage=1   # D213: no context repos, and no map of this repo before a question asks for one
+    [ -n "$triage" ] || bash "$here/context.sh" check "$feature" >/dev/null || die "context repos not in sync: scripts/factory/context.sh sync $feature"
     r=$(( $(investigation_rounds "$d") + 1 ))
     [ "$r" -le "$FACTORY_INVESTIGATE_ROUNDS" ] || die "the investigation already used its $FACTORY_INVESTIGATE_ROUNDS rounds (FACTORY_INVESTIGATE_ROUNDS)"
     mkdir -p "$d/state" "$d/context/answers"; printf '%s\n' "$r" > "$d/state/investigate.rounds"
     while IFS= read -r n; do
       [ -s "$d/context/$n.md" ] || add "explore-$n" factory-explorer false explorer "$feature" "$n"
-    done < <(context_repos "$d/spec.md" | cut -f1; echo home)
+    done < <(context_repos "$d/spec.md" | cut -f1; [ -n "$triage" ] || echo home)
     while IFS=$'\t' read -r qid _; do
       [ -n "$qid" ] && add "answer-$qid" factory-explorer false explorer "$feature" "$qid"
     done < <(open_questions "$d")

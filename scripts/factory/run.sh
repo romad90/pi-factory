@@ -169,6 +169,10 @@ wave() {
   if RESULT="$(run_workflow "$wf")"; then WAVE_OK=1; else WAVE_OK=0; fi
   [ -z "$sp" ] || { kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null || true; printf '\r\033[K' >&2; }
   printf '%s\n' "$RESULT" > "$logs/$(basename "$wf" .js).result.json"
+  # D85: what the wave cost, now. collect.sh and integrate.sh record it too, but a
+  # mission that waits for a person before any build (a contract, an investigation,
+  # a triage) showed $0 until then, and the day's cap (D207) did not count it.
+  bash "$here/usage.sh" "$feature" >/dev/null 2>&1 || true
 }
 # spin <wave>: a wave runs for minutes with no output; on a terminal only,
 # show that it is alive and for how long (stderr: RESULT captures stdout).

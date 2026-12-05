@@ -192,6 +192,9 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
     if (sha) { await git(wt, "fetch", "-q", "origin", ref); await git(wt, "merge", "-q", "--ff-only", sha); }
     const spec = path.join(cwd, process.env.FACTORY_DIR || ".scratch", m, "spec.md");
     if (job.spec && !exists(spec)) { fs.mkdirSync(path.dirname(spec), { recursive: true }); fs.writeFileSync(spec, job.spec); }
+    // A triage job (D214): the issue's text beside the spec, never in it.
+    const issue = path.join(path.dirname(spec), "issue.md");
+    if (job.issue && !exists(issue)) { fs.mkdirSync(path.dirname(issue), { recursive: true }); fs.writeFileSync(issue, job.issue); }
     // commands.env is often ignored by git (*.env): the worktree gets the clone's.
     const cmds = path.join(p.dir, ".factory/commands.env");
     if (exists(cmds) && !exists(path.join(cwd, ".factory/commands.env"))) { fs.mkdirSync(path.join(cwd, ".factory"), { recursive: true }); fs.copyFileSync(cmds, path.join(cwd, ".factory/commands.env")); }
