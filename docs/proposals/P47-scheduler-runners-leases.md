@@ -89,6 +89,7 @@ A runner on a laptop keeps its worktrees on the laptop's disk. A runner in Kuber
 |---|---|---|
 | draft PR open | `pr_open`; D189's CI read moves it to `ci_failed` or leaves it | freed |
 | `WAITING: human (<step>)` | `waiting`, with the step and its question | freed |
+| the `report` step of a triage or an investigation | `done`, with the step's text and the conclusion (D216) | freed |
 | exit 3 (provider error, hang) | `queued` again, after a delay, three times at most | freed |
 | a failure | `failed`, with the last lines | freed |
 | nothing: the lease expires | `queued` again, three times at most, then `failed` | lost |

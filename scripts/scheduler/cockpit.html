@@ -55,7 +55,7 @@ const fold = (title, text, key, open) => {
   const d = el("details"); d.dataset.key = key; d.open = open.has(key);
   d.append(el("summary", title), el("pre", text)); return d;
 };
-const ORDER = ["waiting", "running", "queued", "ci_failed", "failed", "pr_open", "closed"];
+const ORDER = ["waiting", "running", "queued", "ci_failed", "failed", "pr_open", "done", "closed"];
 
 function card(j, open) {
   const s = el("section", null, j.state);
@@ -64,10 +64,11 @@ function card(j, open) {
     el("span", `${j.kind}, $${j.cost.toFixed(2)}`, "dim"));
   s.append(line);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
-  if (j.state !== "waiting") return s;
-  s.append(el("p", `${j.step}: ${j.question}`, "question"));
+  if (j.state !== "waiting" && j.state !== "done") return s;
+  if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
   if (j.doc) s.append(fold("What the factory concluded", j.doc, `doc-${j.id}`, open));
+  if (j.state === "done") return s;
   const f = el("form"), input = el("input"), label = el("label", "Answer");
   input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true; input.value = usual(j.step);
   input.placeholder = "approve …, decide …, amend …, accept-unverified …, or go";

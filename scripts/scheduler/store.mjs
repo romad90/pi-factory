@@ -18,12 +18,13 @@ export const MAX_RETRIES = 3;    // a job lost or paused a fourth time fails
 // retry: counts against MAX_RETRIES; delay: seconds before the job is offered again.
 export const ENDS = {
   pr_open: { state: "pr_open" },                       // a draft PR is open
+  done: { state: "done" },                             // the mission ended with no PR: a triage or an investigation at its report (D216)
   waiting: { state: "waiting" },                       // a human step: the slot is free
   paused: { state: "queued", retry: true, delay: RETRY_DELAY },  // run.sh exit 3: provider error or hang
   failed: { state: "failed" },                         // run.sh exit 2
   lost: { state: "queued", retry: true, delay: 0 },    // the lease ended with no word from the runner
 };
-export const STATES = ["queued", "running", "waiting", "pr_open", "ci_failed", "failed", "closed"];
+export const STATES = ["queued", "running", "waiting", "pr_open", "ci_failed", "failed", "closed", "done"];
 
 const SCHEMA = `
 create table if not exists jobs (
@@ -171,7 +172,7 @@ export function open(file) {
           const key = `${f.repo}#${f.mission}`;
           let j = q("select * from jobs where key = ?").get(key);
           if (!j) {
-            const state = f.running ? "running" : f.step === "closed" ? "closed" : f.step === "ci-failed" ? "ci_failed" : f.step === "mr-open" ? "pr_open" : "waiting";
+            const state = f.running ? "running" : f.step === "closed" ? "closed" : f.step === "ci-failed" ? "ci_failed" : f.step === "mr-open" ? "pr_open" : f.step === "report" ? "done" : "waiting";
             const question = state !== "waiting" ? null : f.human && f.next ? f.next
               : 'this store did not know the mission. No runner has it, and the forge does not say whether it was queued or given up. Answer "go" to run it on';
             const r = q("insert into jobs (key, repo, mission, origin, state, step, question, created, updated) values (?, ?, ?, 'rebuild', ?, ?, ?, ?, ?)")
