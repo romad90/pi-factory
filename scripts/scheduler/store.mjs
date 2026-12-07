@@ -178,7 +178,9 @@ export function open(file) {
         const taken = [];
         for (const f of found) {
           const key = `${f.repo}#${f.mission}`;
-          let j = q("select * from jobs where key = ?").get(key);
+          // By repository and mission, not by key: the intake's key names the issue (D214), and a
+          // runner that starts again reports the same mission. Seen on the gym, 2026-12-08: a second job.
+          let j = q("select * from jobs where repo = ? and mission = ? order by id limit 1").get(f.repo, f.mission);
           if (!j) {
             const state = f.running ? "running" : f.step === "closed" ? "closed" : f.step === "ci-failed" ? "ci_failed" : f.step === "mr-open" ? "pr_open" : f.step === "report" ? "done" : "waiting";
             const question = state !== "waiting" ? null : f.human && f.next ? f.next

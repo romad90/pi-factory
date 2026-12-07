@@ -165,6 +165,14 @@ test("rebuild: a lost file comes back with the same states, from what the runner
   assert.equal(again.jobs().length, 3); assert.equal(again.runs(again.jobs()[2].id).length, 1);
 });
 
+test("rebuild: a mission the intake queued under an issue's key is the same job, not a second one (D214)", () => {
+  const s = fresh();
+  const id = s.enqueue({ key: `${R}#issue-7`, repo: R, mission: "triage-7-x", origin: "intake", kind: "triage" }, 0).job.id;
+  s.complete(s.take("A", [R], 0).run, "A", "done", { step: "report" }, 1);
+  assert.deepEqual(s.rebuild([{ repo: R, mission: "triage-7-x", step: "report", human: true, next: "ended" }], "B", 2), []);
+  assert.deepEqual(s.jobs().map((j) => [j.id, j.state, j.origin]), [[id, "done", "intake"]]);
+});
+
 test("rebuild: nothing starts on its own, and only a rebuilt job that never ran is taken back (D209)", () => {
   // A mission in progress that no runner has waits for a person's "go".
   const s = fresh();
