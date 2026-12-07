@@ -98,6 +98,10 @@ test("the cockpit: the page holds no data, a login gives a cookie, and the cooki
   assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: "http://evil.example" })).status, 403, "another site's page");
   assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: base })).status, 200);
   assert.equal((await post("/api/runner/poll", { repos: [R] }, { cookie, origin: base })).status, 403, "a person's cookie takes no run");
+  // The page's form queues a mission with the same route as the command line (D218).
+  assert.equal((await post("/api/jobs", { repo: R, mission: "typed", spec: "# Spec", origin: "cockpit" }, { cookie })).status, 403, "no Origin: not the page");
+  const typed = await post("/api/jobs", { repo: R, mission: "typed", spec: "# Spec", origin: "cockpit" }, { cookie, origin: base });
+  assert.deepEqual([typed.status, (await typed.json()).job.origin], [201, "cockpit"]);
   assert.equal((await post("/logout", {}, { cookie })).status, 200);
   assert.equal((await fetch(base + "/api/jobs", { headers: { cookie } })).status, 401, "after the logout the cookie is nothing");
   assert.equal((await fetch(base + "/api/jobs", { headers: { cookie: "factory_session=" + "0".repeat(64) } })).status, 401);
