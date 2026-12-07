@@ -122,8 +122,18 @@ test("pull request: the project's CI moves the job, a closed PR ends it", () => 
   assert.equal(s.pr(t.job.id, "failed", 6), null);
 });
 
+test("state table: a mission that ends at its report is done, and nothing starts it again (D216)", () => {
+  const s = fresh(), id = s.enqueue({ repo: R, mission: "t" }, 0).job.id;
+  const j = s.complete(s.take("A", [R], 0).run, "A", "done", { step: "report", question: "the class is not-a-bug", doc: "# Why" }, 1);
+  assert.deepEqual([j.state, j.step, j.question, j.doc], ["done", "report", "the class is not-a-bug", "# Why"]);
+  assert.equal(s.answer(id, "go", 2), null);
+  assert.equal(s.take("A", [R], 3), null);
+  s.rebuild([{ repo: R, mission: "u", step: "report", human: true, next: "ended" }], "B", 4);
+  assert.equal(s.jobs()[1].state, "done");
+});
+
 test("every way a run ends has a row, and every row a test above", () => {
-  assert.deepEqual(Object.keys(ENDS).sort(), ["failed", "lost", "paused", "pr_open", "waiting"]);
+  assert.deepEqual(Object.keys(ENDS).sort(), ["done", "failed", "lost", "paused", "pr_open", "waiting"]);
 });
 
 test("rebuild: a lost file comes back with the same states, from what the runners find (D209)", () => {
@@ -253,7 +263,7 @@ test("walk: the rules hold after every sequence of 9 calls", () => {
     A[`take ${r}`] = (s, c) => s.take(r, [R], c.now);
     for (const run of [1, 2]) {
       A[`heartbeat ${r} run ${run}`] = (s, c) => s.heartbeat(run, r, null, c.now, 1);
-      for (const o of ["pr_open", "waiting", "paused", "failed"]) A[`complete ${r} run ${run} ${o}`] = (s, c) => s.complete(run, r, o, {}, c.now);
+      for (const o of ["pr_open", "waiting", "paused", "failed", "done"]) A[`complete ${r} run ${run} ${o}`] = (s, c) => s.complete(run, r, o, {}, c.now);
     }
   }
   const replay = (path) => { const s = open(":memory:"), c = { now: 1000 }; for (const a of path) A[a](s, c); return [s, c]; };
@@ -271,7 +281,7 @@ test("walk: the rules hold after every sequence of 9 calls", () => {
       if (!from || from === j.state) continue;
       if (from === "failed") return `a failed job became ${j.state}`;
       // D209: a runner that still has the run takes a rebuilt job back, even one another runner saw closed.
-      if (from === "closed" && a !== "rebuild: A has the run") return `a closed job became ${j.state}`;
+      if ((from === "closed" || from === "done") && a !== "rebuild: A has the run") return `a ${from} job became ${j.state}`;
       if (j.state === "running" && !/^(take|rebuild)/.test(a)) return `a job began to run on "${a}"`;
     }
   };

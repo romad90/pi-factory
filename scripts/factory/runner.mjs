@@ -35,8 +35,8 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // a mission's name ends up in a path
 const ANSWERS = ["approve", "decide", "amend", "accept-unverified"];
 // What a person must read before answering a step, sent with the question so
 // the cockpit shows it (D215): the person may be far from this disk.
-// ponytail: the triage's conclusion only; the other steps show their question.
-const DOCS = { "approve-conclusion": "investigation.md" };
+// ponytail: an investigation's conclusion only; the other steps show their question.
+const DOCS = { "approve-conclusion": "investigation.md", report: "investigation.md" };
 const toRead = (cwd, mission, step) => { try { return DOCS[step] && fs.readFileSync(path.join(cwd, process.env.FACTORY_DIR || ".scratch", mission, DOCS[step]), "utf8"); } catch { return undefined; } };
 const NOTE = 1500;                         // characters of a run's last output kept in a report
 
@@ -268,6 +268,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       else if (code !== 0) { outcome = "failed"; detail = { note: tail }; }
       else {
         if (s?.step === "mr-open") outcome = "pr_open";
+        // The report is where a triage or an investigation ends (D99, D213): nothing is left to answer.
+        else if (s?.step === "report") { outcome = "done"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
         else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
         else { outcome = "failed"; detail = { note: `run.sh ended at step "${s?.step ?? "unknown"}", which is neither an open pull request nor a step for a person\n${tail}` }; }
       }
