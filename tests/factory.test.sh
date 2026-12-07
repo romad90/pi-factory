@@ -3011,6 +3011,12 @@ out="$(FACTORY_USAGE_DIRS="$work/usage" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=
 grep -q 'WAITING: human (approve-conclusion)' <<<"$out" && grep -q t1tri .scratch/trirun/usage.tsv 2>/dev/null \
   && t "run.sh takes a triage to its class in one wave, and the wave's cost is in the record before any build (D85)" || fail "triage run and its cost" "$out"$'\n'"$(cat .scratch/trirun/usage.tsv 2>&1)"
 rm -rf .scratch/trirun; git add -A .scratch; git commit -qm "test: triage run done" >/dev/null 2>&1 || true
+# ponytail: the loop itself is not run here (a poll needs the forge and 60 seconds); only what it refuses.
+bad=0; for v in "" 5 59 abc "60 extra"; do
+  # shellcheck disable=SC2086
+  out="$(bash scripts/factory/factory.sh intake --every $v 2>&1)" && bad=1; grep -q 'usage: factory intake --every <seconds>' <<<"$out" || bad=1
+done
+[ "$bad" = 0 ] && t "factory intake --every refuses no number, a number under 60, and a word after it (D216)" || fail "intake --every" "$out"
 
 echo "Install once (D92)"
 mkdir -p "$PI_CODING_AGENT_DIR"

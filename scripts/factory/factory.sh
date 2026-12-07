@@ -14,7 +14,8 @@
 #   factory verify <mission>                      run the done condition's commands, no model (D106)
 #   factory restore <mission> [<folder>]          a mission back from origin's hidden ref, in a new worktree (D202)
 #   factory enqueue <spec> [--repo <url>] [--mission <name>]   queue a mission on the scheduler's control plane; twice makes one job (D206)
-#   factory intake                                one poll of the forge: each open issue an approver labelled factory:triage becomes a triage job (D214)
+#   factory intake [--every <seconds>]            one poll of the forge: each open issue an approver labelled factory:triage becomes a triage job (D214);
+#                                                 with --every, a poll every N seconds until stopped (D216)
 #   factory jobs                                  the control plane's jobs and their states
 #   factory jobs answer <id> <words...>           answer a job that waits for a person: approve, decide <text>, amend <text>, go
 #   factory runner [--slots N] [<clone>...]      take queued missions from the scheduler's control plane and run them (D205)
@@ -43,7 +44,15 @@ case "$cmd" in
     esac
     exec node "$here/models-profile.mjs" "$@" ;;
   enqueue) exec node "$here/jobs.mjs" enqueue "$@" ;;
-  intake) exec node "$here/jobs.mjs" intake "$@" ;;
+  intake)
+    [ "${1:-}" = "--every" ] || exec node "$here/jobs.mjs" intake "$@"
+    # D216: one poll every N seconds, each in its own process: a poll that fails
+    # (the forge or the control plane is away) says why and the next one tries again.
+    case "${2:-}" in ''|*[!0-9]*) echo "factory: usage: factory intake --every <seconds>   (60 or more)" >&2; exit 2 ;; esac
+    [ "$2" -ge 60 ] && [ $# -eq 2 ] || { echo "factory: usage: factory intake --every <seconds>   (60 or more)" >&2; exit 2; }
+    echo "factory: an intake poll every $2 seconds, in $(pwd) (Ctrl+C to stop)"
+    trap 'kill $! 2>/dev/null; exit 0' INT TERM
+    while :; do node "$here/jobs.mjs" intake || true; sleep "$2" & wait $!; done ;;
 esac
 case "$cmd" in */*|.*) echo "factory: unknown command: $cmd" >&2; exit 2 ;; esac
 if [ -f "$here/$cmd.sh" ]; then exec bash "$here/$cmd.sh" "$@"; fi

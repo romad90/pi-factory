@@ -63,7 +63,7 @@ if (cmd === "enqueue") {
   // ponytail: GitHub only (gh); GitLab needs the same reads with glab.
   // ponytail: a comment deleted after the label is not seen. An issue with more
   // than 100 comments, or 100 label and title events after the label, is skipped.
-  if (args.length) die("usage: factory intake   (no option: one poll; run it from cron, launchd or a shell loop)");
+  if (args.length) die("usage: factory intake [--every <seconds>]   (no option: one poll)");
   const LABEL = "factory:triage";
   const perHour = Number(process.env.FACTORY_INTAKE_PER_HOUR ?? 2);
   if (!(perHour >= 0)) die("FACTORY_INTAKE_PER_HOUR is not a number");
