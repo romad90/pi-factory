@@ -31,7 +31,8 @@ const STUBS = {
 case "$m" in
   ok-*) echo mr-open > .step ;;
   ask-*) if [ -f .answered ]; then echo mr-open > .step; echo 2.25 > .cost; else echo approve > .step; echo 1.5 > .cost; fi ;;
-  conclude-*) if [ -f .answered ]; then echo report > .step; else echo approve-conclusion > .step; fi; mkdir -p ".scratch/$m"; echo "**Class:** not-a-bug" > ".scratch/$m/investigation.md" ;;
+  conclude-*) if [ -f .answered ]; then echo report > .step; else echo approve-conclusion > .step; fi; mkdir -p ".scratch/$m"; echo "**Class:** not-a-bug" > ".scratch/$m/investigation.md"
+    mkdir -p ".scratch/$m/notes"; echo A > ".scratch/$m/notes/a.md"; echo B > ".scratch/$m/notes/b.txt"; echo I > ".scratch/$m/issue.md"; echo S > secret.md ;;
   pause-*) echo "provider error 529"; exit 3 ;;
   bad-*) echo "boom: the script failed"; exit 2 ;;
   nap-*) sleep 1; echo mr-open > .step ;;
@@ -41,7 +42,9 @@ case "$m" in
 esac`,
   "status.sh": `s="$(cat .step 2>/dev/null || echo spec)"; h=false; case "$s" in approve*|report) h=true ;; esac
 u=null; [ ! -f .cost ] || u="{\\"cost\\":$(cat .cost)}"
-printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s,"usage":%s}]}\\n' "$s" "$s" "$h" "$u"`,
+n="what to do at $s"; q=""
+case "$s" in approve-conclusion|report) q="Is it a bug?"; n="read .scratch/$1/investigation.md, .scratch/$1/issue.md, .scratch/$1/notes/ and .scratch/$1/../../secret.md." ;; esac
+printf '{"missions":[{"step":"%s","next":"%s","question":"%s","human":%s,"usage":%s}]}\\n' "$s" "$n" "$q" "$h" "$u"`,
   "link.sh": "touch .linked",
   // The forge's CLI, as the runner calls it to read a pull request (D217).
   "gh": `case "$*" in
@@ -117,12 +120,13 @@ test("a triage job: the issue's text goes beside the spec, in its own file (D214
   assert.equal(readFileSync(join(dir, "spec.md"), "utf8"), "# Triage\n");
 });
 
-test("a triage that waits for its approval: the conclusion goes to the control plane with the question (D215)", async (t) => {
+test("a step for a person: the open question and the mission's files its text names go to the control plane, and no other file (D215, D218)", async (t) => {
   const w = world(t), cp = await plane(t);
   const id = queue(cp, w, "conclude-9");
   await start(t, cp, w);
   const j = await state(cp, id, "waiting");
-  assert.deepEqual([j.step, j.doc], ["approve-conclusion", "**Class:** not-a-bug\n"]);
+  // Not issue.md (the job has the issue), not notes/b.txt (a folder gives its .md files), not a file outside the mission.
+  assert.deepEqual([j.step, j.doc], ["approve-conclusion", "===== the open question =====\nIs it a bug?\n\n===== investigation.md =====\n**Class:** not-a-bug\n\n\n===== notes/a.md =====\nA\n"]);
   assert.equal(cp.store.jobs()[0].doc, j.doc);
   // Approved: the mission ends at its report, and the job is done, with the conclusion still to read (D216).
   cp.store.answer(id, "approve conclusion", cp.clock.now);

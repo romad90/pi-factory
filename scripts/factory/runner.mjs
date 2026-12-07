@@ -34,10 +34,28 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // a mission's name ends up in a path
 // person already acted in the worktree by hand.
 const ANSWERS = ["approve", "decide", "amend", "accept-unverified"];
 // What a person must read before answering a step, sent with the question so
-// the cockpit shows it (D215): the person may be far from this disk.
-// ponytail: an investigation's conclusion only; the other steps show their question.
-const DOCS = { "approve-conclusion": "investigation.md", report: "investigation.md" };
-const toRead = (cwd, mission, step) => { try { return DOCS[step] && fs.readFileSync(path.join(cwd, process.env.FACTORY_DIR || ".scratch", mission, DOCS[step]), "utf8"); } catch { return undefined; } };
+// the cockpit shows it (D215, D218): the person may be far from this disk.
+// It is the open question, then each file of the mission that the step's text
+// names (next.sh says what to read), a folder as its .md files. Never a file
+// outside the mission's folder, and not issue.md: the job has the issue's text.
+const DOC = 1 << 16;   // characters; the control plane keeps no more
+const toRead = (cwd, mission, s) => {
+  const rel = path.join(process.env.FACTORY_DIR || ".scratch", mission), parts = [], seen = new Set(["issue.md"]);
+  let base; try { base = fs.realpathSync(path.join(cwd, rel)); } catch { return undefined; }
+  if (s.question) parts.push(`===== the open question =====\n${s.question}`);
+  const add = (name) => {
+    if (seen.has(name)) return; seen.add(name);
+    try {
+      const f = fs.realpathSync(path.join(base, name));
+      if (f !== base && !f.startsWith(base + path.sep)) return;
+      if (fs.statSync(f).isDirectory()) { for (const e of fs.readdirSync(f).sort()) if (e.endsWith(".md")) add(path.join(name, e)); return; }
+      parts.push(`===== ${name} =====\n${fs.readFileSync(f, "utf8")}`);
+    } catch {}
+  };
+  const at = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const m of String(s.next || "").matchAll(new RegExp(`${at}/([\\w./-]+)`, "g"))) add(m[1].replace(/[./]+$/, ""));
+  return parts.length ? parts.join("\n\n").slice(0, DOC) : undefined;
+};
 const NOTE = 1500;                         // characters of a run's last output kept in a report
 
 const sh = async (cwd, cmd, args) => (await exec(cmd, args, { cwd, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
@@ -270,8 +288,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       else {
         if (s?.step === "mr-open") outcome = "pr_open";
         // The report is where a triage or an investigation ends (D99, D213): nothing is left to answer.
-        else if (s?.step === "report") { outcome = "done"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
-        else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
+        else if (s?.step === "report") { outcome = "done"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s) }; }
+        else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s) }; }
         else { outcome = "failed"; detail = { note: `run.sh ended at step "${s?.step ?? "unknown"}", which is neither an open pull request nor a step for a person\n${tail}` }; }
       }
       detail.cost = cost(s);

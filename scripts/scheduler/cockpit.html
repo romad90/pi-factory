@@ -68,7 +68,7 @@ function card(j, open) {
   if (j.state !== "waiting" && j.state !== "done") return s;
   if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
-  if (j.doc) s.append(fold("What the factory concluded", j.doc, `doc-${j.id}`, open));
+  if (j.doc) s.append(fold("What to read", j.doc, `doc-${j.id}`, open));
   if (j.state === "done") return s;
   const f = el("form"), input = el("input"), label = el("label", "Answer");
   input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true; input.value = usual(j.step);
