@@ -43,6 +43,10 @@ test("who may call which route", async (t) => {
   assert.equal((await api("token-a", "GET", "/api/jobs"))[0], 403, "a runner cannot list jobs");
   assert.equal((await api("token-a", "POST", "/api/jobs", { repo: R, mission: "m" }))[0], 403, "nor queue one");
   assert.equal((await api("pw", "POST", "/api/runner/poll", { repos: [R] }))[0], 403, "a person's token takes no run");
+  assert.equal((await api("pw", "POST", "/api/runner/prs", { repos: [R] }))[0], 403);
+  assert.deepEqual(await api("token-a", "POST", "/api/runner/prs", { repos: [R] }), [200, { jobs: [] }]);
+  assert.equal((await api("token-a", "POST", "/api/runner/jobs/1/pr", { what: "gone" }))[0], 400);
+  assert.deepEqual(await api("token-a", "POST", "/api/runner/jobs/1/pr", { what: "merged" }), [200, { job: null }], "no such open pull request: nothing changes");
   assert.equal((await api("pw", "GET", "/api/nothing"))[0], 404);
   assert.equal((await api("pw", "POST", "/api/jobs", "{not json"))[0], 400);
   assert.equal((await api("pw", "POST", "/api/jobs", { repo: R }))[0], 400);

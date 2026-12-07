@@ -144,14 +144,22 @@ export function open(file) {
       });
     },
 
-    // D189's read of the project's CI on an open pull request, and its end.
+    // What became of a job's pull request, as a runner read it on the forge (D189, D217):
+    // its CI passed or failed, or the PR is merged or closed. Null when that changes nothing.
     pr(jobId, what, now) {
-      const to = { passed: "pr_open", failed: "ci_failed", closed: "closed" }[what];
+      const to = { passed: "pr_open", failed: "ci_failed", closed: "closed", merged: "closed" }[what];
       if (!to) throw new Error(`unknown PR state: ${what}`);
+      const note = { merged: "the pull request is merged", closed: "the pull request is closed without a merge" }[what] ?? null;
       return tx(() => {
-        const r = q("update jobs set state = ?, updated = ? where id = ? and state in ('pr_open', 'ci_failed')").run(to, now, jobId);
+        const r = q("update jobs set state = ?, note = coalesce(?, note), updated = ? where id = ? and state in ('pr_open', 'ci_failed') and state != ?").run(to, note, now, jobId, to);
         return r.changes ? job(jobId) : null;
       });
+    },
+
+    // The jobs whose pull request a runner of these repositories should read again.
+    prs(repos) {
+      if (!repos.length) return [];
+      return q(`select id, repo, mission from jobs where state in ('pr_open', 'ci_failed') and repo in (${repos.map(() => "?").join(",")}) order by id`).all(...repos);
     },
 
     // The file was lost (D209). A runner reports each mission it finds on the
