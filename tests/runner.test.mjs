@@ -43,6 +43,13 @@ esac`,
 u=null; [ ! -f .cost ] || u="{\\"cost\\":$(cat .cost)}"
 printf '{"missions":[{"step":"%s","next":"what to do at %s","human":%s,"usage":%s}]}\\n' "$s" "$s" "$h" "$u"`,
   "link.sh": "touch .linked",
+  // The forge's CLI, as the runner calls it to read a pull request (D217).
+  "gh": `case "$*" in
+  *mission/ok-merged-*) echo '[{"state":"MERGED","statusCheckRollup":[]}]' ;;
+  *mission/ok-red-*) echo '[{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"FAILURE"}]}]' ;;
+  *mission/ok-green-*) echo '[{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"},{"state":"SUCCESS"}]}]' ;;
+  *) echo '[]' ;;
+esac`,
   "human.sh": `echo "$*" > .answered`,
 };
 
@@ -76,8 +83,8 @@ async function plane(t, { db = join(mkdtempSync(join(tmpdir(), "sched-")), "stor
   t.after(close);
   return { url: `http://127.0.0.1:${server.address().port}`, port: server.address().port, db, clock, store, tick, close };
 }
-async function start(t, cp, w, { token = "token-a", clone = "a", slots = 1 } = {}) {
-  const r = await runner({ url: cp.url, token, folders: [w.dirs[clone]], slots, scripts: w.scripts, poll: 0.05, beat: 0.1, say: () => {} });
+async function start(t, cp, w, { token = "token-a", clone = "a", slots = 1, prEvery = 300 } = {}) {
+  const r = await runner({ url: cp.url, token, folders: [w.dirs[clone]], slots, scripts: w.scripts, poll: 0.05, beat: 0.1, prEvery, gh: join(w.scripts, "gh"), say: () => {} });
   t.after(() => r.stop());
   return r;
 }
@@ -121,6 +128,17 @@ test("a triage that waits for its approval: the conclusion goes to the control p
   cp.store.answer(id, "approve conclusion", cp.clock.now);
   const end = await state(cp, id, "done");
   assert.deepEqual([end.step, end.doc], ["report", j.doc]);
+});
+
+test("an open pull request is read again on the forge: merged ends the job, a red CI marks it, a green one leaves it (D217)", async (t) => {
+  const w = world(t), cp = await plane(t);
+  const merged = queue(cp, w, "ok-merged-1"), red = queue(cp, w, "ok-red-2"), green = queue(cp, w, "ok-green-3");
+  await start(t, cp, w, { slots: 3, prEvery: 0.1 });
+  const m = await state(cp, merged, "closed");
+  assert.equal(m.note, "the pull request is merged");
+  await state(cp, red, "ci_failed");
+  await state(cp, green, "pr_open");
+  assert.deepEqual(cp.store.prs([w.repo]).map((j) => j.mission), ["ok-red-2", "ok-green-3"]);
 });
 
 test("how a run ends: exit 3 is queued again, exit 2 fails with its last lines, a bad name never reaches a path", async (t) => {

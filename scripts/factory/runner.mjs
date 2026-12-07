@@ -90,7 +90,8 @@ async function project(folder) {
 // runner({ url, token, folders, slots, scripts, poll, beat, say }) → { stop() }
 // scripts: where run.sh, link.sh, status.sh and human.sh live (a test passes its own).
 // poll, beat: seconds between two polls, and between two heartbeats.
-export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, say = (t) => console.log(`runner: ${t}`) }) {
+// prEvery: seconds between two reads of the open pull requests (D217); gh: the forge's CLI.
+export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, prEvery = 300, gh = "gh", say = (t) => console.log(`runner: ${t}`) }) {
   if (!token) throw new Error("FACTORY_RUNNER_TOKEN is not set: the control plane accepts no runner without its token");
   const projects = [];
   for (const f of folders) {
@@ -302,11 +303,33 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       await sleep(poll * 1000);
     }
   })();
+  // D217: a job stays "pr open" in the store until someone reads the forge. The runner has
+  // the clone and the forge's login, so it reads each open pull request and says what became of it.
+  // ponytail: GitHub only (gh). One call per open pull request: read the list in one call if it grows.
+  const GONE = { MERGED: "merged", CLOSED: "closed" }, BAD = ["FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"], GOOD = ["SUCCESS", "SKIPPED", "NEUTRAL"];
+  let reading = false, deaf = false;
+  const prs = async () => {
+    if (reading || stopping) return; reading = true;
+    try {
+      const r = await api("/api/runner/prs", { repos: projects.map((p) => p.repo) });
+      for (const j of r?.body?.jobs ?? []) {
+        const p = projects.find((x) => x.repo === j.repo); if (!p || !NAME.test(j.mission)) continue;
+        const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup"]))[0];
+        if (!pr) continue;
+        const checks = (pr.statusCheckRollup ?? []).map((c) => c.conclusion || c.state || c.status);
+        const what = GONE[pr.state] ?? (checks.some((c) => BAD.includes(c)) ? "failed" : checks.length && checks.every((c) => GOOD.includes(c)) ? "passed" : null);
+        if (what) await api(`/api/runner/jobs/${j.id}/pr`, { what });
+      }
+      deaf = false;
+    } catch (e) { if (!deaf) { deaf = true; say(`could not read the open pull requests (${why(e).split("\n").pop()}): their jobs stay as they are, and I try again`); } }
+    reading = false;
+  };
+  prs(); const prTimer = setInterval(prs, prEvery * 1000); prTimer.unref();
   say(`${slots} slot(s) for ${projects.map((p) => p.repo).join(", ")} on ${url}`);
   return {
     done: loop,
     // Stops every run and reports nothing: each lease ends, and the job is offered again.
-    stop() { stopping = true; for (const r of mine) if (r.pid) stopRun(r.pid); },
+    stop() { stopping = true; clearInterval(prTimer); for (const r of mine) if (r.pid) stopRun(r.pid); },
   };
 }
 

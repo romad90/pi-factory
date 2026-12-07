@@ -64,6 +64,7 @@ function card(j, open) {
     el("span", `${j.kind}, $${j.cost.toFixed(2)}`, "dim"));
   s.append(line);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
+  if (j.state === "closed" && j.note) s.append(el("p", j.note, "dim"));
   if (j.state !== "waiting" && j.state !== "done") return s;
   if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
