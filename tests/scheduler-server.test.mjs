@@ -43,6 +43,10 @@ test("who may call which route", async (t) => {
   assert.equal((await api("token-a", "GET", "/api/jobs"))[0], 403, "a runner cannot list jobs");
   assert.equal((await api("token-a", "POST", "/api/jobs", { repo: R, mission: "m" }))[0], 403, "nor queue one");
   assert.equal((await api("pw", "POST", "/api/runner/poll", { repos: [R] }))[0], 403, "a person's token takes no run");
+  assert.equal((await api("pw", "POST", "/api/runner/prs", { repos: [R] }))[0], 403);
+  assert.deepEqual(await api("token-a", "POST", "/api/runner/prs", { repos: [R] }), [200, { jobs: [] }]);
+  assert.equal((await api("token-a", "POST", "/api/runner/jobs/1/pr", { what: "gone" }))[0], 400);
+  assert.deepEqual(await api("token-a", "POST", "/api/runner/jobs/1/pr", { what: "merged" }), [200, { job: null }], "no such open pull request: nothing changes");
   assert.equal((await api("pw", "GET", "/api/nothing"))[0], 404);
   assert.equal((await api("pw", "POST", "/api/jobs", "{not json"))[0], 400);
   assert.equal((await api("pw", "POST", "/api/jobs", { repo: R }))[0], 400);
@@ -94,6 +98,10 @@ test("the cockpit: the page holds no data, a login gives a cookie, and the cooki
   assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: "http://evil.example" })).status, 403, "another site's page");
   assert.equal((await post(`/api/jobs/${job.id}/answer`, { answer: "approve conclusion" }, { cookie, origin: base })).status, 200);
   assert.equal((await post("/api/runner/poll", { repos: [R] }, { cookie, origin: base })).status, 403, "a person's cookie takes no run");
+  // The page's form queues a mission with the same route as the command line (D218).
+  assert.equal((await post("/api/jobs", { repo: R, mission: "typed", spec: "# Spec", origin: "cockpit" }, { cookie })).status, 403, "no Origin: not the page");
+  const typed = await post("/api/jobs", { repo: R, mission: "typed", spec: "# Spec", origin: "cockpit" }, { cookie, origin: base });
+  assert.deepEqual([typed.status, (await typed.json()).job.origin], [201, "cockpit"]);
   assert.equal((await post("/logout", {}, { cookie })).status, 200);
   assert.equal((await fetch(base + "/api/jobs", { headers: { cookie } })).status, 401, "after the logout the cookie is nothing");
   assert.equal((await fetch(base + "/api/jobs", { headers: { cookie: "factory_session=" + "0".repeat(64) } })).status, 401);

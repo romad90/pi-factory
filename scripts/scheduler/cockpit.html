@@ -23,7 +23,8 @@
   pre, .question { white-space: pre-wrap; overflow-wrap: anywhere; }
   pre { background: #8881; padding: .6rem; border-radius: 4px; max-height: 30rem; overflow: auto; }
   form { display: flex; gap: .5rem; margin-top: .5rem; }
-  input { flex: 1; font: inherit; padding: .3rem .5rem; }
+  #queue { flex-direction: column; }
+  input, textarea { flex: 1; font: inherit; padding: .3rem .5rem; }
   button { font: inherit; padding: .3rem .8rem; }
 </style>
 </head>
@@ -36,6 +37,19 @@
   <button>Log in</button>
 </form>
 <p id="err" role="alert"></p>
+<details id="new" hidden>
+  <summary>Queue a mission</summary>
+  <form id="queue">
+    <label for="q-repo">Repository</label>
+    <input id="q-repo" list="repos" placeholder="owner/name" required pattern="[^\/\s]+\/[^\/\s]+">
+    <datalist id="repos"></datalist>
+    <label for="q-mission">Mission</label>
+    <input id="q-mission" placeholder="lowercase-words-and-dashes" required pattern="[a-z0-9]+(-[a-z0-9]+)*">
+    <label for="q-spec">Spec</label>
+    <textarea id="q-spec" rows="12" required placeholder="# The spec, as in spec.md"></textarea>
+    <button>Queue it</button>
+  </form>
+</details>
 <main id="jobs"></main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -47,7 +61,7 @@ const api = async (method, path, body) => {
   if (!r.ok) throw new Error(json.error || `the control plane answered ${r.status}`);
   return json;
 };
-const show = (inside) => { $("login").hidden = inside; $("out").hidden = !inside; if (!inside) { $("jobs").replaceChildren(); $("hold").textContent = ""; shown = ""; } };
+const show = (inside) => { $("login").hidden = inside; $("out").hidden = !inside; $("new").hidden = !inside; if (!inside) { $("jobs").replaceChildren(); $("hold").textContent = ""; shown = ""; } };
 const say = (e) => { $("err").textContent = e ? e.message : ""; };
 // A step's usual answer, for the person to read and send or change.
 const usual = (step) => (step || "").startsWith("approve-") ? `approve ${step.slice(8)}` : "";
@@ -64,10 +78,11 @@ function card(j, open) {
     el("span", `${j.kind}, $${j.cost.toFixed(2)}`, "dim"));
   s.append(line);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
+  if (j.state === "closed" && j.note) s.append(el("p", j.note, "dim"));
   if (j.state !== "waiting" && j.state !== "done") return s;
   if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
-  if (j.doc) s.append(fold("What the factory concluded", j.doc, `doc-${j.id}`, open));
+  if (j.doc) s.append(fold("What to read", j.doc, `doc-${j.id}`, open));
   if (j.state === "done") return s;
   const f = el("form"), input = el("input"), label = el("label", "Answer");
   input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true; input.value = usual(j.step);
@@ -83,7 +98,7 @@ function card(j, open) {
 let shown = "";
 async function load(force) {
   // A person who is typing an answer keeps the page as it is.
-  if (!force && $("jobs").contains(document.activeElement)) return;
+  if (!force && ($("jobs").contains(document.activeElement) || $("new").contains(document.activeElement))) return;
   let r; try { r = await api("GET", "/api/jobs"); } catch (e) { if (!$("login").hidden) return; return say(e); }
   show(true); say();
   const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.dataset.key));
@@ -91,6 +106,7 @@ async function load(force) {
   $("when").textContent = `${r.jobs.length} job${r.jobs.length === 1 ? "" : "s"}, read at ${new Date(r.now * 1000).toLocaleTimeString()}`;
   // Nothing new: the page stays as it is, with the place a person has read to.
   const text = JSON.stringify(r.jobs); if (text === shown) return; shown = text;
+  $("repos").replaceChildren(...[...new Set(r.jobs.map((j) => j.repo))].map((repo) => { const o = el("option"); o.value = repo; return o; }));
   const jobs = r.jobs.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.id - a.id);
   $("jobs").replaceChildren(...(jobs.length ? jobs.map((j) => card(j, open)) : [el("p", "No job yet.", "dim")]));
 }
@@ -98,6 +114,15 @@ async function load(force) {
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
   try { await api("POST", "/login", { password: $("pw").value }); $("pw").value = ""; say(); await load(true); } catch (x) { say(x); }
+});
+// A runner that serves the repository takes the job at its next free slot: it starts to spend.
+$("queue").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("POST", "/api/jobs", { repo: $("q-repo").value.trim(), mission: $("q-mission").value, spec: $("q-spec").value, origin: "cockpit" });
+    if (!r.created) throw new Error(`job ${r.job.id} is already this mission in this repository (${r.job.state}): nothing changed`);
+    $("q-mission").value = $("q-spec").value = ""; $("new").open = false; say(); await load(true);
+  } catch (x) { say(x); }
 });
 $("out").addEventListener("click", async () => { await api("POST", "/logout").catch(() => {}); show(false); });
 load(true);

@@ -34,10 +34,28 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // a mission's name ends up in a path
 // person already acted in the worktree by hand.
 const ANSWERS = ["approve", "decide", "amend", "accept-unverified"];
 // What a person must read before answering a step, sent with the question so
-// the cockpit shows it (D215): the person may be far from this disk.
-// ponytail: an investigation's conclusion only; the other steps show their question.
-const DOCS = { "approve-conclusion": "investigation.md", report: "investigation.md" };
-const toRead = (cwd, mission, step) => { try { return DOCS[step] && fs.readFileSync(path.join(cwd, process.env.FACTORY_DIR || ".scratch", mission, DOCS[step]), "utf8"); } catch { return undefined; } };
+// the cockpit shows it (D215, D218): the person may be far from this disk.
+// It is the open question, then each file of the mission that the step's text
+// names (next.sh says what to read), a folder as its .md files. Never a file
+// outside the mission's folder, and not issue.md: the job has the issue's text.
+const DOC = 1 << 16;   // characters; the control plane keeps no more
+const toRead = (cwd, mission, s) => {
+  const rel = path.join(process.env.FACTORY_DIR || ".scratch", mission), parts = [], seen = new Set(["issue.md"]);
+  let base; try { base = fs.realpathSync(path.join(cwd, rel)); } catch { return undefined; }
+  if (s.question) parts.push(`===== the open question =====\n${s.question}`);
+  const add = (name) => {
+    if (seen.has(name)) return; seen.add(name);
+    try {
+      const f = fs.realpathSync(path.join(base, name));
+      if (f !== base && !f.startsWith(base + path.sep)) return;
+      if (fs.statSync(f).isDirectory()) { for (const e of fs.readdirSync(f).sort()) if (e.endsWith(".md")) add(path.join(name, e)); return; }
+      parts.push(`===== ${name} =====\n${fs.readFileSync(f, "utf8")}`);
+    } catch {}
+  };
+  const at = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const m of String(s.next || "").matchAll(new RegExp(`${at}/([\\w./-]+)`, "g"))) add(m[1].replace(/[./]+$/, ""));
+  return parts.length ? parts.join("\n\n").slice(0, DOC) : undefined;
+};
 const NOTE = 1500;                         // characters of a run's last output kept in a report
 
 const sh = async (cwd, cmd, args) => (await exec(cmd, args, { cwd, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
@@ -90,7 +108,8 @@ async function project(folder) {
 // runner({ url, token, folders, slots, scripts, poll, beat, say }) → { stop() }
 // scripts: where run.sh, link.sh, status.sh and human.sh live (a test passes its own).
 // poll, beat: seconds between two polls, and between two heartbeats.
-export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, say = (t) => console.log(`runner: ${t}`) }) {
+// prEvery: seconds between two reads of the open pull requests (D217); gh: the forge's CLI.
+export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, prEvery = 300, gh = "gh", say = (t) => console.log(`runner: ${t}`) }) {
   if (!token) throw new Error("FACTORY_RUNNER_TOKEN is not set: the control plane accepts no runner without its token");
   const projects = [];
   for (const f of folders) {
@@ -269,8 +288,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       else {
         if (s?.step === "mr-open") outcome = "pr_open";
         // The report is where a triage or an investigation ends (D99, D213): nothing is left to answer.
-        else if (s?.step === "report") { outcome = "done"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
-        else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s.step) }; }
+        else if (s?.step === "report") { outcome = "done"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s) }; }
+        else if (s?.human) { outcome = "waiting"; detail = { step: s.step, question: s.next, doc: toRead(cwd, job.mission, s) }; }
         else { outcome = "failed"; detail = { note: `run.sh ended at step "${s?.step ?? "unknown"}", which is neither an open pull request nor a step for a person\n${tail}` }; }
       }
       detail.cost = cost(s);
@@ -302,11 +321,33 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       await sleep(poll * 1000);
     }
   })();
+  // D217: a job stays "pr open" in the store until someone reads the forge. The runner has
+  // the clone and the forge's login, so it reads each open pull request and says what became of it.
+  // ponytail: GitHub only (gh). One call per open pull request: read the list in one call if it grows.
+  const GONE = { MERGED: "merged", CLOSED: "closed" }, BAD = ["FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"], GOOD = ["SUCCESS", "SKIPPED", "NEUTRAL"];
+  let reading = false, deaf = false;
+  const prs = async () => {
+    if (reading || stopping) return; reading = true;
+    try {
+      const r = await api("/api/runner/prs", { repos: projects.map((p) => p.repo) });
+      for (const j of r?.body?.jobs ?? []) {
+        const p = projects.find((x) => x.repo === j.repo); if (!p || !NAME.test(j.mission)) continue;
+        const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup"]))[0];
+        if (!pr) continue;
+        const checks = (pr.statusCheckRollup ?? []).map((c) => c.conclusion || c.state || c.status);
+        const what = GONE[pr.state] ?? (checks.some((c) => BAD.includes(c)) ? "failed" : checks.length && checks.every((c) => GOOD.includes(c)) ? "passed" : null);
+        if (what) await api(`/api/runner/jobs/${j.id}/pr`, { what });
+      }
+      deaf = false;
+    } catch (e) { if (!deaf) { deaf = true; say(`could not read the open pull requests (${why(e).split("\n").pop()}): their jobs stay as they are, and I try again`); } }
+    reading = false;
+  };
+  prs(); const prTimer = setInterval(prs, prEvery * 1000); prTimer.unref();
   say(`${slots} slot(s) for ${projects.map((p) => p.repo).join(", ")} on ${url}`);
   return {
     done: loop,
     // Stops every run and reports nothing: each lease ends, and the job is offered again.
-    stop() { stopping = true; for (const r of mine) if (r.pid) stopRun(r.pid); },
+    stop() { stopping = true; clearInterval(prTimer); for (const r of mine) if (r.pid) stopRun(r.pid); },
   };
 }
 

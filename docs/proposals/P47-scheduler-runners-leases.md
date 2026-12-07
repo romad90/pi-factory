@@ -1,6 +1,6 @@
 # P47. A scheduler with runners and leases: a queue of missions, several at once, one cockpit
 
-**Status:** stage 1 built (D203 to D212); stage 2 built in part on 2026-12-05 (D215: one page for every job, the login, the answer box; a mission's board and timeline are not on it); stages 3 and 4 not built, but the label intake of stage 4 exists (D214). Revised on 2026-12-02 after the owner's answers: the resilient form, not the shortest · **Effort:** L, in four stages · **Depends on:** D91 (the scripted lead), D151 (idle watch), D189, D199; P37 done. P36, P40, P42 and P46 plug into it. It takes over part of P12
+**Status:** stage 1 built (D203 to D212); stage 2 built in part on 2026-12-05 (D215 to D218: one page for every job, the login, the answer box, what to read at each human step, a form to queue a mission; a mission's board and timeline are not on it); stages 3 and 4 not built, but the label intake of stage 4 exists (D214). Revised on 2026-12-02 after the owner's answers: the resilient form, not the shortest · **Effort:** L, in four stages · **Depends on:** D91 (the scripted lead), D151 (idle watch), D189, D199; P37 done. P36, P40, P42 and P46 plug into it. It takes over part of P12
 
 ## Problem
 
@@ -87,7 +87,7 @@ A runner on a laptop keeps its worktrees on the laptop's disk. A runner in Kuber
 
 | `run.sh` ends with | The control plane sets the job to | Slot |
 |---|---|---|
-| draft PR open | `pr_open`; D189's CI read moves it to `ci_failed` or leaves it | freed |
+| draft PR open | `pr_open`; the runner reads the pull request again every five minutes: a failed check makes it `ci_failed`, a merge or a close makes it `closed` (D217) | freed |
 | `WAITING: human (<step>)` | `waiting`, with the step and its question | freed |
 | the `report` step of a triage or an investigation | `done`, with the step's text and the conclusion (D216) | freed |
 | exit 3 (provider error, hang) | `queued` again, after a delay, three times at most | freed |

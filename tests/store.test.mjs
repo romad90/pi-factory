@@ -118,8 +118,14 @@ test("pull request: the project's CI moves the job, a closed PR ends it", () => 
   s.complete(t.run, "A", "pr_open", {}, 2);
   assert.equal(s.pr(t.job.id, "failed", 3).state, "ci_failed");
   assert.equal(s.pr(t.job.id, "passed", 4).state, "pr_open");
-  assert.equal(s.pr(t.job.id, "closed", 5).state, "closed");
+  assert.equal(s.pr(t.job.id, "passed", 4), null, "the same state again changes nothing");
+  assert.deepEqual(s.prs([R]).map((j) => j.id), [t.job.id]); assert.deepEqual(s.prs(["other/x"]), []);
+  const c = s.pr(t.job.id, "closed", 5);
+  assert.deepEqual([c.state, c.note], ["closed", "the pull request is closed without a merge"]);
   assert.equal(s.pr(t.job.id, "failed", 6), null);
+  assert.deepEqual(s.prs([R]), []);
+  const m = running(); m.s.complete(m.t.run, "A", "pr_open", {}, 2);
+  assert.deepEqual([m.s.pr(m.t.job.id, "merged", 3).state, m.s.job(m.t.job.id).note], ["closed", "the pull request is merged"]);
 });
 
 test("state table: a mission that ends at its report is done, and nothing starts it again (D216)", () => {
@@ -157,6 +163,14 @@ test("rebuild: a lost file comes back with the same states, from what the runner
   assert.equal(again.heartbeat(kept[0].run, "A", null, 10), true, "and it goes on under its new id");
   assert.deepEqual(again.rebuild(found, "A", 11), [], "a second report changes nothing");
   assert.equal(again.jobs().length, 3); assert.equal(again.runs(again.jobs()[2].id).length, 1);
+});
+
+test("rebuild: a mission the intake queued under an issue's key is the same job, not a second one (D214)", () => {
+  const s = fresh();
+  const id = s.enqueue({ key: `${R}#issue-7`, repo: R, mission: "triage-7-x", origin: "intake", kind: "triage" }, 0).job.id;
+  s.complete(s.take("A", [R], 0).run, "A", "done", { step: "report" }, 1);
+  assert.deepEqual(s.rebuild([{ repo: R, mission: "triage-7-x", step: "report", human: true, next: "ended" }], "B", 2), []);
+  assert.deepEqual(s.jobs().map((j) => [j.id, j.state, j.origin]), [[id, "done", "intake"]]);
 });
 
 test("rebuild: nothing starts on its own, and only a rebuilt job that never ran is taken back (D209)", () => {
@@ -258,7 +272,7 @@ test("walk: the rules hold after every sequence of 9 calls", () => {
     "rebuild: B sees closed": (s, c) => s.rebuild([{ ...M, step: "closed" }], "B", c.now),
     "rebuild: B sees a human step": (s, c) => s.rebuild([{ ...M, step: "plan-review", human: true, next: "ok?" }], "B", c.now),
   };
-  for (const w of ["passed", "failed", "closed"]) A[`pr ${w}`] = (s, c) => s.pr(1, w, c.now);
+  for (const w of ["passed", "failed", "closed", "merged"]) A[`pr ${w}`] = (s, c) => s.pr(1, w, c.now);
   for (const r of ["A", "B"]) {
     A[`take ${r}`] = (s, c) => s.take(r, [R], c.now);
     for (const run of [1, 2]) {
