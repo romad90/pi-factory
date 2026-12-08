@@ -1,6 +1,6 @@
 # P48. From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued
 
-**Status:** draft · **Effort:** M (a class list v2 and its rerun; one new job kind; one button) · **Depends on:** P38 (D213), P39 points 2 and 3, P47's queue and cockpit (D215 to D218)
+**Status:** draft; part 1 built (D220) and its test failed on the match (11 and 10 of 16, bar 13) and passed on agreement (14 of 16): see [P38](P38-issue-triage.md#the-test-again-with-the-class-list-v2-2026-12-09) · **Effort:** M (a class list v2 and its rerun; one new job kind; one button) · **Depends on:** P38 (D213), P39 points 2 and 3, P47's queue and cockpit (D215 to D218)
 
 ## Problem
 

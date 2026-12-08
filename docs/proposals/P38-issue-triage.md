@@ -94,6 +94,26 @@ What it means:
 
 Evidence: `experiments/t16-2026-12-08/` in the gym's factory data (the store, the runner's log, the 16 issue snapshots, the 16 conclusions). The trees were local clones of the gym with a recorded forge answer in place of `gh`, so nothing was written to GitHub.
 
+## The test again with the class list v2, 2026-12-09
+
+[P48](P48-triage-to-spec.md) part 1 added a class `wish`, an order for three ties, and asked the triage to name each reading it tested (D220). The 16 issues ran twice on the same trees. With `wish` as the hand class of #968, #977 and #979:
+
+| Check | Bar | Run 1 | Run 2 |
+|---|---|---|---|
+| Classes that match the hand class | 13 of 16 | **11** | **10** |
+| The two runs give the same class | 14 of 16 | **14** | |
+
+The match failed again. The agreement passed, at its bar.
+
+- **Settled:** the two ties. #927 is `elsewhere` and #981 is `needs-environment` in both runs. #968 is `wish` in both.
+- **Still missed, the same way in both runs:** #878 `already-fixed` (the half-fixed issue), #977 and #979 `not-a-bug` (the triage sees a usage question where a mission later built something), #980 `needs-environment` (by hand `not-a-bug`; the conclusion says the close comes from the reporter's Active Directory, so the new tie order sends it there: the hand class may be the wrong one).
+- **Not stable:** #961 (`not-reproduced`, then `wish`) and #908 (`reproduced`, then `wish`).
+- Both runs name the readings they tested, as asked. #961's conclusion now lists two, and still classes on neither the mission's.
+
+So the class is steadier and closer, and still not a fact to act on. P48's parts 2 and 3 read no class, and hold as written.
+
+The cost of these two runs is not known per triage: the same mission name in the same folder counts the earlier runs' tokens too. Both runs together are under $6 at the provider. I read the conclusions of the misses and did not run their probes. Evidence: `experiments/t16-2026-12-08/store-v2h.db` and `store-v2i.db`.
+
 ## Open questions for Rode
 
 - Do `already-fixed` and `elsewhere` post a comment on the issue? Decided on 2026-12-08: yes, a fixed sentence with the approved class and nothing else (D219).
