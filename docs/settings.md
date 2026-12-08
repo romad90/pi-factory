@@ -89,6 +89,7 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_SCHEDULER_DAY_CAP` is how many dollars the control plane's runs may cost in a day, from 00:00 UTC. At the cap no new run starts, and `factory jobs` says why; runs in progress finish. It defaults to `25`; `0` is no cap.
 - `FACTORY_SCHEDULER_URL` is where `factory runner`, `factory enqueue` and `factory jobs` find the control plane. It defaults to `http://127.0.0.1:7400`.
 - `FACTORY_INTAKE_PER_HOUR` is how many triages `factory intake` may queue in an hour. It defaults to `2`; `0` queues none. An issue past the limit waits for a later poll (D214).
+- `FACTORY_INTAKE_ANSWER=off` keeps `factory intake` from writing to the forge. By default, when a person has approved a triage's class, the intake says the class in a comment on the issue, in a fixed text, and removes the label (D219).
 - `FACTORY_RUNNER_TOKEN` is the token `factory runner` sends: one of the tokens in `FACTORY_SCHEDULER_RUNNERS`. The runner does not start without it.
 - `FACTORY_CONTEXT_BUDGET` is the token budget `tokens.mjs` uses when `--budget` is not given. It defaults to `0`, no budget.
 - `FACTORY_USAGE_DIRS` lists the folders `usage.sh` searches for Pi run records, space-separated. It defaults to `.pi/subagents`, `~/.pi/agent` and the temp folder.
