@@ -9,6 +9,7 @@
 //   FACTORY_SCHEDULER_URL       the control plane (default http://127.0.0.1:7400)
 //   FACTORY_SCHEDULER_PASSWORD  the person's token
 //   FACTORY_INTAKE_PER_HOUR     triages the intake may queue in an hour (default 2)
+//   FACTORY_INTAKE_ANSWER       off: the intake writes nothing to the forge (default: it says an approved class in a comment)
 //
 // The mission's name is the spec's folder (<FACTORY_DIR>/<mission>/spec.md),
 // else the file's name without .md. The repository is this folder's origin,
@@ -59,12 +60,25 @@ if (cmd === "enqueue") {
   // D214 (P40): a label is a request only when a person this project trusts
   // added it, and only for the text that person could read. Each open issue
   // with the label becomes one triage job (D213), or a line that says why not.
-  // This command reads the forge and writes nothing to it.
+  // It writes to the forge once per issue, at the end (D219): when a person has
+  // approved the triage's class, a comment says the class and the label goes.
   // ponytail: GitHub only (gh); GitLab needs the same reads with glab.
   // ponytail: a comment deleted after the label is not seen. An issue with more
   // than 100 comments, or 100 label and title events after the label, is skipped.
   if (args.length) die("usage: factory intake [--every <seconds>]   (no option: one poll)");
   const LABEL = "factory:triage";
+  // D219: what the comment says for each class. The factory's own fixed words: no word
+  // of the model or of the issue goes to the forge in the person's name.
+  const WORDS = {
+    reproduced: "What the issue reports happens on the current code of this repository.",
+    "already-fixed": "What the issue reports no longer happens on the current code of this repository.",
+    elsewhere: "The cause is in a dependency or in another repository, not in this one.",
+    "needs-environment": "It could not be checked here: it needs an environment the triage does not have.",
+    "not-a-bug": "The code does what it is meant to do.",
+    "not-reproduced": "What the issue reports could not be made to happen on the current code of this repository.",
+  };
+  const MARK = "<!-- factory:triage -->";   // in the comment, so a poll that could not remove the label does not comment twice
+  const back = process.env.FACTORY_INTAKE_ANSWER !== "off";
   const perHour = Number(process.env.FACTORY_INTAKE_PER_HOUR ?? 2);
   if (!(perHour >= 0)) die("FACTORY_INTAKE_PER_HOUR is not a number");
   let origin; try { origin = execFileSync("git", ["remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { die("this folder has no origin"); }
@@ -78,11 +92,24 @@ if (cmd === "enqueue") {
       .split("\n").filter(Boolean).map((l) => JSON.parse(l));
   } catch (e) { die(`gh could not list the issues of ${repo} with the label ${LABEL}: ${String(e.stderr || e.message).trim().split("\n").pop()}`); }
   const { jobs, now } = await call("GET", "/api/jobs");
-  const have = new Set(jobs.map((j) => j.key));
+  const have = new Map(jobs.map((j) => [j.key, j]));
+  // Only a triage this intake queued, that ended at its report, with a class next.sh wrote
+  // after a person approved it. ponytail: the class is read from next.sh's sentence.
+  const answer = (i, j) => {
+    const cls = /^human: the issue's class is ([a-z-]+), approved: /.exec(j.question || "")?.[1];
+    if (!back || j.state !== "done" || j.origin !== "intake" || j.step !== "report" || !Object.hasOwn(WORDS, cls)) return;
+    const gh = (...a) => execFileSync("gh", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const body = `${MARK}\nThe factory triaged this issue, and a maintainer approved the result: **${cls}**. ${WORDS[cls]}\n\nA triage only classes an issue: it changed no code. The label \`${LABEL}\` is removed.`;
+    try {
+      if (!i.comments.nodes.some((c) => (c.body || "").includes(MARK))) gh("issue", "comment", String(i.number), "-R", repo, "--body", body);
+      gh("issue", "edit", String(i.number), "-R", repo, "--remove-label", LABEL);
+      console.log(`answered: #${i.number} is ${cls}, said in a comment; the label is removed`);
+    } catch (e) { console.log(`could not answer on #${i.number} (${String(e.stderr || e.message).trim().split("\n").pop()}): the next poll tries again`); }
+  };
   let started = jobs.filter((j) => j.origin === "intake" && j.created > now - 3600).length;
   for (const i of issues) {
     const key = `${repo}#issue-${i.number}`;
-    if (have.has(key)) continue;
+    if (have.has(key)) { answer(i, have.get(key)); continue; }
     const skip = (why) => console.log(`skipped: #${i.number}, ${why}`);
     const events = i.timelineItems.nodes;
     const label = events.filter((e) => e.__typename === "LabeledEvent" && e.label?.name === LABEL).pop();
