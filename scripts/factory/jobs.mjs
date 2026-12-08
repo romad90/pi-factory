@@ -74,6 +74,7 @@ if (cmd === "enqueue") {
     "already-fixed": "What the issue reports no longer happens on the current code of this repository.",
     elsewhere: "The cause is in a dependency or in another repository, not in this one.",
     "needs-environment": "It could not be checked here: it needs an environment the triage does not have.",
+    wish: "The code does what it was written to do, and the issue asks for more than that.",
     "not-a-bug": "The code does what it is meant to do.",
     "not-reproduced": "What the issue reports could not be made to happen on the current code of this repository.",
   };

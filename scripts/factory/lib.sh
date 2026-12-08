@@ -130,7 +130,7 @@ context_repos() {
 # a request. A triage answers one question (does it happen on today's code?),
 # ends at a conclusion with one class, and builds nothing.
 # shellcheck disable=SC2034  # used by next.sh and brief.sh
-TRIAGE_CLASSES="reproduced already-fixed elsewhere needs-environment not-a-bug not-reproduced"
+TRIAGE_CLASSES="reproduced already-fixed elsewhere needs-environment wish not-a-bug not-reproduced"
 is_triage() { [ -f "$(dirname "$1")/issue.md" ]; }   # <spec>
 triage_class() { verdict_field "$1" Class | tr -d '`'; }   # <investigation.md>
 

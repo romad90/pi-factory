@@ -42,7 +42,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | draft | `mr.sh`, P35 |
 | P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | done (D201) | D51, D101 |
-| P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213); its 16-issue test failed on the class, 9 of 16 (2026-12-08) | D99, P37 |
+| P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213); its 16-issue test failed on the class: 9 of 16, then 11 and 10 with the class list v2 (D220) | D99, P37 |
 | P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | built in part (D213, D214) | D68, D141 |
 | P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | built for GitHub (D214) and GitLab (D221, not yet tried on a real GitLab) | P37, P39; P16 step 1 |
 | P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | draft, later | D168, D91 |
