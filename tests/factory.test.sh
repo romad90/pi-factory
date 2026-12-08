@@ -2990,6 +2990,9 @@ bash -c '. scripts/factory/lib.sh; FACTORY_AUTO_APPROVE=on; auto_approve_on "$1"
 bash scripts/factory/human.sh approve tri conclusion > "$work/h.log" 2>&1 || fail "approve the class" "$(cat "$work/h.log")"
 grep -q "the issue's class is reproduced" "$work/h.log" && grep -q "approve-conclusion.*the issue's class is reproduced" .scratch/tri/decisions.tsv \
   && [ "$(tstep)" = "STEP: report" ] && grep -q 'builds nothing and writes no spec' <<<"$(bash scripts/factory/next.sh tri)" && t "approved: the mission ends, and nothing is built" || fail "triage report" "$(cat "$work/h.log"; bash scripts/factory/next.sh tri 2>&1)"
+# D219: the intake reads the class from this sentence (jobs.mjs, answer); the two must change together.
+bash scripts/factory/next.sh tri 2>&1 | grep -q "human: the issue's class is reproduced, approved: " \
+  && grep -qF "/^human: the issue's class is ([a-z-]+), approved: /" scripts/factory/jobs.mjs && t "the report's sentence is the one the intake reads the class from (D219)" || fail "report sentence" "$(bash scripts/factory/next.sh tri 2>&1)"
 sed -i.bak 's/^\*\*Intent:\*\* exploration/**Intent:** bugfix/' .scratch/tri/spec.md && rm -f .scratch/tri/spec.md.bak
 [ "$(tstep)" = "STEP: blocked" ] && grep -q 'this mission is a triage' <<<"$(bash scripts/factory/next.sh tri)" && [ ! -e "$work/pwned" ] \
   && t "a spec that builds beside an issue's text is blocked, and no line of the issue ran" || fail "triage never builds" "$(bash scripts/factory/next.sh tri 2>&1)"
