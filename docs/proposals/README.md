@@ -42,7 +42,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | draft | `mr.sh`, P35 |
 | P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | done (D201) | D51, D101 |
-| P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213) | D99, P37 |
+| P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213); its 16-issue test failed on the class, 9 of 16 (2026-12-08) | D99, P37 |
 | P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | built in part (D213, D214) | D68, D141 |
 | P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | built for GitHub (D214) | P37, P39; P16 step 1 |
 | P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | draft, later | D168, D91 |
@@ -52,6 +52,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P45 | [Jira automation, webhooks and CI jobs as triggers, now](P45-jira-and-webhook-triggers.md) | rejected for now | — |
 | P46 | [The factory acts on the forge under an identity of its own](P46-agent-identity.md) | draft, third after P37 and P36 step 1 | P37, D101 |
 | P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | stage 1 built (D203 to D212), stage 2 in part (D215), the intake of stage 4 (D214); stages 3 and 4 not built | D91, D151, D189, D199; P37 |
+| P48 | [From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued](P48-triage-to-spec.md) | draft | P38, P39, P47 |
 
 ## Why these four, in this order
 
@@ -113,3 +114,5 @@ P37 to P45 answer whether a labelled issue can start a mission, and what to take
 The [December review](review-tactics-2026-12.md) tests P37 to P45 against the code and the gym's records, and weighs five tactics for reviewing AI code. P37's hole is wider than it says: every agent can read the owner's admin-scoped token. The owner's account merged two mission PRs red, both after their CI showed it. So it ranks P37, P36's `merge.sh` and P46 first. P46 gives the factory a forge account and a machine user of its own.
 
 P47 is the owner's choice of 2026-12-02 after three missions ran at once: run the factory as machinist runs, with a queue, runners that hold a lease, and one cockpit. It reads machinist's architecture at its source and keeps git as the checkpoint, pushed to the forge after each step. The control plane runs in a container. It takes over part of P12 and gives P36, P40, P41, P42 and P46 a place to plug in.
+
+P48 follows the 16-issue test of P38 (2026-12-08): a triage's class matched the hand class on 9 of 16, so no class starts a mission. A person asks for a spec draft, settles its decisions, and the approved spec queues the mission.
