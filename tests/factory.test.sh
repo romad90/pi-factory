@@ -2378,6 +2378,7 @@ pe() { bash -c '. scripts/factory/lib.sh; provider_error_line "$1"' _ "$1"; }
 [ -n "$(pe 'Error: 429 Too Many Requests')" ] && [ -n "$(pe 'HTTP 503 Service Unavailable')" ] && [ -n "$(pe 'rate limit exceeded')" ] \
   && [ -z "$(pe 'Tests: 500 passed, 2 failed')" ] && [ -z "$(pe 'expected 500, got 404')" ] \
   && [ -n "$(pe 'failed (x) — 402: {"message":"This request would exceed your available credits","code":402}')" ] && [ -z "$(pe 'expected 402 rows, got 12')" ] \
+  && [ -n "$(pe "Run 'investigator' failed: Connection error.: getaddrinfo ENOTFOUND openrouter.ai")" ] && [ -z "$(pe 'not ok 3 - connect ECONNREFUSED 127.0.0.1:389')" ] \
   && t "provider errors are recognised by their shape, not by any 429 or 5xx in the text" || fail "provider_error_line"
 bash scripts/factory/gate.sh mission runner >"$work/gate.log" 2>&1 && t "the mission run.sh drove passes the gates (G1-G5)" || fail "run.sh gate" "$(cat "$work/gate.log")"
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=/bin/false bash scripts/factory/run.sh runner --no-preflight --max-steps 0 2>&1)" && fail "run.sh must stop past --max-steps"

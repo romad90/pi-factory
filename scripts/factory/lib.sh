@@ -1339,6 +1339,9 @@ compute_ticket_state() {
 # A provider error, by its shape: an HTTP status next to a word that says so,
 # or the providers' own wording. A "500" in a test name or a count is not one.
 # 402 is one too: credits ran short at the provider, and no agent worked.
+# So is a connection the client could not make, in the client's own words
+# ("Connection error.: getaddrinfo ENOTFOUND <host>"): a bare ECONNREFUSED is
+# not one, a project's own tests print it.
 provider_error_line() {             # <text>: the line that shows a provider error, or nothing
-  grep -Eio '(HTTP|status|error|code)[^0-9a-z]{0,3}(402|429|5[0-9][0-9])\b.*|\b(402|429|5[0-9][0-9]) (Payment Required|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout).*|provider hang: .*|rate.?limit(ed| exceeded| reached).*|(quota|insufficient_quota) (exceeded|reached).*|(exceed your available|insufficient) credits.*|\boverloaded(_error)?\b.*' <<<"$1" | head -1 || true
+  grep -Eio '(HTTP|status|error|code)[^0-9a-z]{0,3}(402|429|5[0-9][0-9])\b.*|\b(402|429|5[0-9][0-9]) (Payment Required|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout).*|provider hang: .*|rate.?limit(ed| exceeded| reached).*|(quota|insufficient_quota) (exceeded|reached).*|(exceed your available|insufficient) credits.*|Connection error\.?: (getaddrinfo|connect|read|write|socket hang up|fetch failed)\b.*|\boverloaded(_error)?\b.*' <<<"$1" | head -1 || true
 }
