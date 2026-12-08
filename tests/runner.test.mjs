@@ -10,7 +10,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, parseRunners } from "../scripts/scheduler/server.mjs";
 import { LEASE } from "../scripts/scheduler/store.mjs";
-import { runner } from "../scripts/factory/runner.mjs";
+import { forgeOf, mergeRequestIs, runner } from "../scripts/factory/runner.mjs";
 
 const runnerFile = fileURLToPath(new URL("../scripts/factory/runner.mjs", import.meta.url));
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -289,4 +289,15 @@ test("settings: no token, no start; two folders of one repository are refused", 
   const w = world(t);
   await assert.rejects(runner({ url: "http://127.0.0.1:1", token: "", folders: [w.dirs.a] }), /FACTORY_RUNNER_TOKEN is not set/);
   await assert.rejects(runner({ url: "http://127.0.0.1:1", token: "x", folders: [w.dirs.a, w.dirs.a] }), /one clone per repository/);
+});
+
+test("which forge an origin is on, and what a GitLab merge request became (D221)", () => {
+  assert.deepEqual(forgeOf("git@github.com:acme/shop.git"), { kind: "github", host: "github.com", path: "acme/shop" });
+  assert.deepEqual(forgeOf("https://gitlab.example.com/group/sub/shop.git"), { kind: "gitlab", host: "gitlab.example.com", path: "group/sub/shop" });
+  assert.deepEqual(forgeOf("ssh://git@gitlab.example.com:2222/group/shop.git\n"), { kind: "gitlab", host: "gitlab.example.com", path: "group/shop" });
+  assert.deepEqual(forgeOf("git@gitlab.com:group/shop"), { kind: "gitlab", host: "gitlab.com", path: "group/shop" });
+  assert.equal(forgeOf("https://not-github.com.evil.example/acme/shop.git").kind, "gitlab", "only the host github.com is GitHub");
+  assert.equal(forgeOf("/srv/git/origin.git").kind, "github", "a folder is read as before, with gh");
+  assert.deepEqual(["merged", "closed", "opened", "locked"].map((s) => mergeRequestIs(s)), ["merged", "closed", null, null]);
+  assert.deepEqual(["success", "failed", "canceled", "running", "pending", undefined].map((p) => mergeRequestIs("opened", p)), ["passed", "failed", "failed", null, null, null]);
 });

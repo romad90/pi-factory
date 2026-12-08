@@ -86,13 +86,29 @@ export function repoName(url) {
   return m[1];
 }
 
+// Which forge an origin is on (D221): github.com is GitHub and is read with gh; any
+// other host is taken as GitLab and read with glab, as mr.sh does. path is the
+// project's whole path, groups included.
+export function forgeOf(url) {
+  const m = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^/:]+)[:/](?:\d+\/)?(.+?)(?:\.git)?\/?$/.exec(String(url).trim());
+  // An origin with no host (a folder) is read as before D221, with gh.
+  if (!m) return { kind: "github", host: "", path: "" };
+  return { kind: m[1] === "github.com" ? "github" : "gitlab", host: m[1], path: m[2] };
+}
+
+// What became of a GitLab merge request, in the store's words (D217): its state,
+// else the status of its last pipeline. Nothing while a pipeline runs or none exists.
+export function mergeRequestIs(state, pipeline) {
+  return { merged: "merged", closed: "closed" }[state] ?? (["failed", "canceled"].includes(pipeline) ? "failed" : pipeline === "success" ? "passed" : null);
+}
+
 async function project(folder) {
   const dir = fs.realpathSync(folder);
   const top = await git(dir, "rev-parse", "--show-toplevel");
-  const repo = repoName(await git(dir, "remote", "get-url", "origin"));
+  const origin = await git(dir, "remote", "get-url", "origin"), repo = repoName(origin);
   const env = (() => { try { return fs.readFileSync(path.join(dir, ".factory/commands.env"), "utf8"); } catch { return ""; } })();
   return {
-    dir, top, repo, prefix: path.relative(top, dir),
+    dir, top, repo, forge: forgeOf(origin), prefix: path.relative(top, dir),
     common: path.resolve(dir, await git(dir, "rev-parse", "--git-common-dir")),
     lock: Promise.resolve(),
     // A setting from the environment, else its last NAME=... line in commands.env (as worktree-hook.mjs reads it).
@@ -109,7 +125,7 @@ async function project(folder) {
 // scripts: where run.sh, link.sh, status.sh and human.sh live (a test passes its own).
 // poll, beat: seconds between two polls, and between two heartbeats.
 // prEvery: seconds between two reads of the open pull requests (D217); gh: the forge's CLI.
-export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, prEvery = 300, gh = "gh", say = (t) => console.log(`runner: ${t}`) }) {
+export async function runner({ url, token, folders, slots = 3, scripts = here, poll = 10, beat = 60, prEvery = 300, gh = "gh", glab = "glab", say = (t) => console.log(`runner: ${t}`) }) {
   if (!token) throw new Error("FACTORY_RUNNER_TOKEN is not set: the control plane accepts no runner without its token");
   const projects = [];
   for (const f of folders) {
@@ -323,7 +339,7 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
   })();
   // D217: a job stays "pr open" in the store until someone reads the forge. The runner has
   // the clone and the forge's login, so it reads each open pull request and says what became of it.
-  // ponytail: GitHub only (gh). One call per open pull request: read the list in one call if it grows.
+  // gh on GitHub, glab on any other forge (D221). ponytail: one call per open pull request (two on GitLab): read the list in one call if it grows.
   const GONE = { MERGED: "merged", CLOSED: "closed" }, BAD = ["FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"], GOOD = ["SUCCESS", "SKIPPED", "NEUTRAL"];
   let reading = false, deaf = false;
   const prs = async () => {
@@ -332,10 +348,19 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       const r = await api("/api/runner/prs", { repos: projects.map((p) => p.repo) });
       for (const j of r?.body?.jobs ?? []) {
         const p = projects.find((x) => x.repo === j.repo); if (!p || !NAME.test(j.mission)) continue;
-        const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup"]))[0];
-        if (!pr) continue;
-        const checks = (pr.statusCheckRollup ?? []).map((c) => c.conclusion || c.state || c.status);
-        const what = GONE[pr.state] ?? (checks.some((c) => BAD.includes(c)) ? "failed" : checks.length && checks.every((c) => GOOD.includes(c)) ? "passed" : null);
+        let what;
+        if (p.forge.kind === "github") {
+          const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup"]))[0];
+          if (!pr) continue;
+          const checks = (pr.statusCheckRollup ?? []).map((c) => c.conclusion || c.state || c.status);
+          what = GONE[pr.state] ?? (checks.some((c) => BAD.includes(c)) ? "failed" : checks.length && checks.every((c) => GOOD.includes(c)) ? "passed" : null);
+        } else {
+          // GitLab (D221): the newest merge request of the branch, then its last pipeline.
+          const at = `projects/${encodeURIComponent(p.forge.path)}/merge_requests`, call = async (route) => JSON.parse(await sh(p.top, glab, ["api", "--hostname", p.forge.host, route]));
+          const mr = (await call(`${at}?source_branch=${encodeURIComponent(`mission/${j.mission}`)}&state=all&order_by=created_at&sort=desc&per_page=1`))[0];
+          if (!mr) continue;
+          what = mergeRequestIs(mr.state) ?? mergeRequestIs(mr.state, (await call(`${at}/${mr.iid}`)).head_pipeline?.status);
+        }
         if (what) await api(`/api/runner/jobs/${j.id}/pr`, { what });
       }
       deaf = false;
