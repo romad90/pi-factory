@@ -69,6 +69,6 @@ The conclusion has a class in place of `**Fix belongs:**`, and writes no ticket:
 
 - The conclusion needs `**Probe:**` for `reproduced` (the probe fails and shows the issue) and `already-fixed` (the probe passes where the issue says it fails). The file must exist.
 - `elsewhere`: the cause is in a dependency or another repository; `finding-for-<its name>.md` is for that team.
-- `wish`: the code does what it was written to do, and the issue asks for more (a feature, a doc, a clearer error). `not-a-bug` is a usage question the docs already answer.
+- `wish`: the code does its job as it stands, and the issue asks for more (a feature, a doc, a clearer error). `not-a-bug` is a usage question the docs already answer.
 - When two classes fit (D220): `elsewhere` before `reproduced`, `needs-environment` before `not-reproduced`, `wish` before `not-a-bug`. An issue with several readings gets each one tested and named in `**Cause:**`.
 - A human approves the class (`/factory-approve <mission> conclusion`). The mission ends there: a fix starts as a new mission, from a spec a person writes.
