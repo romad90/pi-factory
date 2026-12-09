@@ -1440,7 +1440,8 @@ grep -q 'without a judge of another family' "$work/score3.log" && t "score: no j
 echo 'https://gitlab.example/g/p/-/merge_requests/9' > $m/mr.url
 bash scripts/factory/metrics.sh --all > "$work/all.md"; bash scripts/factory/metrics.sh --all --json > "$work/all.json"
 grep -q '^| demo | ' "$work/all.md" && grep -q '^| \*\*Total\*\*' "$work/all.md" && grep -q 'Cost per MR' "$work/all.md" \
-  && node -e 'const j=require(process.argv[1]); const d=j.missions.find(m=>m.mission==="demo"); process.exit(d && d.runs===2 && d.tokensIn===121000 && d.scored>=2 && d.scoreFails>=1 && d.mr && j.total.mrs===1 ? 0 : 1)' "$work/all.json" \
+  && node -e 'const j=require(process.argv[1]); const d=j.missions.find(m=>m.mission==="demo"); process.exit(d && d.runs===2 && d.tokensIn===121000 && d.scored>=2 && d.scoreFails>=1 && d.mr && j.total.mrs===1 && j.byIntent.reduce((a,i)=>a+i.missions,0)===j.missions.length && j.byIntent.find(i=>i.intent===(d.intent||"not set")).mrs>=1 ? 0 : 1)' "$work/all.json" \
+  && grep -q '^### By intent' "$work/all.md" \
   && grep -q 'Scored runs (scores.tsv, D97) | .*fail' <<<"$(bash scripts/factory/metrics.sh demo)" \
   && t "metrics --all: every mission and the total, with cost per MR and scores (D97)" || fail "metrics all" "$(cat "$work/all.md" "$work/all.json")"
 # D192: the committee's seven numbers, for one mission, for all, and in the snapshot.

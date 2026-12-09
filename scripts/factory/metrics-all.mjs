@@ -13,7 +13,12 @@ const total = {
   costPerMr: mrs.length ? Math.round((mrs.reduce((a, r) => a + r.cost, 0) / mrs.length) * 100) / 100 : null,
   decisionsPerMr: mrs.length ? Math.round((mrs.reduce((a, r) => a + (r.decisions || 0) + (r.handCommits || 0), 0) / mrs.length) * 10) / 10 : null,
 };
-if (process.argv[2] === "--json") { console.log(JSON.stringify({ missions: rows, total }, null, 2)); process.exit(0); }
+// The same numbers per intent, the kind of work each spec names.
+const byIntent = [...new Set(rows.map((r) => r.intent || "not set"))].sort().map((intent) => {
+  const of = rows.filter((r) => (r.intent || "not set") === intent), add = (k) => of.reduce((a, r) => a + (typeof r[k] === "number" ? r[k] : 0), 0);
+  return { intent, missions: of.length, mrs: of.filter((r) => r.mr).length, reviewed: add("reviewed"), firstPass: add("firstPass"), decisions: add("decisions"), handCommits: add("handCommits"), cost: Math.round(add("cost") * 100) / 100 };
+});
+if (process.argv[2] === "--json") { console.log(JSON.stringify({ missions: rows, total, byIntent }, null, 2)); process.exit(0); }
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "-");
 const v = (x) => (x === null || x === undefined ? "-" : String(x));
 const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(n));
@@ -27,3 +32,5 @@ const t = total;
 console.log(`| **Total** (${t.missions}) | | ${t.tickets} | ${pct(t.firstPass, t.reviewed)} | ${t.reviewed ? (t.rounds / t.reviewed).toFixed(1) : "-"} | ${t.decisions} | ${t.handCommits} | | ${k(t.tokensIn)}/${k(t.tokensOut)} | ${t.cost} | ${t.scored} (${t.scoreFails}) | ${t.mrs} |`);
 const handMeasured = mrs.filter((r) => r.handCommits !== null && r.handCommits !== undefined).length;
 console.log(`\nCost per MR: ${v(t.costPerMr)} · human interventions (decisions + hand commits) per MR: ${v(t.decisionsPerMr)}${handMeasured < mrs.length ? ` (hand commits measured on ${handMeasured} of ${mrs.length} MRs; the others were squash-merged with no archived metrics)` : ""}`);
+console.log("\n### By intent\n\n| Intent | Missions | Share | MRs | First pass | Decisions | Hand commits | Cost | Cost per mission |\n|---|---|---|---|---|---|---|---|---|");
+for (const i of byIntent) console.log(`| ${i.intent} | ${i.missions} | ${pct(i.missions, rows.length)} | ${i.mrs} | ${pct(i.firstPass, i.reviewed)} | ${i.decisions} | ${i.handCommits} | ${i.cost} | ${(i.cost / i.missions).toFixed(2)} |`);
