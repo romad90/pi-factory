@@ -1,6 +1,6 @@
 # P50. A triage may say the issue does not say enough, and the author is asked
 
-**Status:** draft · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
+**Status:** built (D223); the 16-issue test with eight classes not run yet · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
 
 ## Problem
 
