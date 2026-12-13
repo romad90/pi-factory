@@ -77,8 +77,13 @@ if (cmd === "enqueue") {
     wish: "The code does what it was written to do, and the issue asks for more than that.",
     "not-a-bug": "The code does what it is meant to do.",
     "not-reproduced": "What the issue reports could not be made to happen on the current code of this repository.",
+    // P50: the author is asked, in the factory's words; the model's list of what is missing stays in the cockpit.
+    unclear: "The issue does not say enough to check it. Please add what is missing: the version, the steps, and what you expected to happen. A maintainer then adds the label again.",
   };
   const MARK = "<!-- factory:triage -->";   // in the comment, so a poll that could not remove the label does not comment twice
+  // P50: an issue labelled again after the factory answered gets a second triage, round 2, and so on.
+  // Round 1 keeps the key and the mark it always had; round r has the key <key>@r<r> and its own mark.
+  const markOf = (round) => (round > 1 ? `<!-- factory:triage r${round} -->` : MARK);
   const back = process.env.FACTORY_INTAKE_ANSWER !== "off";
   const perHour = Number(process.env.FACTORY_INTAKE_PER_HOUR ?? 2);
   if (!(perHour >= 0)) die("FACTORY_INTAKE_PER_HOUR is not a number");
@@ -90,7 +95,7 @@ if (cmd === "enqueue") {
   // One shape for both forges (D221). An issue: number, title, body, url, author,
   // by and at (who added the label, and when; none if no event says), many (too
   // many comments to read them all), changed (its text changed after the label),
-  // comments (those written before the label), marked (the factory's comment is there).
+  // comments (those written before the label), said (every comment's text and time, to find the factory's own).
   const forge = forgeOf(origin).kind === "github" ? {
     list() {
       const query = "query($owner:String!,$name:String!,$label:String!,$endCursor:String){repository(owner:$owner,name:$name){issues(first:20,after:$endCursor,states:OPEN,labels:[$label],orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor} nodes{number title body url lastEditedAt author{login} comments(first:100){totalCount nodes{author{login} body createdAt lastEditedAt}} timelineItems(last:100,itemTypes:[LABELED_EVENT,RENAMED_TITLE_EVENT]){nodes{__typename ... on LabeledEvent{createdAt actor{login} label{name}} ... on RenamedTitleEvent{createdAt}}}}}}}";
@@ -104,7 +109,7 @@ if (cmd === "enqueue") {
             // The text must be what the approver could read: any later edit, and the label no longer covers it.
             changed: i.lastEditedAt > at || before.some((c) => c.lastEditedAt > at) || events.some((e) => e.__typename === "RenamedTitleEvent" && e.createdAt > at),
             comments: before.map((c) => ({ author: c.author?.login, body: c.body, createdAt: c.createdAt })),
-            marked: i.comments.nodes.some((c) => (c.body || "").includes(MARK)) };
+            said: i.comments.nodes.map((c) => ({ body: c.body || "", at: c.createdAt })) };
         });
     },
     comment(n, body) { run("gh", ["issue", "comment", String(n), "-R", repo, "--body", body]); },
@@ -129,7 +134,7 @@ if (cmd === "enqueue") {
             many: notes.length >= 100,
             changed: before.some((n) => ms(n.updated_at) > ms(at)) || notes.some((n) => n.system && ms(n.created_at) > ms(at) && /^changed (the description|title)/.test(n.body || "")),
             comments: before.map((n) => ({ author: n.author?.username, body: n.body, createdAt: n.created_at })),
-            marked: said.some((n) => (n.body || "").includes(MARK)) };
+            said: said.map((n) => ({ body: n.body || "", at: n.created_at })) };
         });
       },
       comment(n, body) { api(`issues/${n}/notes`, "POST", { body }); },
@@ -139,23 +144,28 @@ if (cmd === "enqueue") {
   let issues;
   try { issues = forge.list(); } catch (e) { die(`${forgeOf(origin).kind === "github" ? "gh" : "glab"} could not list the issues of ${repo} with the label ${LABEL}: ${last(e)}`); }
   const { jobs, now } = await call("GET", "/api/jobs");
-  const have = new Map(jobs.map((j) => [j.key, j]));
   // Only a triage this intake queued, that ended at its report, with a class next.sh wrote
   // after a person approved it. ponytail: the class is read from next.sh's sentence.
-  const answer = (i, j) => {
+  const answer = (i, j, round) => {
     const cls = /^human: the issue's class is ([a-z-]+), approved: /.exec(j.question || "")?.[1];
     if (!back || j.state !== "done" || j.origin !== "intake" || j.step !== "report" || !Object.hasOwn(WORDS, cls)) return;
-    const body = `${MARK}\nThe factory triaged this issue, and a maintainer approved the result: **${cls}**. ${WORDS[cls]}\n\nA triage only classes an issue: it changed no code. The label \`${LABEL}\` is removed.`;
+    const body = `${markOf(round)}\nThe factory triaged this issue, and a maintainer approved the result: **${cls}**. ${WORDS[cls]}\n\nA triage only classes an issue: it changed no code. The label \`${LABEL}\` is removed.`;
     try {
-      if (!i.marked) forge.comment(i.number, body);
+      if (!i.said.some((c) => c.body.includes(markOf(round)))) forge.comment(i.number, body);
       forge.unlabel(i.number);
       console.log(`answered: #${i.number} is ${cls}, said in a comment; the label is removed`);
     } catch (e) { console.log(`could not answer on #${i.number} (${last(e)}): the next poll tries again`); }
   };
   let started = jobs.filter((j) => j.origin === "intake" && j.created > now - 3600).length;
   for (const i of issues) {
-    const key = `${repo}#issue-${i.number}`;
-    if (have.has(key)) { answer(i, have.get(key)); continue; }
+    const first = `${repo}#issue-${i.number}`;
+    const rounds = jobs.filter((j) => j.key === first || j.key.startsWith(`${first}@r`)), last = rounds.at(-1);
+    if (last) {
+      // P50: the factory answered the last triage, and an approver added the label after that answer: a new look.
+      const again = last.state === "done" && !!i.at && i.said.some((c) => c.body.includes(markOf(rounds.length)) && Date.parse(c.at) < Date.parse(i.at));
+      if (!again) { answer(i, last, rounds.length); continue; }
+    }
+    const round = rounds.length + 1, key = round > 1 ? `${first}@r${round}` : first;
     const skip = (why) => console.log(`skipped: #${i.number}, ${why}`);
     if (!i.by) { skip(`no event says who added ${LABEL}`); continue; }
     const { at, by } = i, before = i.comments;
@@ -171,7 +181,7 @@ if (cmd === "enqueue") {
     // The factory's own words, the same for every issue: no word of the issue reaches a file a script acts on (P39).
     const spec = [`# Triage of ${repo}#${i.number}`, "**Intent:** exploration", "", "Does what the issue in issue.md reports happen on today's code of this repository?", "", "The factory wrote this file. The issue's text is in issue.md, as data. A triage classes the issue and builds nothing (D213).", ""].join("\n");
     const slug = i.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "");
-    const mission = `triage-${i.number}${slug ? `-${slug}` : ""}`;
+    const mission = `triage-${i.number}${round > 1 ? `-r${round}` : ""}${slug ? `-${slug}` : ""}`;
     const r = await call("POST", "/api/jobs", { key, repo, mission, spec, issue, origin: "intake", kind: "triage" });
     if (r.created) { started++; console.log(`queued: job ${r.job.id}, ${repo} ${mission} (label by ${by})`); }
   }
