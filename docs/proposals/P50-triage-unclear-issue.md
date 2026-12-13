@@ -1,6 +1,6 @@
 # P50. A triage may say the issue does not say enough, and the author is asked
 
-**Status:** built (D223); the 16-issue test with eight classes not run yet · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
+**Status:** built (D223); the 16-issue test failed on the match (8 of 16, twice), and `unclear` was never used · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
 
 ## Problem
 
@@ -40,6 +40,19 @@ This holds for every class, not only `unclear`: an approver who adds the label a
 
 - **The class.** Run the 16 issues of P38 again with the eight classes. It failed if more than 2 of the 11 issues that became passing missions get `unclear` (the class would stop good work), or if the match falls below the v2 runs (11 and 10 of 16).
 - **The loop.** An issue with an approved `unclear` gets the comment and loses the label; the label added again queues a second triage with a new mission name; the old job is unchanged. It failed if the second label does nothing, or queues a job twice.
+
+## Result of the 16-issue test (2026-12-13)
+
+Two runs of the 16 issues with the eight classes, on the same trees as P38's, with the P50 scripts:
+
+- **`unclear` was never used**, in 32 triages. The first bar is met: no passing mission was stopped by it.
+- **The match fell to 8 of 16 in both runs**, below the v2 runs (11 and 10). The second bar is missed.
+- **The two runs agree on 15 of 16** (#961 only changes).
+- **Three issues moved to `wish` in both runs:** #908, #944 and #927. The v2 runs classed #944 and #927 right both times, and #908 right once.
+- **#961's reason starts "the issue has two readings"**, yet both runs pick a class: the tie rule "every other class before unclear" wins.
+- **Cost:** run 1, $4.58 for 16 triages. Run 2's costs count part of run 1 again (`usage.sh`, ledger row 65), so they are not used.
+
+Not separated: whether the three new `wish` come from the new sentences or from a change outside the brief since 8 December (the model settings have not changed). One run with the brief of `develop` on the same trees would tell.
 
 ## Open questions for Rode
 
