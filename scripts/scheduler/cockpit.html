@@ -18,7 +18,7 @@
   section { border: 1px solid #8884; border-radius: 6px; padding: .6rem .8rem; margin: .6rem 0; }
   section.waiting { border-color: #b26a00; border-width: 2px; }
   .line { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
-  .state { font-weight: 600; }
+  .state, .verdict { font-weight: 600; }
   .dim { opacity: .7; }
   pre, .question { white-space: pre-wrap; overflow-wrap: anywhere; }
   pre { background: #8881; padding: .6rem; border-radius: 4px; max-height: 30rem; overflow: auto; }
@@ -37,6 +37,7 @@
   <button>Log in</button>
 </form>
 <p id="err" role="alert"></p>
+<p id="sent" role="status"></p>
 <details id="new" hidden>
   <summary>Queue a mission</summary>
   <form id="queue">
@@ -61,14 +62,22 @@ const api = async (method, path, body) => {
   if (!r.ok) throw new Error(json.error || `the control plane answered ${r.status}`);
   return json;
 };
-const show = (inside) => { $("login").hidden = inside; $("out").hidden = !inside; $("new").hidden = !inside; if (!inside) { $("jobs").replaceChildren(); $("hold").textContent = ""; shown = ""; } };
+const show = (inside) => { $("login").hidden = inside; $("out").hidden = !inside; $("new").hidden = !inside; if (!inside) { $("jobs").replaceChildren(); $("hold").textContent = $("sent").textContent = ""; shown = ""; } };
 const say = (e) => { $("err").textContent = e ? e.message : ""; };
-// A step's usual answer, for the person to read and send or change.
+// A step's usual answer, shown as a hint only: the person types it.
 const usual = (step) => (step || "").startsWith("approve-") ? `approve ${step.slice(8)}` : "";
+// The documents a person has opened since the page loaded: a job with a
+// document takes no answer before its document was opened once.
+const read = new Set();
 const fold = (title, text, key, open) => {
   const d = el("details"); d.dataset.key = key; d.open = open.has(key);
-  d.append(el("summary", title), el("pre", text)); return d;
+  const sum = el("summary", title); sum.addEventListener("click", () => read.add(key));   // Enter on it clicks too
+  if (d.open) read.add(key);
+  d.append(sum, el("pre", text)); return d;
 };
+// A triage's verdict, first: its **Class:** and **Cause:** lines, as text.
+const verdict = (doc) => (doc || "").split("\n").filter((l) => /^\*\*(Class|Cause):\*\*/.test(l)).slice(0, 2)
+  .map((l) => l.replace(/^\*\*(\w+):\*\*\s*/, "$1: ")).sort((a, b) => b.startsWith("Class") - a.startsWith("Class"));
 const ORDER = ["waiting", "running", "queued", "ci_failed", "failed", "pr_open", "done", "closed"];
 
 function card(j, open) {
@@ -79,18 +88,25 @@ function card(j, open) {
   s.append(line);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
   if (j.state === "closed" && j.note) s.append(el("p", j.note, "dim"));
+  if (j.answer && j.state === "queued") s.append(el("p", `Your answer, waiting for a runner: ${j.answer}`, "dim"));
   if (j.state !== "waiting" && j.state !== "done") return s;
+  for (const l of verdict(j.doc)) s.append(el("p", l, l.startsWith("Class") ? "verdict" : "question"));
   if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
   if (j.doc) s.append(fold("What to read", j.doc, `doc-${j.id}`, open));
   if (j.state === "done") return s;
   const f = el("form"), input = el("input"), label = el("label", "Answer");
-  input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true; input.value = usual(j.step);
-  input.placeholder = "approve …, decide …, amend …, accept-unverified …, or go";
+  input.id = `a-${j.id}`; label.htmlFor = input.id; input.required = true;
+  input.placeholder = usual(j.step) || "approve …, decide …, amend …, accept-unverified …, or go";
   f.append(label, input, el("button", "Send answer"));
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await api("POST", `/api/jobs/${j.id}/answer`, { answer: input.value.trim() }); say(); input.blur(); await load(true); } catch (x) { say(x); }
+    if (j.doc && !read.has(`doc-${j.id}`)) return say(new Error(`job ${j.id}: open "What to read" before you answer`));
+    const answer = input.value.trim();
+    try {
+      await api("POST", `/api/jobs/${j.id}/answer`, { answer }); say(); input.blur();
+      $("sent").textContent = `Job ${j.id} got your answer "${answer}" and is queued again.`; await load(true);
+    } catch (x) { say(x); }
   });
   s.append(f); return s;
 }
