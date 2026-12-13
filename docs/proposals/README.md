@@ -53,6 +53,8 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P46 | [The factory acts on the forge under an identity of its own](P46-agent-identity.md) | draft, third after P37 and P36 step 1 | P37, D101 |
 | P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | stage 1 built (D203 to D212), stage 2 in part (D215), the intake of stage 4 (D214); stages 3 and 4 not built | D91, D151, D189, D199; P37 |
 | P48 | [From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued](P48-triage-to-spec.md) | draft | P38, P39, P47 |
+| P49 | [A comment on the merge request sends the mission back](P49-review-comment-sends-back.md) | draft | P47, D214, D217 |
+| P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | draft | P38, D219, D220 |
 
 ## Why these four, in this order
 
@@ -116,3 +118,5 @@ The [December review](review-tactics-2026-12.md) tests P37 to P45 against the co
 P47 is the owner's choice of 2026-12-02 after three missions ran at once: run the factory as machinist runs, with a queue, runners that hold a lease, and one cockpit. It reads machinist's architecture at its source and keeps git as the checkpoint, pushed to the forge after each step. The control plane runs in a container. It takes over part of P12 and gives P36, P40, P41, P42 and P46 a place to plug in.
 
 P48 follows the 16-issue test of P38 (2026-12-08): a triage's class matched the hand class on 9 of 16, so no class starts a mission. A person asks for a spec draft, settles its decisions, and the approved spec queues the mission.
+
+P49 and P50 come from Port's webinar on software factories (December 2026), read against the factory: most of what it shows is here under other names. Two ideas were not: a reviewer's comment on the merge request that sends the mission back (P49), and asking the issue's author when the issue does not say enough (P50).
