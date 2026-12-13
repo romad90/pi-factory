@@ -63,12 +63,13 @@ The conclusion has a class in place of `**Fix belongs:**`, and writes no ticket:
 ```markdown
 ## Conclusion
 **Cause:** <one paragraph, or why there is none>
-**Class:** reproduced | already-fixed | elsewhere | needs-environment | wish | not-a-bug | not-reproduced
+**Class:** reproduced | already-fixed | elsewhere | needs-environment | wish | not-a-bug | not-reproduced | unclear
 **Probe:** .scratch/<mission>/probes/<file>
 ```
 
 - The conclusion needs `**Probe:**` for `reproduced` (the probe fails and shows the issue) and `already-fixed` (the probe passes where the issue says it fails). The file must exist.
 - `elsewhere`: the cause is in a dependency or another repository; `finding-for-<its name>.md` is for that team.
 - `wish`: the code does its job as it stands, and the issue asks for more (a feature, a doc, a clearer error). `not-a-bug` is a usage question the docs already answer.
-- When two classes fit (D220): `elsewhere` before `reproduced`, `needs-environment` before `not-reproduced`, `wish` before `not-a-bug`. An issue with several readings gets each one tested and named in `**Cause:**`.
+- `unclear` (D223): the issue lacks what the triage needs to check it. Or its readings lead to different classes, and its words do not pick one. `**Cause:**` names each thing missing. The intake then asks the author in fixed words.
+- When two classes fit (D220): `elsewhere` before `reproduced`, `needs-environment` before `not-reproduced`, `wish` before `not-a-bug`. Any other class comes before `unclear` when it fits the reporter's own reading. An issue with several readings gets each one tested and named in `**Cause:**`.
 - A human approves the class (`/factory-approve <mission> conclusion`). The mission ends there: a fix starts as a new mission, from a spec a person writes.

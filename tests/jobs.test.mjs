@@ -179,6 +179,36 @@ test("intake: an approved class goes back on the issue in the factory's fixed wo
   assert.doesNotMatch(wrote(), /PWNED|investigation|\.scratch/);
 });
 
+test("intake: unclear asks the author in fixed words, and the label added again after that answer gives a second triage (D223)", async (t) => {
+  const { store, intake, wrote } = await forge(t);
+  await intake([issue(7)]);
+  approved(store, 1, "unclear");
+  assert.equal((await intake([issue(7)])).out, "answered: #7 is unclear, said in a comment; the label is removed\n");
+  assert.match(wrote(), /\*\*unclear\*\*\. The issue does not say enough to check it\. Please add what is missing: the version, the steps, and what you expected to happen\. A maintainer then adds the label again\./);
+  const said = { author: { login: "rode" }, body: "<!-- factory:triage -->\nThe factory triaged", createdAt: LATER, lastEditedAt: null };
+  const reply = { author: { login: "stranger" }, body: "version 3.1, it breaks on unbind", createdAt: "2026-12-05T11:30:00Z", lastEditedAt: null };
+  const again = issue(7, { comments: [said, reply], events: [labelled(), labelled("Rode", "2026-12-05T12:00:00Z")] });
+  assert.equal((await intake([again])).out, "queued: job 2, acme/shop triage-7-r2-bug-7 (label by Rode)\n");
+  const [one, two] = store.jobs();
+  assert.deepEqual([one.state, two.key, two.mission], ["done", "acme/shop#issue-7@r2", "triage-7-r2-bug-7"]);
+  assert.match(two.issue, /version 3\.1, it breaks on unbind/, "the second triage reads the author's answer");
+  assert.equal((await intake([again])).out, "", "one second triage, not one per poll");
+  // The second triage ends: its answer has its own mark, so the first one's comment does not stand for it.
+  approved(store, 2, "reproduced");
+  assert.equal((await intake([again])).out, "answered: #7 is reproduced, said in a comment; the label is removed\n");
+  assert.equal(wrote().split("issue|comment|7|-R|acme/shop|--body|<!-- factory:triage r2 -->\n").length - 1, 1);
+});
+
+test("intake: the label still on from before the answer, or added again by a stranger, gives no second triage (D223)", async (t) => {
+  const { store, intake } = await forge(t);
+  await intake([issue(7)]); approved(store, 1, "unclear");
+  const said = { author: { login: "rode" }, body: "<!-- factory:triage -->\nThe factory triaged", createdAt: LATER, lastEditedAt: null };
+  assert.match((await intake([issue(7, { comments: [said] })])).out, /^answered: #7 is unclear/, "the old label: the answer, not a new triage");
+  const r = await intake([issue(7, { comments: [said], events: [labelled(), labelled("stranger", "2026-12-05T12:00:00Z")] })]);
+  assert.match(r.out, /^skipped: #7, stranger added the label and is not in \.factory\/approvers$/m);
+  assert.equal(store.jobs().length, 1);
+});
+
 test("intake: nothing goes back for a class the factory does not know, or when it is turned off (D219)", async (t) => {
   const { store, intake, wrote } = await forge(t);
   await intake([issue(7), issue(8)], { FACTORY_INTAKE_PER_HOUR: "5" });

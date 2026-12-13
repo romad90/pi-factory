@@ -54,7 +54,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P47 | [A scheduler with runners and leases: a queue of missions, several at once, one cockpit](P47-scheduler-runners-leases.md) | stage 1 built (D203 to D212), stage 2 in part (D215), the intake of stage 4 (D214); stages 3 and 4 not built | D91, D151, D189, D199; P37 |
 | P48 | [From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued](P48-triage-to-spec.md) | draft | P38, P39, P47 |
 | P49 | [A comment on the merge request sends the mission back](P49-review-comment-sends-back.md) | built (D222), not yet tried on a real pull request | P47, D214, D217 |
-| P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | draft | P38, D219, D220 |
+| P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | built (D223), its 16-issue test: `unclear` never used, match as develop (8 of 16) | P38, D219, D220 |
 
 ## Why these four, in this order
 
