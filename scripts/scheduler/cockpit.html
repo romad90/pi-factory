@@ -9,27 +9,71 @@
      this file as it is. Every text from a job is shown as text, never as HTML:
      an issue's words and a model's words are data. -->
 <style>
-  :root { color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif; }
-  body { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  /* Tokens: one scale of colour, space and type, light and dark from the same
+     names. oklch keeps lightness even across hues, so every text pair below
+     stays above 4.5:1 (tests/scheduler-cockpit-ui.test.mjs checks it). */
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(oklch(98.5% .002 260), oklch(16.5% .006 260));
+    --surface: light-dark(oklch(100% 0 0), oklch(20.5% .008 260));
+    --sunk: light-dark(oklch(96.5% .003 260), oklch(18% .007 260));
+    --line: light-dark(oklch(90% .005 260), oklch(29% .01 260));
+    --text: light-dark(oklch(23% .015 260), oklch(93% .006 260));
+    --muted: light-dark(oklch(47% .015 260), oklch(71% .012 260));
+    --needs: light-dark(oklch(50% .13 60), oklch(80% .13 75));
+    --bad: light-dark(oklch(50% .18 27), oklch(74% .15 25));
+    --good: light-dark(oklch(47% .11 155), oklch(77% .13 155));
+    --busy: light-dark(oklch(49% .14 255), oklch(77% .11 255));
+    --radius: 10px; --gap: .75rem;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  body { max-width: 56rem; margin: 0 auto; padding: 0 1rem 3rem; }
   [hidden] { display: none !important; }
-  header { display: flex; gap: 1rem; align-items: baseline; }
-  h1 { font-size: 1.2rem; margin: 0 auto 0 0; }
-  #hold, #err, .failed { color: #b3261e; }
-  section { border: 1px solid #8884; border-radius: 6px; padding: .6rem .8rem; margin: .6rem 0; }
-  section.waiting { border-color: #b26a00; border-width: 2px; }
-  .line { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
-  .state, .verdict { font-weight: 600; }
-  .dim { opacity: .7; }
-  pre, .question { white-space: pre-wrap; overflow-wrap: anywhere; }
-  pre { background: #8881; padding: .6rem; border-radius: 4px; max-height: 30rem; overflow: auto; }
-  form { display: flex; gap: .5rem; margin-top: .5rem; }
-  #queue { flex-direction: column; }
-  input, textarea { flex: 1; font: inherit; padding: .3rem .5rem; }
-  button { font: inherit; padding: .3rem .8rem; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; gap: var(--gap); align-items: center;
+    padding: .9rem 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 1.05rem; font-weight: 650; margin: 0 auto 0 0; letter-spacing: -.01em; }
+  h2 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 1.6rem 0 .5rem; }
+  h2 b { color: var(--text); font-weight: 650; margin-left: .35rem; }
+  .muted, #when { color: var(--muted); }
+  #when { font-size: .85rem; font-variant-numeric: tabular-nums; }
+  #hold, #err { color: var(--bad); } #sent { color: var(--good); }
+  #hold, #err, #sent { margin: .6rem 0 0; } #hold:empty, #err:empty, #sent:empty { display: none; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; margin: 0 0 var(--gap); }
+  section.waiting { border-left: 3px solid var(--needs); }
+  section.failed, section.ci_failed { border-left: 3px solid var(--bad); }
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
+  .mission { font-weight: 600; overflow-wrap: anywhere; }
+  .meta { margin-left: auto; font: .8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: .35rem; padding: .05rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+    color: var(--c, var(--muted)); background: color-mix(in oklch, var(--c, var(--muted)) 13%, transparent); white-space: nowrap; }
+  .pill::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+  .s-waiting { --c: var(--needs); } .s-failed, .s-ci_failed { --c: var(--bad); } .s-running, .s-queued { --c: var(--busy); }
+  .s-pr_open, .s-done { --c: var(--good); }
+  .verdict { margin: .7rem 0 .2rem; display: flex; align-items: center; gap: .5rem; }
+  .verdict .pill { --c: var(--text); font-size: .85rem; }
+  .cause { margin: .3rem 0 .6rem; }
+  .question { font-size: .85rem; color: var(--muted); margin: .4rem 0; }
+  .question, pre, .cause { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre { font: .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--sunk); border: 1px solid var(--line);
+    padding: .75rem .85rem; border-radius: 8px; max-height: 30rem; overflow: auto; margin: .5rem 0 0; }
+  pre.failed { color: var(--bad); }
+  summary { cursor: pointer; font-size: .9rem; padding: .2rem 0; width: fit-content; }
+  summary:hover { color: var(--busy); }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+  form label { font-size: .85rem; color: var(--muted); }
+  #queue { flex-direction: column; align-items: stretch; }
+  input, textarea { flex: 1 1 14rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .65rem; }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  button { font: inherit; font-weight: 550; border: 1px solid var(--line); border-radius: 8px; padding: .45rem .9rem; background: var(--sunk); color: inherit; cursor: pointer; white-space: nowrap; }
+  main form button { background: var(--text); color: var(--bg); border-color: transparent; }
+  :focus-visible { outline: 2px solid var(--busy); outline-offset: 2px; }
+  details.group > summary { width: auto; } details.group > summary h2 { display: inline-block; }
+  @media (max-width: 40rem) { .meta { margin-left: 0; width: 100%; } }
 </style>
 </head>
 <body>
-<header><h1>Jobs</h1><span id="when" class="dim"></span><button id="out" hidden>Log out</button></header>
+<header><h1>Jobs</h1><span id="when"></span><button id="out" hidden>Log out</button></header>
 <p id="hold" role="status"></p>
 <form id="login" hidden>
   <label for="pw">Password</label>
@@ -76,21 +120,24 @@ const fold = (title, text, key, open) => {
   d.append(sum, el("pre", text)); return d;
 };
 // A triage's verdict, first: its **Class:** and **Cause:** lines, as text.
-const verdict = (doc) => (doc || "").split("\n").filter((l) => /^\*\*(Class|Cause):\*\*/.test(l)).slice(0, 2)
-  .map((l) => l.replace(/^\*\*(\w+):\*\*\s*/, "$1: ")).sort((a, b) => b.startsWith("Class") - a.startsWith("Class"));
-const ORDER = ["waiting", "running", "queued", "ci_failed", "failed", "pr_open", "done", "closed"];
+const verdict = (doc) => {
+  const at = (name) => ((doc || "").match(new RegExp(`^\\*\\*${name}:\\*\\*\\s*(.*)$`, "m")) || [])[1];
+  return { class: at("Class"), cause: at("Cause") };
+};
 
 function card(j, open) {
   const s = el("section", null, j.state);
-  const line = el("div", null, "line");
-  line.append(el("span", `#${j.id}`, "dim"), el("span", j.state.replace("_", " "), "state"), el("span", j.repo), el("span", j.mission),
-    el("span", `${j.kind}, $${j.cost.toFixed(2)}`, "dim"));
-  s.append(line);
+  const top = el("div", null, "top");
+  top.append(el("span", j.state.replace("_", " "), `pill s-${j.state}`), el("span", j.mission, "mission"),
+    el("span", `${j.repo} · #${j.id} · ${j.kind} · $${j.cost.toFixed(2)}`, "meta"));
+  s.append(top);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
-  if (j.state === "closed" && j.note) s.append(el("p", j.note, "dim"));
-  if (j.answer && j.state === "queued") s.append(el("p", `Your answer, waiting for a runner: ${j.answer}`, "dim"));
+  if (j.state === "closed" && j.note) s.append(el("p", j.note, "question"));
+  if (j.answer && j.state === "queued") s.append(el("p", `Your answer, waiting for a runner: ${j.answer}`, "question"));
   if (j.state !== "waiting" && j.state !== "done") return s;
-  for (const l of verdict(j.doc)) s.append(el("p", l, l.startsWith("Class") ? "verdict" : "question"));
+  const v = verdict(j.doc);
+  if (v.class) { const p = el("p", null, "verdict"); p.append(el("span", "Class", "muted"), el("span", v.class, "pill")); s.append(p); }
+  if (v.cause) s.append(el("p", v.cause, "cause"));
   if (j.question) s.append(el("p", `${j.step}: ${j.question}`, "question"));
   if (j.issue) s.append(fold("The issue, as the intake read it", j.issue, `issue-${j.id}`, open));
   if (j.doc) s.append(fold("What to read", j.doc, `doc-${j.id}`, open));
@@ -111,6 +158,20 @@ function card(j, open) {
   s.append(f); return s;
 }
 
+// The page in the order of what each job asks of the person; finished jobs folded.
+const GROUPS = [["Needs you", ["waiting"]], ["Failed", ["ci_failed", "failed"]], ["In progress", ["running", "queued"]],
+  ["Merge requests open", ["pr_open"]], ["Finished", ["done", "closed"]]];
+function groups(jobs, open) {
+  return GROUPS.flatMap(([title, states]) => {
+    const js = jobs.filter((j) => states.includes(j.state)).sort((a, b) => b.id - a.id);
+    if (!js.length) return [];
+    const h = el("h2", title); h.append(el("b", String(js.length)));
+    if (title !== "Finished") { const g = el("div", null, "group"); g.append(h, ...js.map((j) => card(j, open))); return [g]; }
+    const d = el("details", null, "group"); d.dataset.key = "finished"; d.open = open.has("finished");
+    const sum = el("summary"); sum.append(h); d.append(sum, ...js.map((j) => card(j, open))); return [d];
+  });
+}
+
 let shown = "";
 async function load(force) {
   // A person who is typing an answer keeps the page as it is.
@@ -119,12 +180,12 @@ async function load(force) {
   show(true); say();
   const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.dataset.key));
   $("hold").textContent = r.hold || "";
-  $("when").textContent = `${r.jobs.length} job${r.jobs.length === 1 ? "" : "s"}, read at ${new Date(r.now * 1000).toLocaleTimeString()}`;
+  const need = r.jobs.filter((j) => j.state === "waiting").length;
+  $("when").textContent = `${need ? `${need} need${need === 1 ? "s" : ""} you · ` : ""}${r.jobs.length} job${r.jobs.length === 1 ? "" : "s"} · read at ${new Date(r.now * 1000).toLocaleTimeString()}`;
   // Nothing new: the page stays as it is, with the place a person has read to.
   const text = JSON.stringify(r.jobs); if (text === shown) return; shown = text;
   $("repos").replaceChildren(...[...new Set(r.jobs.map((j) => j.repo))].map((repo) => { const o = el("option"); o.value = repo; return o; }));
-  const jobs = r.jobs.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.id - a.id);
-  $("jobs").replaceChildren(...(jobs.length ? jobs.map((j) => card(j, open)) : [el("p", "No job yet.", "dim")]));
+  $("jobs").replaceChildren(...(r.jobs.length ? groups(r.jobs, open) : [el("p", "No job yet.", "muted")]));
 }
 
 $("login").addEventListener("submit", async (e) => {
