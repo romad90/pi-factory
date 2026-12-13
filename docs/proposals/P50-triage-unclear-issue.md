@@ -1,6 +1,6 @@
 # P50. A triage may say the issue does not say enough, and the author is asked
 
-**Status:** built (D223); the 16-issue test failed on the match (8 of 16, twice), and `unclear` was never used · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
+**Status:** built (D223); 16-issue test: `unclear` never used; the match (8 of 16) is no worse than develop's on the same day · **Effort:** S (one class, one comment, one re-triage) · **Depends on:** P38 (D213), D219, D220
 
 ## Problem
 
@@ -52,7 +52,7 @@ Two runs of the 16 issues with the eight classes, on the same trees as P38's, wi
 - **#961's reason starts "the issue has two readings"**, yet both runs pick a class: the tie rule "every other class before unclear" wins.
 - **Cost:** run 1, $4.58 for 16 triages. Run 2's costs count part of run 1 again (`usage.sh`, ledger row 65), so they are not used.
 
-Not separated: whether the three new `wish` come from the new sentences or from a change outside the brief since 8 December (the model settings have not changed). One run with the brief of `develop` on the same trees would tell.
+**Control run, same day, with the brief of `develop` (seven classes) on the same trees: 8 of 16 too.** #908 and #927 are `wish` there as well, and #944 is `elsewhere`. It agrees with the P50 runs on 14 and 15 of 16. So P50's sentences do not cause the drop: something outside the brief changed since 8 December, with the model settings unchanged. P50's class itself was never chosen, so as tested it adds nothing.
 
 ## Open questions for Rode
 
