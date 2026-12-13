@@ -7,7 +7,7 @@
 #   paused* grill* install context-sync investigate approve-conclusion* handoff* report*
 #   contract approve* design approve-design* decide* tickets approve-tickets* coverage*
 #   setup* build hand* review escalate* blocked* validate behavior-fix
-#   behavior-stale health health-fix steward unverified* verify verify-failed* pr* pr-draft
+#   behavior-stale health health-fix steward unverified* verify verify-failed* pr* pr-draft mr-update
 #
 # Usage: scripts/factory/next.sh <feature>
 set -euo pipefail
@@ -469,6 +469,8 @@ if [ -s "$dir/mr.url" ]; then
   case "$mr_line" in
     local:*) step closed "nothing left: closed without an MR (${mr_line#local: }). If the retro isn't saved yet: /skill:mission-retro" ;;
     *)
+      # D222: the mission was amended after its MR opened, and every gate above passes again.
+      [ ! -e "$dir/mr.stale" ] || step mr-update "scripts/factory/mr.sh $feature (a person amended the mission after its MR opened: push the new commits and update $mr_line; no person needed)"
       # The project's own CI: the gates above all ran on this machine.
       ci="$(mr_checks "$feature" "$mr_line")"
       if [ -n "$ci" ]; then

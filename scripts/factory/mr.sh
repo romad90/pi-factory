@@ -190,7 +190,7 @@ bash "$here/metrics.sh" "$feature" --committee > "$dir/committee.json" 2>/dev/nu
 url_file="$dir/mr.url"
 # The mission data again once mr.url is written, so the archived metrics and
 # the export carry the MR (search-attrs-case: "mr": null, mr.url 6 s later).
-record() { [ -n "$1" ] || return 0; printf '%s\n' "$1" > "$url_file"; echo "MR: $1"; mission_data; }
+record() { [ -n "$1" ] || return 0; printf '%s\n' "$1" > "$url_file"; rm -f "$dir/mr.stale"; echo "MR: $1"; mission_data; }
 # D103: the mission's data, kept without anyone asking: the last runs go into
 # the archive, the metrics next to them, and one export per mission lands in
 # this machine's data folder (FACTORY_DATA_DIR, default ~/.pi-factory/data),
