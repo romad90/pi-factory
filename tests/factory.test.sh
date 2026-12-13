@@ -459,6 +459,7 @@ grep -q $'\tapprove\t' $m/decisions.tsv && t "approval logged in decisions.tsv" 
 
 bash scripts/factory/human.sh amend demo "count must start at zero" >/dev/null
 expect_step contract "pending amendment reruns the contract wave"
+[ ! -e $m/mr.stale ] && t "an amendment before any MR marks no MR to update (D222)" || fail "mr.stale without an MR"
 grep -q 'Contract approved' $m/spec.md && fail "amend must remove approval" || t "amend removes approval"
 bash scripts/factory/workflow.sh contract demo >"$work/wf.log"
 wf="$(sed -n 's/^WORKFLOW_FILE: //p' "$work/wf.log")"
@@ -1144,6 +1145,9 @@ grep -q '^STEP: closed' <<<"$(bash scripts/factory/next.sh demo)" && ! grep -q '
 echo "https://gitlab.example.com/g/p/-/merge_requests/7" > $m/mr.url
 expect_step mr-open "an open MR waits for its merge, not for /pr (F7)"
 grep -q 'Project CI on the MR: not read' <<<"$(bash scripts/factory/next.sh demo)" && t "a GitLab MR's CI is not read, and next.sh says so" || fail "ci not read"
+: > $m/mr.stale
+expect_step mr-update "a mission amended after its MR opened pushes to the same MR once every gate passes (D222)"
+rm -f $m/mr.stale
 # ldap-gym, 2026-11-29: three PRs failed the project's CI after every factory
 # gate had passed on one machine; one was merged red. next.sh now reads the
 # pull request's checks (gh, GitHub) and stops for a person on a failing one.

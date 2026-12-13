@@ -150,6 +150,11 @@ export function serve({ db, password, runners, cap = DAY_CAP, now = () => Math.f
         if (!Array.isArray(b.repos)) throw bad(400, "repos is missing");
         return [200, { jobs: store.prs(b.repos.map(String)) }];
       }
+      if ((p = /^\/api\/runner\/jobs\/(\d+)\/rework$/.exec(path))) {
+        if (typeof b.text !== "string" || !b.text.trim()) throw bad(400, "text is missing");
+        if (!Number.isInteger(b.at)) throw bad(400, "at is not a time in seconds");
+        return [200, { job: store.rework(Number(p[1]), b.text.trim(), b.at, now()) }];
+      }
       if ((p = /^\/api\/runner\/jobs\/(\d+)\/pr$/.exec(path))) {
         if (!["passed", "failed", "closed", "merged"].includes(b.what)) throw bad(400, "what is not passed, failed, closed or merged");
         return [200, { job: store.pr(Number(p[1]), b.what, now()) }];

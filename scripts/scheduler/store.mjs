@@ -31,7 +31,7 @@ create table if not exists jobs (
   id integer primary key, key text not null unique,
   repo text not null, mission text not null, spec text, issue text, origin text, kind text not null default 'mission',
   state text not null default 'queued', retries integer not null default 0, not_before integer not null default 0,
-  step text, question text, doc text, answer text, note text, created integer not null, updated integer not null);
+  step text, question text, doc text, answer text, note text, seen integer, created integer not null, updated integer not null);
 create table if not exists runs (
   id integer primary key, job_id integer not null references jobs(id), runner text not null,
   started integer not null, lease_until integer not null, heartbeat integer not null,
@@ -49,6 +49,8 @@ export function open(file) {
   if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "issue")) db.exec("alter table jobs add column issue text");
   // A file made before the cockpit (D215) has no doc column.
   if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "doc")) db.exec("alter table jobs add column doc text");
+  // A file made before a review comment could send a mission back (D222) has no seen column.
+  if (!db.prepare("pragma table_info(jobs)").all().some((c) => c.name === "seen")) db.exec("alter table jobs add column seen integer");
   const q = (sql) => db.prepare(sql);
   // The file's own name, made once: a runner that reads another one knows the store was lost (D209).
   if (!q("select store from meta").get()) q("insert into meta (store) values (?)").run(randomUUID());
@@ -156,10 +158,22 @@ export function open(file) {
       });
     },
 
-    // The jobs whose pull request a runner of these repositories should read again.
+    // A reviewer asked for a change on the job's open pull request (D222): the job is
+    // queued again, with the change as an amendment. at: the comment's time, in seconds.
+    // Once per comment: a comment no newer than the last one acted on changes nothing.
+    rework(jobId, text, at, now) {
+      return tx(() => {
+        const r = q("update jobs set state = 'queued', answer = ?, seen = ?, retries = 0, not_before = 0, step = null, question = null, doc = null, note = null, updated = ? where id = ? and state in ('pr_open', 'ci_failed') and (seen is null or seen < ?)")
+          .run(`amend ${text}`, at, now, jobId, at);
+        return r.changes ? job(jobId) : null;
+      });
+    },
+
+    // The jobs whose pull request a runner of these repositories should read again,
+    // with seen: the time of the last review comment acted on (D222).
     prs(repos) {
       if (!repos.length) return [];
-      return q(`select id, repo, mission from jobs where state in ('pr_open', 'ci_failed') and repo in (${repos.map(() => "?").join(",")}) order by id`).all(...repos);
+      return q(`select id, repo, mission, seen from jobs where state in ('pr_open', 'ci_failed') and repo in (${repos.map(() => "?").join(",")}) order by id`).all(...repos);
     },
 
     // The file was lost (D209). A runner reports each mission it finds on the

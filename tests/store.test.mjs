@@ -112,6 +112,22 @@ test("heartbeat: renews the lease, keeps the snapshot, and says no once the run 
   assert.throws(() => s.complete(t.run, "A", "lost", {}, 0), /cannot report its own run lost/);
 });
 
+test("a reviewer's comment queues the job again with an amendment, once per comment (D222)", () => {
+  const { s, t } = running();
+  assert.equal(s.rework(t.job.id, "add a test", 50, 1), null, "no PR yet");
+  s.complete(t.run, "A", "pr_open", { step: "mr-open", question: "q" }, 2);
+  const j = s.rework(t.job.id, "add a test", 50, 3);
+  assert.deepEqual([j.state, j.answer, j.seen, j.step, j.question], ["queued", "amend add a test", 50, null, null]);
+  const again = s.take("A", [R], 4); s.complete(again.run, "A", "pr_open", {}, 5);
+  assert.equal(s.rework(t.job.id, "add a test", 50, 6), null, "the same comment read again changes nothing");
+  assert.equal(s.rework(t.job.id, "older", 40, 6), null, "nor an older one");
+  assert.equal(s.prs([R])[0].seen, 50, "the runner learns which comment was the last one acted on");
+  assert.equal(s.pr(t.job.id, "failed", 7).state, "ci_failed");
+  assert.equal(s.rework(t.job.id, "fix the build", 60, 8).state, "queued", "a red CI does not stop a reviewer's change");
+  const m = running(); m.s.complete(m.t.run, "A", "pr_open", {}, 2); m.s.pr(m.t.job.id, "merged", 3);
+  assert.equal(m.s.rework(m.t.job.id, "too late", 50, 4), null, "a merged pull request takes no change");
+});
+
 test("pull request: the project's CI moves the job, a closed PR ends it", () => {
   const { s, t } = running();
   assert.equal(s.pr(t.job.id, "failed", 1), null, "no PR yet");
@@ -273,6 +289,7 @@ test("walk: the rules hold after every sequence of 9 calls", () => {
     "rebuild: B sees a human step": (s, c) => s.rebuild([{ ...M, step: "plan-review", human: true, next: "ok?" }], "B", c.now),
   };
   for (const w of ["passed", "failed", "closed", "merged"]) A[`pr ${w}`] = (s, c) => s.pr(1, w, c.now);
+  A["rework"] = (s, c) => s.rework(1, "add a test", c.now, c.now);
   for (const r of ["A", "B"]) {
     A[`take ${r}`] = (s, c) => s.take(r, [R], c.now);
     for (const run of [1, 2]) {

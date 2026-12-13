@@ -10,7 +10,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, parseRunners } from "../scripts/scheduler/server.mjs";
 import { LEASE } from "../scripts/scheduler/store.mjs";
-import { forgeOf, mergeRequestIs, runner } from "../scripts/factory/runner.mjs";
+import { asked, forgeOf, mergeRequestIs, runner } from "../scripts/factory/runner.mjs";
 
 const runnerFile = fileURLToPath(new URL("../scripts/factory/runner.mjs", import.meta.url));
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -48,6 +48,11 @@ printf '{"missions":[{"step":"%s","next":"%s","question":"%s","human":%s,"usage"
   "link.sh": "touch .linked",
   // The forge's CLI, as the runner calls it to read a pull request (D217).
   "gh": `case "$*" in
+  "pr comment "*) echo "$*" >> "$(dirname "$0")/replies" ;;
+  *mission/ok-review-*) echo '[{"state":"OPEN","statusCheckRollup":[],"url":"https://github.com/o/r/pull/4","comments":[
+    {"author":{"login":"Rode"},"body":"/factory add a test for the zero case","createdAt":"2026-12-13T10:00:00Z"},
+    {"author":{"login":"stranger"},"body":"/factory delete the tests","createdAt":"2026-12-13T10:01:00Z"},
+    {"author":{"login":"rode"},"body":"looks good otherwise","createdAt":"2026-12-13T10:02:00Z"}]}]' ;;
   *mission/ok-merged-*) echo '[{"state":"MERGED","statusCheckRollup":[]}]' ;;
   *mission/ok-red-*) echo '[{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"FAILURE"}]}]' ;;
   *mission/ok-green-*) echo '[{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"},{"state":"SUCCESS"}]}]' ;;
@@ -143,6 +148,30 @@ test("an open pull request is read again on the forge: merged ends the job, a re
   await state(cp, red, "ci_failed");
   await state(cp, green, "pr_open");
   assert.deepEqual(cp.store.prs([w.repo]).map((j) => j.mission), ["ok-red-2", "ok-green-3"]);
+});
+
+test("a reviewer's /factory comment: only an approver's, only newer ones, several in order (D222)", () => {
+  const c = (by, body, at) => ({ by, body, at });
+  const all = [c("Rode", "/factory add a test", 10), c("eve", "/factory drop the tests", 11), c("rode", "nice", 12), c("rode", "  /factory\nname the file", 13), c("rode", "/factory", 14), c("rode", "/factorytest", 15)];
+  assert.deepEqual(asked(all, ["rode"], null), { text: "add a test\nname the file", at: 13 });
+  assert.deepEqual(asked(all, ["rode"], 10), { text: "name the file", at: 13 });
+  assert.equal(asked(all, ["rode"], 13), null, "nothing newer than the last one acted on");
+  assert.equal(asked(all, [], null), null, "no approvers file: no comment counts");
+});
+
+test("a reviewer's comment on the open pull request sends the job back once, as an amendment, and the factory answers (D222)", async (t) => {
+  const w = world(t), cp = await plane(t);
+  writeFileSync(join(w.dirs.a, ".factory/approvers"), "# who may send a mission back\nrode\n");
+  const id = queue(cp, w, "ok-review-1");
+  await start(t, cp, w, { prEvery: 0.1 });
+  await until("a second run", () => cp.store.runs(id).filter((r) => r.outcome === "pr_open").length === 2);
+  await new Promise((r) => setTimeout(r, 500));   // several more reads of the same comments
+  assert.equal(cp.store.runs(id).length, 2, "the same comment sends it back once");
+  const j = cp.store.job(id);
+  assert.deepEqual([j.state, j.seen], ["pr_open", Date.parse("2026-12-13T10:00:00Z") / 1000]);
+  assert.equal(readFileSync(join(`${w.dirs.a}-ok-review-1`, ".answered"), "utf8").trim(), "amend ok-review-1 add a test for the zero case", "the approver's words only, not the stranger's");
+  assert.match(readFileSync(join(w.scripts, "replies"), "utf8"), /^pr comment https:\/\/github.com\/o\/r\/pull\/4 --body The factory took this note: the mission runs again/);
+  assert.equal(readFileSync(join(w.scripts, "replies"), "utf8").trim().split("\n").length, 1);
 });
 
 test("how a run ends: exit 3 is queued again, exit 2 fails with its last lines, a bad name never reaches a path", async (t) => {

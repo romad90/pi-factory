@@ -220,6 +220,8 @@ case "$cmd" in
     printf '# Amendment request\n**Status:** pending\n**Requested:** %s\n\n%s\n' "$(date +%F)" "$*" > "$a"
     tmp="$(mktemp)"; grep -v '^\*\*Contract approved:\*\*' "$spec" > "$tmp"; mv "$tmp" "$spec"
     decision_log "$feature" - amend "Amend the contract" "$*" contract
+    # D222: an amendment after the MR opened. Once the gates pass again, the MR gets the new commits (next.sh: mr-update).
+    if [ -s "$dir/mr.url" ] && ! head -1 "$dir/mr.url" | grep -q '^local:'; then : > "$dir/mr.stale"; fi
     echo "Amendment recorded ($a). Approval removed: the contract wave rewrites, the critic re-reads, you approve again."
     ;;
 

@@ -347,6 +347,10 @@ $nxt"
       printf '%s\n' "$nxt"; echo "WAITING: human (pr)"; exit 0 ;;
     pr-draft)
       must metrics.sh "$feature"; must mr.sh "$feature" --draft ;;
+    mr-update)
+      # D222: the same MR, the new commits. Its body from pr.md when a person wrote one, else from the record.
+      must metrics.sh "$feature"
+      if [ -s "$(mission_dir "$feature")/pr.md" ]; then must mr.sh "$feature"; else must mr.sh "$feature" --draft; fi ;;
     mr-open|closed)
       printf '%s\n' "$nxt"; exit 0 ;;
     *)

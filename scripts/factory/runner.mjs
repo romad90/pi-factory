@@ -102,13 +102,29 @@ export function mergeRequestIs(state, pipeline) {
   return { merged: "merged", closed: "closed" }[state] ?? (["failed", "canceled"].includes(pipeline) ? "failed" : pipeline === "success" ? "passed" : null);
 }
 
+// D222: what a reviewer asks on a mission's merge request. A comment counts when its text
+// starts with /factory, a login of .factory/approvers wrote it, and it is newer than the
+// last one acted on (seen, in seconds). comments: [{ by, body, at }], at in seconds.
+// Returns { text, at } (several comments: their texts in order, the newest time), or null.
+export function asked(comments, approvers, seen) {
+  const asks = comments
+    .filter((c) => approvers.includes(String(c.by || "").toLowerCase()) && c.at > (seen ?? 0))
+    .map((c) => ({ at: c.at, m: /^\/factory\s+(\S[\s\S]*)$/.exec(String(c.body || "").trim()) }))
+    .filter((c) => c.m).sort((a, b) => a.at - b.at);
+  return asks.length ? { text: asks.map((c) => c.m[1].trim()).join("\n"), at: asks.at(-1).at } : null;
+}
+// The factory's own words on the merge request: no word of a model goes there (D219).
+const TOOK = "The factory took this note: the mission runs again, through its contract. The merge request is updated when it is done.";
+
 async function project(folder) {
   const dir = fs.realpathSync(folder);
   const top = await git(dir, "rev-parse", "--show-toplevel");
   const origin = await git(dir, "remote", "get-url", "origin"), repo = repoName(origin);
   const env = (() => { try { return fs.readFileSync(path.join(dir, ".factory/commands.env"), "utf8"); } catch { return ""; } })();
+  // Who may send a mission back from its merge request: the logins whose label starts a triage (D214).
+  const approvers = (() => { try { return fs.readFileSync(path.join(dir, ".factory/approvers"), "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim().toLowerCase()).filter(Boolean); } catch { return []; } })();
   return {
-    dir, top, repo, forge: forgeOf(origin), prefix: path.relative(top, dir),
+    dir, top, repo, forge: forgeOf(origin), prefix: path.relative(top, dir), approvers,
     common: path.resolve(dir, await git(dir, "rev-parse", "--git-common-dir")),
     lock: Promise.resolve(),
     // A setting from the environment, else its last NAME=... line in commands.env (as worktree-hook.mjs reads it).
@@ -340,6 +356,8 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
   // D217: a job stays "pr open" in the store until someone reads the forge. The runner has
   // the clone and the forge's login, so it reads each open pull request and says what became of it.
   // gh on GitHub, glab on any other forge (D221). ponytail: one call per open pull request (two on GitLab): read the list in one call if it grows.
+  // D222: the same read takes a reviewer's /factory comment, and the job goes back with it as an amendment.
+  // ponytail: one page of comments (GitHub's first 100, GitLab's 100 notes); comments on a line of the diff are not read.
   const GONE = { MERGED: "merged", CLOSED: "closed" }, BAD = ["FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"], GOOD = ["SUCCESS", "SKIPPED", "NEUTRAL"];
   let reading = false, deaf = false;
   const prs = async () => {
@@ -348,20 +366,32 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
       const r = await api("/api/runner/prs", { repos: projects.map((p) => p.repo) });
       for (const j of r?.body?.jobs ?? []) {
         const p = projects.find((x) => x.repo === j.repo); if (!p || !NAME.test(j.mission)) continue;
-        let what;
+        let what, comments, reply;
+        const secs = (t) => Math.floor(Date.parse(t) / 1000);
         if (p.forge.kind === "github") {
-          const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup"]))[0];
+          const pr = JSON.parse(await sh(p.top, gh, ["pr", "list", "--head", `mission/${j.mission}`, "--state", "all", "--limit", "1", "--json", "state,statusCheckRollup,comments,url"]))[0];
           if (!pr) continue;
           const checks = (pr.statusCheckRollup ?? []).map((c) => c.conclusion || c.state || c.status);
           what = GONE[pr.state] ?? (checks.some((c) => BAD.includes(c)) ? "failed" : checks.length && checks.every((c) => GOOD.includes(c)) ? "passed" : null);
+          comments = () => (pr.comments ?? []).map((c) => ({ by: c.author?.login, body: c.body, at: secs(c.createdAt) }));
+          reply = () => sh(p.top, gh, ["pr", "comment", pr.url, "--body", TOOK]);
         } else {
           // GitLab (D221): the newest merge request of the branch, then its last pipeline.
-          const at = `projects/${encodeURIComponent(p.forge.path)}/merge_requests`, call = async (route) => JSON.parse(await sh(p.top, glab, ["api", "--hostname", p.forge.host, route]));
+          const at = `projects/${encodeURIComponent(p.forge.path)}/merge_requests`, call = async (route, ...more) => JSON.parse(await sh(p.top, glab, ["api", "--hostname", p.forge.host, ...more, route]) || "null");
           const mr = (await call(`${at}?source_branch=${encodeURIComponent(`mission/${j.mission}`)}&state=all&order_by=created_at&sort=desc&per_page=1`))[0];
           if (!mr) continue;
           what = mergeRequestIs(mr.state) ?? mergeRequestIs(mr.state, (await call(`${at}/${mr.iid}`)).head_pipeline?.status);
+          comments = async () => (await call(`${at}/${mr.iid}/notes?sort=asc&order_by=created_at&per_page=100`)).filter((n) => !n.system).map((n) => ({ by: n.author?.username, body: n.body, at: secs(n.created_at) }));
+          reply = () => call(`${at}/${mr.iid}/notes`, "-X", "POST", "-f", `body=${TOOK}`);
         }
         if (what) await api(`/api/runner/jobs/${j.id}/pr`, { what });
+        if (what === "merged" || what === "closed") continue;
+        const ask = asked(await comments(), p.approvers, j.seen);
+        if (!ask) continue;
+        const back = await api(`/api/runner/jobs/${j.id}/rework`, ask);
+        if (!back?.body?.job) continue;
+        say(`${j.mission}: a reviewer asked for a change on its merge request; the job is queued again with it as an amendment`);
+        await reply().catch((e) => say(`${j.mission}: could not say so on the merge request (${why(e).split("\n").pop()})`));
       }
       deaf = false;
     } catch (e) { if (!deaf) { deaf = true; say(`could not read the open pull requests (${why(e).split("\n").pop()}): their jobs stay as they are, and I try again`); } }
