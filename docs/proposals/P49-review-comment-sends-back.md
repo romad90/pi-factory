@@ -1,6 +1,6 @@
 # P49. A comment on the merge request sends the mission back
 
-**Status:** draft · **Effort:** S (one store column, one runner read, one next.sh step) · **Depends on:** P47's runner and store (D205, D217), D214's approvers, the amendment path (D43, B9)
+**Status:** built (D222), not yet tried on a real pull request · **Effort:** S (one store column, one runner read, one next.sh step) · **Depends on:** P47's runner and store (D205, D217), D214's approvers, the amendment path (D43, B9)
 
 ## Problem
 
