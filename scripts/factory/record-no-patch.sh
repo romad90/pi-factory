@@ -37,6 +37,17 @@ d="$(draft_patch "$feature" "$ticket")"
 if [[ "$(cat "$d.status" 2>/dev/null || true)" == "FAIL change"* ]]; then
   rm -f "$d" "$d.status"
   if [ -n "$(ticket_marker "$feature" "$ticket")" ] && [ -f "$dir/verdicts/$ticket-code.md" ]; then
+    # D225: a FAIL on the map alone makes no patch. The worker's new map, if it
+    # holds against what the mission changed, is the one the review reads.
+    if [ -s "$d.map" ]; then
+      md="$(mktemp)"; git diff "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$md"
+      if node "$here/requirement-map.mjs" --ticket "$dir/issues/$ticket.md" --patch "$md" --map "$d.map" \
+          --ids "$(ticket_covers "$dir/issues/$ticket.md" | paste -sd' ' -)" >/dev/null; then
+        mkdir -p "$dir/maps"; mv "$d.map" "$dir/maps/$ticket.tsv"; git add "$dir/maps/$ticket.tsv"
+        echo "The worker's new requirement map replaces the old one."
+      fi
+      rm -f "$md" "$d.map"
+    fi
     bash "$here/reset-ticket.sh" "$feature" "$ticket" --review "the worker found nothing to change: the integrated code goes to review again, no round spent"
     exit 0
   fi
