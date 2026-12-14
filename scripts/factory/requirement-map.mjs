@@ -4,11 +4,15 @@
 // numbered or bulleted line under ## Acceptance (A1, A2, … in order):
 //
 //   <requirement> | <test name> | <file>:<line>
+//   <requirement> | $ <command> | -
 //
 // A line holds when the cited test is in the change (an added line names it),
 // the run self-check just made doesn't report it failing, and <file>:<line>
-// falls inside a hunk of the change. Whether the test really proves the
-// requirement is the reviewer's first question; this only checks the map.
+// falls inside a hunk of the change. A requirement about the run rather than
+// the behaviour (lint passes, the suite's counts, which files changed, a copy's
+// bytes) cites the command that shows it instead (D225): the reviewer runs it.
+// Whether the line really proves the requirement is the reviewer's first
+// question; this only checks the map.
 //
 // Usage: node requirement-map.mjs --ticket <issues/NN.md> --patch <change.patch>
 //          --map <file> [--ids "VAL-A-001 VAL-A-002"] [--tests-out <log>] [--how "<command>"]
@@ -68,6 +72,7 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
     if (!mine.length) { if (map.trim()) problems.push(`${r.label}: no line in the map`); continue; }
     for (const [, test = "", where = ""] of mine) {
       if (!test) { problems.push(`${r.label}: no test named`); continue; }
+      if (test.startsWith("$")) { if (!test.slice(1).trim()) problems.push(`${r.label}: no command after "$"`); continue; }
       if (!added.includes(test)) problems.push(`${r.label}: test "${test}" is not in the change (no added line names it)`);
       else if (failing.some((l) => l.includes(test))) problems.push(`${r.label}: test "${test}" fails in this self-check's run`);
       const m = where.match(/^(.+?):(\d+)(?:-\d+)?$/);
@@ -85,8 +90,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const { reqs, problems } = check({ ids, ticket: read(opt("--ticket")), patch: read(opt("--patch")), map: read(opt("--map")), testsOut: read(opt("--tests-out")) });
   if (problems.length) {
     for (const p of problems) console.log(p);
-    console.log(`One line per requirement: <requirement> | <test name> | <file>:<line>${opt("--how") ? `, saved with ${opt("--how")}` : ""}.`);
+    console.log(`One line per requirement: <requirement> | <test name> | <file>:<line>, or <requirement> | $ <command> | - for a requirement no test can show (lint, the suite's counts, the files changed)${opt("--how") ? `, saved with ${opt("--how")}` : ""}.`);
     process.exit(1);
   }
-  console.log(reqs.length ? `requirement map: ${reqs.length} requirement(s), each with a test and a line in the change` : "requirement map: the ticket lists no requirement");
+  console.log(reqs.length ? `requirement map: ${reqs.length} requirement(s), each with a test and a line in the change, or a command` : "requirement map: the ticket lists no requirement");
 }
