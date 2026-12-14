@@ -72,7 +72,12 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
     if (!mine.length) { if (map.trim()) problems.push(`${r.label}: no line in the map`); continue; }
     for (const [, test = "", where = ""] of mine) {
       if (!test) { problems.push(`${r.label}: no test named`); continue; }
-      if (test.startsWith("$")) { if (!test.slice(1).trim()) problems.push(`${r.label}: no command after "$"`); continue; }
+      if (test.startsWith("$")) {
+        if (!test.slice(1).trim()) problems.push(`${r.label}: no command after "$"`);
+        // .scratch/ stays in the worker's worktree: the reviewer would run a file it doesn't have.
+        else if (/(^|[\s'"=])(\.\/)?\.scratch\//.test(test)) problems.push(`${r.label}: the command names a file under .scratch/, which doesn't travel with the change: inline it (node -e) or add the file to the change`);
+        continue;
+      }
       if (!added.includes(test)) problems.push(`${r.label}: test "${test}" is not in the change (no added line names it)`);
       else if (failing.some((l) => l.includes(test))) problems.push(`${r.label}: test "${test}" fails in this self-check's run`);
       const m = where.match(/^(.+?):(\d+)(?:-\d+)?$/);
