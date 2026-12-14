@@ -2264,6 +2264,10 @@ printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.t
 rm_sc && fail "self-check must refuse a command that runs a file under .scratch/" "$(cat "$work/rm-sc.log")"
 grep -q "A1 (one test per operation): the command names a file under .scratch/" "$work/rm-sc.log" \
   && t "self-check: a map command can't run a file under .scratch/, which the reviewer doesn't get" || fail "map scratch command" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | tests/rm/add.check:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+rm_sc && fail "self-check must refuse a line in the test's own file" "$(cat "$work/rm-sc.log")"
+grep -q "VAL-CODE-001: tests/rm/add.check:1 is in the test's own file" "$work/rm-sc.log" \
+  && t "self-check: the map's line is in the code, not in the test's own file" || fail "map test-file line" "$(cat "$work/rm-sc.log")"
 git -C "$work/rm-wt" checkout -q -- .
 printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
 rm_sc || fail "self-check pass before integration" "$(cat "$work/rm-sc.log")"

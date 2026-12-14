@@ -84,6 +84,7 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
       if (!m) { problems.push(`${r.label}: "${where}" is not <file>:<line>`); continue; }
       const f = files.get(m[1].replace(/^\.\//, ""));
       if (!f) problems.push(`${r.label}: ${m[1]} is not in the change`);
+      else if (f.added.some((l) => l.includes(test))) problems.push(`${r.label}: ${where} is in the test's own file: cite the line of the code that satisfies it`);
       else if (!f.hunks.some(([a, b]) => Number(m[2]) >= a && Number(m[2]) <= b)) problems.push(`${r.label}: ${where} is outside the change (its hunks: ${f.hunks.map(([a, b]) => `${a}-${b}`).join(", ")})`);
     }
   }
