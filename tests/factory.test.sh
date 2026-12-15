@@ -578,6 +578,10 @@ out="$(bash scripts/factory/next.sh auto 2>&1)"
   && ! grep -q $'\tapprove\t' $a/decisions.tsv 2>/dev/null \
   && t "G1 never approves itself on the round before's critique while the critic's wave runs (D144)" || fail "stale critique approved" "$out$(cat $a/decisions.tsv 2>/dev/null)"
 rm -rf $a/workflows; echo "No findings." > $a/contract-critique.md
+# D229: a look (status.sh, the runner's heartbeat) approves nothing.
+out="$(FACTORY_LOOK_ONLY=1 bash scripts/factory/next.sh auto 2>&1)"
+[ "$(head -1 <<<"$out")" = "STEP: approve" ] && ! grep -q 'Contract approved' $a/spec.md && ! grep -q $'\tapprove\t' $a/decisions.tsv 2>/dev/null \
+  && t "a look only (FACTORY_LOOK_ONLY) never approves G1, even on a clean critique (D229)" || fail "look approved G1" "$out$(grep approved $a/spec.md)"
 ea tickets "a clean critique on a flagged mission approves G1 itself, then goes on (D141)"
 grep -qE '^\*\*Contract approved:\*\* [0-9-]+ — by factory \(auto\) — critic round 0: no \[blocking\] finding' $a/spec.md \
   && grep -q $'\tapprove\tG1: approve the validation contract\tapproved: critic round 0: no \\[blocking\\] finding\tcontract\tfactory (auto)\tunreviewed$' $a/decisions.tsv \
@@ -587,6 +591,9 @@ bash scripts/factory/workflow.sh tickets auto all >/dev/null
 printf '# 01\n**Size:** S\n## Covers\nVAL-AUTO-001\n' > $a/issues/01-one.md
 ea approve-tickets "tickets whose Covers miss a contract ID wait for a person (D141)"
 printf '# 02\n**Size:** S\n## Covers\nVAL-AUTO-002\n' > $a/issues/02-two.md
+out="$(FACTORY_LOOK_ONLY=1 bash scripts/factory/next.sh auto 2>&1)"
+[ "$(head -1 <<<"$out")" = "STEP: approve-tickets" ] && [ -f $a/state/tickets.pending ] \
+  && t "a look only never approves the tickets either (D229)" || fail "look approved tickets" "$out"
 out="$(bash scripts/factory/next.sh auto 2>&1)"
 [ "$(head -1 <<<"$out")" != "STEP: approve-tickets" ] && [ ! -f $a/state/tickets.pending ] \
   && grep -q $'\tapprove-tickets\t.*their Covers equal the contract IDs\ttickets\tfactory (auto)\t' $a/decisions.tsv \

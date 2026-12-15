@@ -250,7 +250,10 @@ if ! contract_approved "$spec"; then
   # D141: G1 approves itself when the critic's last round blocks nothing, or
   # the critic used its rounds (D140); an open question stopped us above.
   critique_current "$dir" "$critique" || STATUS+="The critic of round $crounds hasn't written its critique yet: its wave still runs, or stopped before the critic. Wait for it, or run the contract wave again. G1 doesn't approve itself on the older critique (D144)."$'\n'
-  if auto_approve_on "$spec" && critique_current "$dir" "$critique"; then
+  # D229: only run.sh approves. A look (status.sh, the runner's heartbeat) that
+  # approved mid-wave made the contract newer than its critique, and B6 stopped
+  # a mission whose critic had passed it (request-queue-class, batch 2026-12-15).
+  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && critique_current "$dir" "$critique"; then
     nb="$(critique_blocking "$critique")"; cr="$(contract_rounds "$dir")"
     if [ "${nb:-0}" -eq 0 ] || [ "$cr" -ge "$FACTORY_CONTRACT_ROUNDS" ]; then
       why="critic round $cr: no [blocking] finding"
@@ -289,7 +292,7 @@ tickets=("$dir"/issues/*.md)
 if [ -f "$dir/state/tickets.pending" ]; then
   # D141: the tickets approve themselves when the writer wrote some and their
   # ## Covers together are exactly the contract's assertion IDs.
-  if auto_approve_on "$spec" && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
+  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
      && [ "$(for t in "${tickets[@]}"; do ticket_covers "$t"; done | grep '^VAL-' | sort -u)" = "$(contract_ids "$spec" | sort -u)" ]; then
     FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" tickets >/dev/null
     exec bash "$0" "$feature"
