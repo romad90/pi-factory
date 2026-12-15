@@ -55,6 +55,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P48 | [From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued](P48-triage-to-spec.md) | draft | P38, P39, P47 |
 | P49 | [A comment on the merge request sends the mission back](P49-review-comment-sends-back.md) | built (D222), not yet tried on a real pull request | P47, D214, D217 |
 | P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | built (D223), its 16-issue test: `unclear` never used, match as develop (8 of 16) | P38, D219, D220 |
+| P51 | [Fewer decisions per mission, so one person can run more of them: rules first, a lead agent in shadow](P51-fewer-person-decisions.md) | draft | P47, D70, D224, D225 |
 
 ## Why these four, in this order
 
@@ -120,3 +121,5 @@ P47 is the owner's choice of 2026-12-02 after three missions ran at once: run th
 P48 follows the 16-issue test of P38 (2026-12-08): a triage's class matched the hand class on 9 of 16, so no class starts a mission. A person asks for a spec draft, settles its decisions, and the approved spec queues the mission.
 
 P49 and P50 come from Port's webinar on software factories (December 2026), read against the factory: most of what it shows is here under other names. Two ideas were not: a reviewer's comment on the merge request that sends the mission back (P49), and asking the issue's author when the issue does not say enough (P50).
+
+P51 follows batch 12-14 (three missions at once, 2026-12-14): with P47 built, slots are not the limit, a person's decisions are (11.3 per mission). Of 34 decisions, 18 broke requirement-map loops that D225 removes. It measures decisions per mission, turns repeated ones into rules, and runs a lead agent in shadow only.
