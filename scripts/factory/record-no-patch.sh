@@ -48,7 +48,7 @@ if [[ "$(cat "$d.status" 2>/dev/null || true)" == "FAIL change"* ]]; then
       fi
       rm -f "$md" "$d.map"
     fi
-    bash "$here/reset-ticket.sh" "$feature" "$ticket" --review "the worker found nothing to change: the integrated code goes to review again, no round spent"
+    FACTORY_DECISION_WHO="factory (no change)" bash "$here/reset-ticket.sh" "$feature" "$ticket" --review "the worker found nothing to change: the integrated code goes to review again, no round spent"
     exit 0
   fi
   set -- "$1" "$2" "${3:-the self-check found nothing to change, and nothing of this ticket is integrated}"

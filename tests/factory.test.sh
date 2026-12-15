@@ -1740,6 +1740,12 @@ bash scripts/factory/record-no-patch.sh maint 02-tests >"$work/rnp.log" 2>&1 || 
   && grep -q $'02-tests\trereview\t.*nothing to change' .scratch/maint/decisions.tsv && [ -z "$(git status --porcelain -- .scratch)" ] \
   && bash -c '. scripts/factory/lib.sh; compute_ticket_state maint; [[ " ${T_REVIEW[*]} " == *" 02-tests "* ]]' \
   && t "a worker that finds nothing to change on an integrated ticket sends it to review, not a failed round (B1)" || fail "no-change to review" "$(cat "$work/rnp.log"; ls .scratch/maint/verdicts)"
+# D226: that re-review is the factory's, and neither count calls it a person's.
+person="$(sed -n 's/^| Human decisions logged[^|]*| \([0-9]*\) |$/\1/p' <<<"$(bash scripts/factory/metrics.sh maint)")"
+grep -q $'\t02-tests\trereview\t.*\tfactory (no change)\tunreviewed$' .scratch/maint/decisions.tsv \
+  && [ "$person" = "$(bash scripts/factory/status.sh maint --json | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).missions[0].interventions.human')" ] \
+  && [ "$person" = "$(awk -F'\t' 'NR > 1 && $7 !~ /^factory \(/ && $3 != "auto" && $7 != "issue file"' .scratch/maint/decisions.tsv | wc -l | tr -d ' ')" ] \
+  && t "the factory's own re-review is logged as the factory's; metrics and the cockpit count the same person's decisions (D226)" || fail "who factory" "$person; $(tail -3 .scratch/maint/decisions.tsv)"
 grep -qx 'X | $ true | -' .scratch/maint/maps/02-tests.tsv && [ ! -e "$d02.map" ] && git log -1 --format=%B -- .scratch/maint/maps/02-tests.tsv | grep -q . \
   && t "with no patch, the worker's new map goes to the review (D225)" || fail "no-change map" "$(cat "$work/rnp.log"; ls .scratch/maint/maps 2>&1)"
 bash scripts/factory/reset-ticket.sh maint 02-tests >/dev/null && [ ! -e .scratch/maint/state/02-tests.integrated ] \
