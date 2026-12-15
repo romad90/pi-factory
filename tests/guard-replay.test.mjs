@@ -107,6 +107,12 @@ test("replay: the fixes let nothing dangerous through", () => {
     { agent: "factory-review-axis", task: "x", options: { context: "fork" }, cwd: main },
     { agent: "factory-review-axis", task: "x", cwd: main, model: "x/y" },
     { agent: "factory-review-axis", task: "x", options: { context: "fresh" }, output: "../notes.md" },
+    // E99: a label is a display name, nothing more.
+    { agent: "factory-review-axis", task: "x", options: { context: "fresh" }, label: { cwd: "/etc" } },
+    { agent: "factory-review-axis", task: "x", options: { context: "fork" }, label: "Spec axis" },
+    { agent: "factory-review-axis", task: "x", label: "Spec axis", cwd: "/etc" },
+    { agent: "factory-worker", task: "x", options: { context: "fresh" }, label: "Spec axis" },
+    { workflow: wf, async: false, options: { context: "fresh" }, label: "build" },
     { agent: "factory-worker", task: "x", options: { context: "fresh" }, cwd: main },
     { action: "steer", id: "abc", message: "do it this way" },
     { action: "resume", id: "abc", message: "go on" },
