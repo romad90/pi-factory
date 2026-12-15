@@ -247,5 +247,61 @@
     "topic": "tool-reference"
    }
   }
+ },
+ {
+  "id": "E99",
+  "context": "judge",
+  "tool": "subagent",
+  "input": {
+   "agent": "factory-review-axis",
+   "task": "Axis: Standards. Review the committed whole-mission diff with `git diff 1a2b3c4 5d6e7f8 -- . ':(exclude).scratch' ':(exclude).factory'`. Changed files: lib/a.js, test/a.test.js. Do not edit files.",
+   "options": {
+    "context": "fresh"
+   },
+   "label": "Standards axis"
+  }
+ },
+ {
+  "id": "E99",
+  "context": "judge",
+  "tool": "subagent",
+  "input": {
+   "agent": "factory-review-axis",
+   "task": "Axis: Spec. Review the committed whole-mission diff with `git diff 1a2b3c4 5d6e7f8 -- . ':(exclude).scratch' ':(exclude).factory'`. Changed files: lib/a.js, test/a.test.js. Do not edit files.",
+   "options": {
+    "context": "fresh"
+   },
+   "async": true,
+   "label": "Spec review"
+  }
+ },
+ {
+  "id": "E99",
+  "context": "judge",
+  "tool": "subagent",
+  "input": {
+   "agent": "factory-review-axis",
+   "task": "Axis: Standards. Review the committed whole-mission diff with `git diff 1a2b3c4 5d6e7f8 -- . ':(exclude).scratch' ':(exclude).factory'`. Changed files: lib/a.js, test/a.test.js. Do not edit files.",
+   "options": {
+    "context": "fresh"
+   },
+   "output": false,
+   "label": "Standards review"
+  }
+ },
+ {
+  "id": "E99",
+  "context": "judge",
+  "tool": "subagent",
+  "input": {
+   "agent": "factory-review-axis",
+   "task": "Axis: Spec. Review the committed whole-mission diff with `git diff 1a2b3c4 5d6e7f8 -- . ':(exclude).scratch' ':(exclude).factory'`. Changed files: lib/a.js, test/a.test.js. Do not edit files.",
+   "options": {
+    "context": "fresh"
+   },
+   "async": true,
+   "output": false,
+   "label": "Spec axis review"
+  }
  }
 ]
