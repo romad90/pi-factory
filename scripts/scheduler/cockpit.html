@@ -129,7 +129,7 @@ function card(j, open) {
   const s = el("section", null, j.state);
   const top = el("div", null, "top");
   top.append(el("span", j.state.replace("_", " "), `pill s-${j.state}`), el("span", j.mission, "mission"),
-    el("span", `${j.repo} · #${j.id} · ${j.kind} · $${j.cost.toFixed(2)}`, "meta"));
+    el("span", `${j.repo} · #${j.id} · ${j.kind} · $${j.cost.toFixed(2)}${j.decisions != null ? ` · ${j.decisions} decided by a person` : ""}`, "meta"));
   s.append(top);
   if (j.state === "failed" && j.note) s.append(el("pre", j.note, "failed"));
   if (j.state === "closed" && j.note) s.append(el("p", j.note, "question"));

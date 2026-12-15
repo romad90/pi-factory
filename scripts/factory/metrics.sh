@@ -80,10 +80,13 @@ if [ -f "$dir/verdicts/health.md" ]; then
 fi
 guard=0
 for h in "$dir"/verdicts/*-code.r*.md; do [ "$(verdict_field "$h" Brief)" = patch-guard ] && guard=$((guard + 1)); done
-decisions=0; auto=0
+decisions=0; auto=0; by_factory=0
 if [ -f "$dir/decisions.tsv" ]; then      # P8: human interventions vs questions the resolver settled (D70)
   auto="$(awk -F'\t' 'NR > 1 && $3 == "auto"' "$dir/decisions.tsv" | wc -l | tr -d ' ')"
-  decisions=$(( $(wc -l < "$dir/decisions.tsv") - 1 - auto ))
+  # D226: a row the factory wrote itself (auto gates, the resolver, its own
+  # re-reviews, the issue file) is not a person's decision.
+  by_factory="$(awk -F'\t' 'NR > 1 && ($3 == "auto" || $7 ~ /^factory \(/ || $7 == "issue file")' "$dir/decisions.tsv" | wc -l | tr -d ' ')"
+  decisions=$(( $(wc -l < "$dir/decisions.tsv") - 1 - by_factory ))
 fi
 usage_line="-"
 if [ -s "$dir/usage.tsv" ]; then      # D85: tokens per run, from pi-subagents' metadata
@@ -145,7 +148,7 @@ fi
 if [ "$json" = --json ]; then
   hours=null; [ -n "$first" ] && [ -n "$last" ] && hours=$(( (last - first) / 3600 ))
   FEATURE="$feature" INTENT="$intent" TICKETS="$tickets" REVIEWED="$reviewed" FIRST="$first_pass" ROUNDS="$rounds" DET="$det_fail" \
-  DECISIONS="$decisions" AUTO="$auto" HAND="$hand" HOURS="$hours" GUARD="$guard" MODELS="$models_list" \
+  DECISIONS="$decisions" BYFACTORY="$by_factory" AUTO="$auto" HAND="$hand" HOURS="$hours" GUARD="$guard" MODELS="$models_list" \
   FACTORY_VERSION="$(node -p 'require(process.argv[1]).version' "$FACTORY_PACKAGE_ROOT/package.json" 2>/dev/null || cat .factory/VERSION 2>/dev/null || true)" \
   USAGE="$dir/usage.tsv" SCORES="$dir/scores.tsv" MRURL="$dir/mr.url" node -e '
     const fs = require("fs"), e = process.env, num = (v) => (/^\d+$/.test(v || "") ? Number(v) : null);
@@ -154,7 +157,7 @@ if [ "$json" = --json ]; then
     const sc = rd(e.SCORES).split("\n").slice(1).filter(Boolean).map((l) => l.split("\t"));
     console.log(JSON.stringify({ mission: e.FEATURE, intent: e.INTENT || null, tickets: num(e.TICKETS), reviewed: num(e.REVIEWED),
       firstPass: num(e.FIRST), rounds: num(e.ROUNDS), deterministicFails: num(e.DET), guardBlocks: num(e.GUARD),
-      decisions: num(e.DECISIONS), autoAnswered: num(e.AUTO), handCommits: num(e.HAND), cycleHours: e.HOURS === "null" ? null : Number(e.HOURS),
+      decisions: num(e.DECISIONS), factoryDecisions: num(e.BYFACTORY), autoAnswered: num(e.AUTO), handCommits: num(e.HAND), cycleHours: e.HOURS === "null" ? null : Number(e.HOURS),
       runs: u.length, tokensIn: u.reduce((a, c) => a + Number(c[4] || 0), 0), tokensOut: u.reduce((a, c) => a + Number(c[5] || 0), 0),
       cost: Math.round(u.reduce((a, c) => a + Number(c[8] || 0), 0) * 100) / 100,
       scored: sc.length, scoreFails: sc.filter((c) => c[6] === "fail").length,
@@ -182,6 +185,7 @@ cat <<EOF
 | Code steward, quality bar items (G5) | $steward |
 | Patches blocked by the patch guard | $guard |
 | Human decisions logged (target: 5 or fewer, P8) | $decisions |
+| Decisions the factory logged itself (auto gates, resolver, its re-reviews, D226) | $by_factory |
 | Hand commits in the mission (each one an intervention, P8) | $hand |
 | Questions answered by the resolver (auto, unreviewed until a human reads them) | $auto |
 | Cycle time (first → last mission commit) | $cycle |
