@@ -1729,6 +1729,7 @@ mkdir -p .scratch/maint/workflows; echo '// wave' > .scratch/maint/workflows/r3-
 git add .scratch/maint; git commit -qm "test: round 2 FAIL, round 3 wave"
 d02="$(bash -c '. scripts/factory/lib.sh; draft_patch maint 02-tests')"; mkdir -p "$(dirname "$d02")"
 sleep 1; cp "$work/ok.test.js.patch" "$d02"; printf 'FAIL change %s\n' "$(date '+%F %H:%M')" > "$d02.status"
+printf 'X | $ true | -\n' > "$d02.map"
 out="$(bash scripts/factory/locate-patch.sh maint 02-tests 2>&1)" && fail "locate-patch must not hand over a draft when the worker found nothing to change" "$out"
 grep -q 'nothing to change' <<<"$out" && t "locate-patch finds no patch when the worker's self-check said there was no change (B1)" || fail "locate no-change" "$out"
 out="$(bash scripts/factory/integrate.sh maint 02-tests "$d02" 2>&1)" && fail "integrate must refuse a draft from a round with no change" "$out"
@@ -1739,6 +1740,8 @@ bash scripts/factory/record-no-patch.sh maint 02-tests >"$work/rnp.log" 2>&1 || 
   && grep -q $'02-tests\trereview\t.*nothing to change' .scratch/maint/decisions.tsv && [ -z "$(git status --porcelain -- .scratch)" ] \
   && bash -c '. scripts/factory/lib.sh; compute_ticket_state maint; [[ " ${T_REVIEW[*]} " == *" 02-tests "* ]]' \
   && t "a worker that finds nothing to change on an integrated ticket sends it to review, not a failed round (B1)" || fail "no-change to review" "$(cat "$work/rnp.log"; ls .scratch/maint/verdicts)"
+grep -qx 'X | $ true | -' .scratch/maint/maps/02-tests.tsv && [ ! -e "$d02.map" ] && git log -1 --format=%B -- .scratch/maint/maps/02-tests.tsv | grep -q . \
+  && t "with no patch, the worker's new map goes to the review (D225)" || fail "no-change map" "$(cat "$work/rnp.log"; ls .scratch/maint/maps 2>&1)"
 bash scripts/factory/reset-ticket.sh maint 02-tests >/dev/null && [ ! -e .scratch/maint/state/02-tests.integrated ] \
   && bash -c '. scripts/factory/lib.sh; compute_ticket_state maint; [[ " ${T_BUILD[*]} " == *" 02-tests "* ]]' \
   && t "reset-ticket: an integrated ticket loses its marker and goes back to build" || fail "reset 02"
@@ -2253,6 +2256,21 @@ printf '\n## Acceptance\n1. one test per operation\n' >> "$rm_p/.scratch/rm/issu
 rm_sc && fail "self-check must refuse an unmapped acceptance line" "$(cat "$work/rm-sc.log")"
 grep -q 'A1 (one test per operation): no line in the map' "$work/rm-sc.log" \
   && t "self-check: a line under ## Acceptance is a requirement too (A1)" || fail "map acceptance" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+rm_sc && grep -q '^SELF-CHECK: PASS (guard, lint, tests, map;' "$work/rm-sc.log" \
+  && t "self-check: a requirement about the run cites a command, not a test (D225)" || fail "map command line" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ | -\n' | rm_map
+rm_sc && fail "self-check must refuse a command line with no command" "$(cat "$work/rm-sc.log")"
+grep -q 'A1 (one test per operation): no command after "\$"' "$work/rm-sc.log" \
+  && t "self-check: a command line needs its command" || fail "map empty command" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ node .scratch/rm/tmp/probe.js | -\n' | rm_map
+rm_sc && fail "self-check must refuse a command that runs a file under .scratch/" "$(cat "$work/rm-sc.log")"
+grep -q "A1 (one test per operation): the command names a file under .scratch/" "$work/rm-sc.log" \
+  && t "self-check: a map command can't run a file under .scratch/, which the reviewer doesn't get" || fail "map scratch command" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | tests/rm/add.check:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+rm_sc && fail "self-check must refuse a line in the test's own file" "$(cat "$work/rm-sc.log")"
+grep -q "VAL-CODE-001: tests/rm/add.check:1 is in the test's own file" "$work/rm-sc.log" \
+  && t "self-check: the map's line is in the code, not in the test's own file" || fail "map test-file line" "$(cat "$work/rm-sc.log")"
 git -C "$work/rm-wt" checkout -q -- .
 printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
 rm_sc || fail "self-check pass before integration" "$(cat "$work/rm-sc.log")"
