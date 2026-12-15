@@ -82,7 +82,8 @@ export function open(file) {
     id,
     job,
     // cost: dollars the job's runs have reported, all of them.
-    jobs: () => q("select j.*, (select coalesce(sum(cost), 0) from runs where job_id = j.id) as cost from jobs j order by id").all(),
+    // D226: the person's decisions, from the latest snapshot a run sent (status.mjs counts them).
+    jobs: () => q("select j.*, (select coalesce(sum(cost), 0) from runs where job_id = j.id) as cost, (select json_extract(snapshot, '$.interventions.human') from runs where job_id = j.id and snapshot is not null order by id desc limit 1) as decisions from jobs j order by id").all(),
     runs: (jobId) => q("select * from runs where job_id = ? order by id").all(jobId),
 
     // One intake for every caller. The same key twice makes one job.

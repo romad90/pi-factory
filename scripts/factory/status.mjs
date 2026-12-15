@@ -199,7 +199,8 @@ function mission(name, lines) {
   const assertions = contract(spec);
   const get = (k) => (lines.find((l) => l[0] === k) || [])[1] || "";
   const decisions = tsv(path.join(dir, "decisions.tsv"));
-  const human = decisions.filter((d) => d.kind !== "auto");
+  // D226: the rows the factory wrote itself are not a person's (metrics.sh counts the same).
+  const human = decisions.filter((d) => d.kind !== "auto" && !/^factory \(/.test(d.who || "") && d.who !== "issue file");
   const usage = tsv(path.join(dir, "usage.tsv"));
   const sum = (k) => usage.reduce((s, u) => s + (Number(u[k]) || 0), 0);
   const tickets = lines.filter((l) => l[0] === "T").map(([, name, num, state, round, blockedBy, covers, marker]) => {
