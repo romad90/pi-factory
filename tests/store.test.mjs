@@ -97,6 +97,13 @@ test("state table: a lease past its end is queued again; the fourth loss fails t
   assert.deepEqual(s.runs(t.job.id).map((r) => r.outcome), ["lost", "lost", "lost", "lost"]);
 });
 
+test("jobs: the person's decisions come from the latest snapshot a run sent (D226)", () => {
+  const { s, t } = running();
+  assert.equal(s.jobs()[0].decisions, null, "no snapshot yet: no count");
+  s.heartbeat(t.run, "A", JSON.stringify({ step: "review", interventions: { human: 3, auto: 2 } }), 500);
+  assert.equal(s.jobs()[0].decisions, 3);
+});
+
 test("heartbeat: renews the lease, keeps the snapshot, and says no once the run is lost", () => {
   const { s, t } = running();
   assert.equal(s.heartbeat(t.run, "A", '{"step":"build"}', 500), true);
