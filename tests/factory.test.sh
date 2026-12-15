@@ -1249,6 +1249,13 @@ grep -q '2 runs, 8 tool calls: 6 failed, 2 refused by the guard' <<<"$out" && gr
 mkdir -p "$work/usage/run"; printf '{"model":"gw/maker-1","usage":{"input":120000,"output":3000,"cacheRead":90000,"cacheWrite":0,"cost":0,"turns":14},"durationMs":60000}' > "$work/usage/run/r1abc_factory-worker_meta.json"
 FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null; FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null
 [ "$(grep -c r1abc $m/usage.tsv)" = 1 ] && t "usage.sh records each run's tokens once (D85)" || fail "usage" "$(cat $m/usage.tsv 2>&1)"
+# D228: pi-subagents' meta has no duration; the transcript's span gives it.
+cp $m/usage.tsv "$work/usage.keep"; mkdir -p "$work/usage-dur"
+printf '{"model":"gw/maker-1","usage":{"turns":2}}' > "$work/usage-dur/r2dur_factory-worker_meta.json"
+printf '{"ts":1797281530000}\n{"ts":1797281620000}\n' > "$work/usage-dur/r2dur_factory-worker.jsonl"
+FACTORY_USAGE_DIRS="$work/usage-dur" bash scripts/factory/usage.sh demo >/dev/null
+[ "$(awk -F'\t' '$2 == "r2dur" { print $11 }' $m/usage.tsv)" = 90000 ] && t "usage.sh takes a run's duration from its transcript when the meta has none (D228)" || fail "usage duration" "$(cat $m/usage.tsv 2>&1)"
+mv "$work/usage.keep" $m/usage.tsv
 bash scripts/factory/metrics.sh demo > "$work/metrics.md"
 grep -q 'First-pass review rate | 0% (0/2)' "$work/metrics.md" && t "metrics: first pass from history (no ticket passed its first round)" || fail "metrics first pass" "$(cat "$work/metrics.md")"
 grep -q '(3)' "$work/metrics.md" && grep -q 'patch guard | 1' "$work/metrics.md" && t "metrics: deterministic fails and guard blocks counted" || fail "metrics det" "$(cat "$work/metrics.md")"
