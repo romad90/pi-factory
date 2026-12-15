@@ -36,8 +36,19 @@ metas() {
   find "${existing[@]}" -maxdepth 7 -type f -name '*_meta.json' -newermt "$since" ! -newer "$dir/spec.md" 2>/dev/null \
     | node "$here/archive.mjs" owned "$dir" "${owned[@]}" || true
 }
-metas | node -e '
-const fs = require("fs"); const out = process.argv[1];
+metas | node --input-type=module -e '
+import fs from "node:fs";
+const out = process.argv[1]; const { transcriptSpan } = await import(process.argv[2]);
+// pi-subagents meta has no duration (2 of 544 gym runs had one): take the
+// transcript span, as archive.mjs does (D228).
+const durationOf = (f, j) => {
+  if (j.durationMs) return j.durationMs;
+  const sib = (s) => f.replace(/_meta\.json$/, s);
+  for (const t of [j.transcriptPath, sib("_transcript.jsonl"), sib(".jsonl")]) {
+    try { const ts = transcriptSpan(fs.readFileSync(t, "utf8")); if (ts) return ts.end - ts.start; } catch {}
+  }
+  return 0;
+};
 const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
 const seen = new Set();
 if (fs.existsSync(out)) for (const l of fs.readFileSync(out, "utf8").split("\n").slice(1)) if (l) seen.add(l.split("\t")[1]);
@@ -50,11 +61,11 @@ for (const f of files) {
   if (!String(agent).startsWith("factory-") || seen.has(runId)) continue;
   const u = j.usage || {}; seen.add(runId);
   const when = new Date(fs.statSync(f).mtimeMs).toISOString().slice(0, 16).replace("T", " ");
-  add += [when, runId, agent, j.model || "", u.input || 0, u.output || 0, u.cacheRead || 0, u.cacheWrite || 0, u.cost || 0, u.turns || 0, j.durationMs || 0].join("\t") + "\n";
+  add += [when, runId, agent, j.model || "", u.input || 0, u.output || 0, u.cacheRead || 0, u.cacheWrite || 0, u.cost || 0, u.turns || 0, durationOf(f, j)].join("\t") + "\n";
 }
 if (add) {
   if (!fs.existsSync(out)) fs.writeFileSync(out, "date\trun\tagent\tmodel\tinput\toutput\tcache_read\tcache_write\tcost\tturns\tduration_ms\n");
   fs.appendFileSync(out, add);
 }
 process.stdout.write(add ? `usage: ${add.trim().split("\n").length} run(s) added to ${out}\n` : "usage: nothing new\n");
-' "$out"
+' "$out" "$here/archive.mjs"
