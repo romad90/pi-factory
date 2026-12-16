@@ -84,7 +84,7 @@ text="$(sed -e "s|{{FEATURE}}|$feature|g" -e "s|{{TICKET}}|$shown_ticket|g" \
 case "$role" in explorer|investigator) text="${text//"{{TICKET}}"/"$task"}" ;; esac
 # The commands integration runs and the frozen paths (D61, D62). Commands may
 # hold | or &, so plain bash replacement (quoted: & stays literal).
-if [[ "$text" == *"{{LINT_CMD}}"* || "$text" == *"{{TEST_CMD}}"* || "$text" == *"{{FROZEN}}"* || "$text" == *"{{FROZEN_TESTS}}"* ]]; then
+if [[ "$text" == *"{{LINT_CMD}}"* || "$text" == *"{{TEST_CMD}}"* || "$text" == *"{{FROZEN}}"* || "$text" == *"{{FROZEN_TESTS}}"* || "$text" == *"{{TESTS_TO_CHANGE}}"* ]]; then
   load_commands
   frozen="$(frozen_paths "$(mission_dir "$feature")/spec.md" | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g')"
   text="${text//"{{LINT_CMD}}"/"\`${FACTORY_LINT_CMD:-none configured}\`"}"
@@ -92,6 +92,8 @@ if [[ "$text" == *"{{LINT_CMD}}"* || "$text" == *"{{TEST_CMD}}"* || "$text" == *
   text="${text//"{{FROZEN}}"/"${frozen:-none}"}"
   ftests="$(frozen_tests "$(mission_dir "$feature")/spec.md" | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g')"
   text="${text//"{{FROZEN_TESTS}}"/"${ftests:-none}"}"
+  chtests="$(tests_to_change "$(mission_dir "$feature")/spec.md" | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g')"
+  text="${text//"{{TESTS_TO_CHANGE}}"/"${chtests:-none}"}"
 fi
 # P20: the ticket and its assertions travel in the brief, so the agent never
 # reads the whole spec (resent on every later turn). Data, not instructions.

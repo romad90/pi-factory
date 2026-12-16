@@ -266,6 +266,25 @@ frozen_tests() {                       # <spec> → one pattern per line
     verdict_field "$t" Test | sed 's/`//g'
   done
 }
+# Tests to change (D232): the existing tests whose expectations this mission
+# is meant to change. Exact files only: a folder or a glob would unlock tests
+# nobody named.
+tests_to_change() {                    # <spec> → one path per line
+  [ -f "$1" ] || return 0
+  awk '/^## Tests to change/ { in_f = 1; next }
+       in_f && /^## /        { exit }
+       in_f && /^[-*][ \t]+/ { sub(/^[-*][ \t]+/, ""); gsub(/`/, ""); sub(/[ \t]+(—|-).*$/, ""); sub(/^\.\//, "")
+                              if ($0 != "" && tolower($0) != "none") print }' "$1"
+}
+# The lines of <base file> that <new file> no longer has, sorted; empty lines
+# don't count. A missing final newline is added first, or a test appended to
+# the file would read as a change of its last line.
+removed_lines() {                      # <base file> <new file>
+  local f
+  for f in "$1" "$2"; do [ -z "$(tail -c1 "$f")" ] || echo >> "$f"; done
+  { git diff --no-index --no-ext-diff --no-color --minimal --text -U0 -- "$1" "$2" || true; } \
+    | awk '/^@@/ { h = 1; next } h && /^-/ { sub(/^-/, ""); if ($0 ~ /[^ \t\r]/) print }' | LC_ALL=C sort
+}
 is_frozen() {                          # <path> <patterns (newline-separated)>
   local p
   while IFS= read -r p; do

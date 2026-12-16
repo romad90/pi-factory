@@ -66,6 +66,14 @@ pn="$(bash "$here/prose.sh" "$feature" --count 2>/dev/null || echo 0)"
 if [ -f "$spec" ] && bad="$(grep -nE '^#{1,6}[[:space:]]*[Ff]rozen' "$spec" | grep -vE ':## Frozen (paths|tests)[[:space:]]*$' | head -1)" && [ -n "$bad" ]; then
   step blocked "spec.md line ${bad%%:*} reads \"${bad#*:}\": the heading must be exactly \"## Frozen paths\" or \"## Frozen tests\", or the patch guard freezes nothing. Fix it, then next.sh again"
 fi
+# D232: the same for the tests a mission may change; each must be a file that is here.
+if [ -f "$spec" ]; then
+  if bad="$(grep -niE '^#{1,6}[[:space:]]*tests? to change' "$spec" | grep -vE ':## Tests to change[[:space:]]*$' | head -1)" && [ -n "$bad" ]; then
+    step blocked "spec.md line ${bad%%:*} reads \"${bad#*:}\": the heading must be exactly \"## Tests to change\", or the patch guard reads no list. Fix it, then next.sh again"
+  fi
+  missing=""; while IFS= read -r p; do [ -z "$p" ] || git cat-file -e "$(mission_base "$feature"):./$p" 2>/dev/null || missing="$missing $p"; done < <(tests_to_change "$spec")
+  [ -z "$missing" ] || step blocked "## Tests to change names what was not there before the mission:$missing. Name each existing test file by its exact path (no folder, no *); a new test needs no line. Fix it, then next.sh again"
+fi
 # D93: a refactor is only safe against tests that pin today's behavior.
 if [ -f "$spec" ] && [ "$(verdict_field "$spec" Intent)" = refactor ]; then
   ft="$(frozen_tests "$spec")"

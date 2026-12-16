@@ -29,6 +29,15 @@ A refactor (D93) changes the code and must not change what it does. Its referenc
 - `test/characterization/`
 ```
 
+In every mission, a test that was there before the mission is a reference too (D232). A worker may add lines to it. The patch guard refuses a removed line, a rewritten line or a renamed file. When the mission changes a behavior such a test pins, the spec names the file and says why:
+
+```markdown
+## Tests to change
+- `test/error-codes.test.js` — it pins the generic text this mission replaces
+```
+
+Name exact files: a folder or a glob unlocks nothing. Without the section, no existing test may change. Adding a file later is a contract amendment.
+
 A refactor's assertions are `Kind: code`: the structure it must reach, and each `AGENTS.md` rule it brings the code under, citing it with `- **Source:** AGENTS.md, <section>`. One `CROSS` assertion states that the frozen tests pass unchanged. A refactor writes no new behavior assertion: new behavior is a feature mission.
 
 ```markdown

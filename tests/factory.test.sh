@@ -267,6 +267,45 @@ printf '%b' "$src_patch" > "$work/rf.patch"
 bash scripts/factory/patch-guard.sh "$work/rf.patch" --mission refac >/dev/null && t "refactor: the code itself is free to change" || fail "refactor src" "$(bash scripts/factory/patch-guard.sh "$work/rf.patch" --mission refac)"
 grep -qF 'Frozen tests (not a line of them may change, D93): `tests/pinned/`' <<<"$(bash scripts/factory/brief.sh worker refac 01)" && t "the worker brief names the frozen tests" || fail "brief frozen tests"
 rm -rf .scratch/refac tests/pinned
+# D232: a test that was there before the mission keeps its lines, unless the
+# spec names the file. Played in a repository of its own, so the demo's history stays.
+ex="$work/existing"; mkdir -p "$ex/test" "$ex/src"; cp -R . "$ex/" 2>/dev/null; rm -rf "$ex/.git" "$ex/.scratch"; cd "$ex"
+printf 'const { test } = require("x")\n\ntest("old", t => {\n  t.equal(f(), 1)\n  t.end()\n})' > test/old.test.js   # no final newline, on purpose
+git init -q; git add -A; git commit -q -m "chore: base"
+mkdir -p .scratch/ex; printf '# Ex\n**Intent:** bugfix\n\n## Validation contract\n' > .scratch/ex/spec.md; git add -A; git commit -q -m "chore: mission"
+ex_mk() { git add -A -- test; git diff --cached --binary HEAD -- test > "$work/ex.patch"; git reset -q --hard; }
+ex_guard() { bash scripts/factory/patch-guard.sh "$work/ex.patch" --mission ex > "$work/pg.log" 2>&1; }
+ex_ok()  { if ex_guard; then t "$1"; else fail "$1" "$(cat "$work/pg.log")"; fi; }
+ex_no()  { if ex_guard; then fail "$1" "$(cat "$work/ex.patch")"; fi; grep -qF "$2" "$work/pg.log" && t "$1" || fail "$1" "$(cat "$work/pg.log")"; }
+sed 's/f(), 1/f(), 2/' test/old.test.js > "$work/x"; cp "$work/x" test/old.test.js; ex_mk
+ex_no "existing test: a rewritten assertion is refused, with the line (D232)" 'existing-tests: test/old.test.js was there before ex: 1 of its lines removed or rewritten, e.g. "t.equal(f(), 1)"'
+printf '# Ex\n**Intent:** bugfix\n\n## Tests to change\n- test/\n- *.js\n' > .scratch/ex/spec.md
+ex_no "existing test: a folder or a glob under ## Tests to change unlocks nothing" 'existing-tests: test/old.test.js'
+printf '# Ex\n**Intent:** bugfix\n\n## Tests to change\n- `./test/old.test.js` — it pins the bug\n' > .scratch/ex/spec.md
+ex_ok "existing test: the file the spec names may change"
+[ "$(bash scripts/factory/next.sh ex | head -1)" != "STEP: blocked" ] && t "next.sh: a listed existing test starts" || fail "tests to change listed" "$(bash scripts/factory/next.sh ex)"
+grep -qF 'Existing tests you may rewrite (D232): `test/old.test.js`' <<<"$(bash scripts/factory/brief.sh worker ex 01)" && t "the worker brief names the tests it may rewrite" || fail "brief tests to change"
+printf '# Ex\n\n## Tests to change\n- test/typo.test.js\n' > .scratch/ex/spec.md
+grep -q 'not there before the mission: test/typo.test.js' <<<"$(bash scripts/factory/next.sh ex)" && t "next.sh blocks a listed test that doesn't exist" || fail "tests to change missing" "$(bash scripts/factory/next.sh ex)"
+printf '# Ex\n\n### Tests to change\n- test/old.test.js\n' > .scratch/ex/spec.md
+grep -q 'must be exactly "## Tests to change"' <<<"$(bash scripts/factory/next.sh ex)" && t "next.sh blocks a misspelled '## Tests to change' heading" || fail "tests to change heading" "$(bash scripts/factory/next.sh ex)"
+git checkout -q -- .
+printf '\ntest("new", t => t.end())\n' >> test/old.test.js; ex_mk
+ex_ok "existing test: cases added to the file pass, with no final newline before them"
+git mv test/old.test.js test/new.test.js; ex_mk
+ex_no "existing test: a rename is refused, or a later round could rewrite it" 'renamed to test/new.test.js'
+# Round 2: the mission's own lines are free, the old ones still aren't.
+printf '\ntest("mine", t => {\n  t.equal(g(), 1)\n  t.end()\n})\n' >> test/old.test.js; printf 'mine\n' > test/mine.test.js; git add -A; git commit -q -m "feat: round 1"
+sed 's/g(), 1/g(), 2/' test/old.test.js > "$work/x"; cp "$work/x" test/old.test.js; echo other > test/mine.test.js; ex_mk
+ex_ok "existing test: a fix round reworks the lines and the file the mission added"
+sed -e 's/g(), 1/g(), 2/' -e '/f(), 1/d' test/old.test.js > "$work/x"; cp "$work/x" test/old.test.js; ex_mk
+ex_no "existing test: a fix round can't drop an old assertion" 't.equal(f(), 1)'
+# A patch made on an older HEAD: its own count of removed lines decides.
+cp "$work/ex.patch" "$work/stale.patch"; printf 'const { test } = require("y")\n' > test/old.test.js; git add -A; git commit -q -m "chore: moved on"
+ex_no "existing test: a patch that no longer applies can't slip a removal through" 'lines removed or rewritten'
+bash scripts/factory/patch-guard.sh "$work/ex.patch" --mission ex --no-existing-tests >/dev/null && bash scripts/factory/patch-guard.sh "$work/ex.patch" >/dev/null \
+  && t "existing test: the rule needs a mission, and bench can leave it out for an older case" || fail "existing tests off"
+cd "$repo"
 rm -rf .scratch/frz
 cmds0="$(git rev-parse HEAD)"; printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="true"\n' > .factory/commands.env; git commit -qam "test: commands"
 if bash scripts/factory/integrate.sh maint 01-doc "$work/fz.patch" >"$work/int.log" 2>&1; then fail "integration must refuse a frozen path" "$(cat "$work/int.log")"; fi
