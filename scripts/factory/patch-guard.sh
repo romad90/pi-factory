@@ -6,6 +6,8 @@
 # Usage: scripts/factory/patch-guard.sh <patch-file> [--human] [--mission <feature>]
 #   --human    fix lane (a person made the change): protected paths are allowed
 #              (they may be the point of the fix), every other rule applies.
+#   --no-existing-tests  with --mission: leave out that one rule (bench.sh, for
+#              a case whose spec was written before it).
 #   --mission  also refuse the mission's frozen paths (D61); test files under
 #              them stay allowed (characterization tests live next to code).
 #              And its frozen tests (D93): no change at all, tests included.
@@ -18,6 +20,9 @@
 #            CI and hooks (.gitlab-ci.yml .github/ .husky/ .pre-commit-config.yaml
 #            lefthook.yml .git/)
 #   tests    deleted test files
+#   existing-tests  with --mission: a line of a test that was there before the
+#            mission, removed or rewritten, or such a test renamed, unless
+#            spec.md names the file under ## Tests to change (D232)
 #   skips    added .skip( .only( xit( @pytest.mark.skip t.Skip( @Disabled @Ignore
 #   silence  added eslint-disable, @ts-ignore, @ts-nocheck, # noqa, //nolint,
 #            # type: ignore, # pragma: no cover, --no-verify
@@ -30,12 +35,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
-usage="usage: patch-guard.sh <patch-file> [--human] [--mission <feature>]"
+usage="usage: patch-guard.sh <patch-file> [--human] [--mission <feature>] [--no-existing-tests]"
 patch="${1:?$usage}"; shift
-human=0; frozen=""; ftests=""; mission=""
+human=0; frozen=""; ftests=""; mission=""; existing=1; base=""; free=""; tmp=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --human) human=1 ;;
+    --no-existing-tests) existing=0 ;;
     --mission) mission="${2:?$usage}"; shift
                frozen="$(frozen_paths "$(mission_dir "$mission")/spec.md")"
                ftests="$(frozen_tests "$(mission_dir "$mission")/spec.md")" ;;
@@ -44,6 +50,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -f "$patch" ] || die "no patch at $patch"
+if [ -z "$mission" ]; then existing=0; fi
+if [ "$existing" = 1 ]; then
+  base="$(mission_base "$mission")"
+  free="$(tests_to_change "$(mission_dir "$mission")/spec.md")"
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+fi
 
 reasons=()
 block() { reasons+=("$1"); }
@@ -67,8 +79,44 @@ check_path() {                          # <path>
     block "frozen: $f is frozen by the contract of $mission (## Frozen paths in spec.md); change tests or docs only, or ask for an amendment"
   fi
 }
+# D232: a test that was there before the mission is the reference. The "fails
+# on base" gate (D96) can't protect it: a rewritten assertion fails there too.
+# Lines are compared with the mission's base, so a fix round may rework the
+# tests the mission wrote; only lines this patch newly takes away count.
+existing_test() {                       # <status> <old> <new>
+  local st="$1" f="$2" new="$3" gone what
+  [[ "$st" =~ ^[MR]$ ]] && is_test_case "$f" || return 0
+  ! grep -qxF -- "$f" <<<"$free" || return 0
+  [ -z "$ftests" ] || ! is_frozen "$f" "$ftests" || return 0      # said by frozen-tests
+  git show "$base:./$f" > "$tmp/base" 2>/dev/null || return 0      # the mission's own test
+  if [ "$st" = R ]; then
+    what="renamed to $new"
+  elif patched_index && git show "HEAD:./$f" > "$tmp/head" 2>/dev/null; then
+    GIT_INDEX_FILE="$tmp/index" git show ":./$f" > "$tmp/new"
+    removed_lines "$tmp/base" "$tmp/head" > "$tmp/gone-before"
+    removed_lines "$tmp/base" "$tmp/new" > "$tmp/gone-now"
+    gone="$(LC_ALL=C comm -13 "$tmp/gone-before" "$tmp/gone-now")"
+    [ -n "$gone" ] || return 0
+    what="$(grep -c '' <<<"$gone") of its lines removed or rewritten, e.g. \"$(sed -n '1s/^[[:space:]]*//p' <<<"$gone" | cut -c1-100)\""
+  else                                  # made on an older HEAD: the patch's own count decides
+    gone="$(git apply --numstat -z < "$patch" 2>/dev/null | tr '\0' '\n' | awk -F'\t' -v f="$f" '$3 == f { print $2 }')"
+    [ "$gone" != 0 ] || return 0
+    what="lines removed or rewritten"
+  fi
+  block "existing-tests: $f was there before $mission: $what. Fix the code, not the test; put new cases on new lines or in a new file. If the mission is meant to change what this test expects, stop and ask: spec.md must name the file under ## Tests to change (D232)"
+}
+# The index HEAD would have with the patch applied, built once; fails when it doesn't apply.
+patched_index() {
+  [ ! -f "$tmp/unapplied" ] || return 1
+  [ ! -f "$tmp/index" ] || return 0
+  local prefix dirarg=(); prefix="$(project_prefix)"; [ -z "$prefix" ] || dirarg=(--directory="$prefix")
+  GIT_INDEX_FILE="$tmp/index" git read-tree HEAD
+  GIT_INDEX_FILE="$tmp/index" git -C "$(git rev-parse --show-toplevel)" apply --cached "${dirarg[@]}" < "$patch" 2>/dev/null \
+    || { touch "$tmp/unapplied"; return 1; }
+}
 while IFS=$'\x1f' read -r st old new mode; do
   [ -n "${st:-}" ] || continue
+  [ "$existing" = 0 ] || existing_test "$st" "$old" "$new"
   check_path "$old"; [ "$new" = "$old" ] || check_path "$new"
   if is_test_case "$old" && { [ "$st" = D ] || { [ "$st" = R ] && ! is_test_case "$new"; }; }; then
     block "tests: $old deleted; tests are never removed to make a change pass"

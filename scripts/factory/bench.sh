@@ -363,10 +363,12 @@ one_case() {
   local skip=(); mapfile -t skip < <(load_commands; hook_excludes)
   ( cd "$wd" && git add -A -- . ":(exclude)$FACTORY_DIR" "${skip[@]}" >/dev/null 2>&1 \
       && git diff --cached --relative --binary "$base" -- . ":(exclude)$FACTORY_DIR" > "$patch" ) || true
+  # D232: a case captured before that rule has no way to name the tests it changes.
+  local old_spec=(); grep -q '^## Tests to change' "$d/spec.md" || old_spec=(--no-existing-tests)
   if [ -f "$out/timed-out" ]; then gate=timeout; echo "bench: $id stopped after $(cat "$out/timed-out") min (FACTORY_BENCH_CASE_MINUTES)" >&2
   elif [ "$rc" -ne 0 ] && [ ! -s "$patch" ]; then gate=runner
   elif [ ! -s "$patch" ]; then gate=no-patch
-  elif ! ( cd "$wd" && bash "$here/patch-guard.sh" "$patch" --mission "$mission" ) > "$out/guard.log" 2>&1; then gate=guard
+  elif ! ( cd "$wd" && bash "$here/patch-guard.sh" "$patch" --mission "$mission" "${old_spec[@]}" ) > "$out/guard.log" 2>&1; then gate=guard
   else
     ( cd "$wd" && load_commands
       if [ -n "$FACTORY_LINT_CMD" ]; then run_lint "$PWD/.bench-lint.log" || { cat .bench-lint.log; exit 11; }; fi
