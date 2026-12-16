@@ -1765,7 +1765,7 @@ grep -qx 'X | $ true | -' .scratch/maint/maps/02-tests.tsv && [ ! -e "$d02.map" 
 bash scripts/factory/reset-ticket.sh maint 02-tests >/dev/null && [ ! -e .scratch/maint/state/02-tests.integrated ] \
   && bash -c '. scripts/factory/lib.sh; compute_ticket_state maint; [[ " ${T_BUILD[*]} " == *" 02-tests "* ]]' \
   && t "reset-ticket: an integrated ticket loses its marker and goes back to build" || fail "reset 02"
-[ "$(bash scripts/factory/reset-ticket.sh maint 02-tests)" = "Nothing to reset for 02-tests." ] && t "reset-ticket: nothing to reset is a no-op" || fail "reset noop"
+[ "$(bash scripts/factory/reset-ticket.sh maint 02-tests | head -1)" = "Nothing to reset for 02-tests." ] && t "reset-ticket: nothing to reset is a no-op" || fail "reset noop"
 if bash scripts/factory/reset-ticket.sh maint 99-nope >/dev/null 2>&1; then fail "unknown ticket must be refused"; fi
 t "reset-ticket: an unknown ticket is refused"
 # B3: deps-node-22 ticket 03 changed only `.github/workflows/main.yml`, a path
@@ -1833,6 +1833,30 @@ bash -c '. scripts/factory/lib.sh; compute_ticket_state maint; [[ " ${T_HAND[*]}
 rm -f .scratch/maint/verdicts/04-ci-code.md
 git rm -rq .scratch/maint/issues/04-ci.md .github; rm -f .scratch/maint/state/04-ci.*; mkdir -p .scratch/maint/issues; cp "$work/held"/*.md .scratch/maint/issues/
 git add -A .scratch/maint; git commit -qm "test: drop the person's ticket"
+# E103, E104 (learn 2026-12-16): a ticket's class change was integrated, then
+# the contract was amended to allow a test of it, and the ticket reset. The
+# reset kept the integrated code, so every later round's patch could hold only
+# the test: self-check refused it twice (test-on-base, map), the worker asked
+# twice, and the person's answer "rewind the base" had no factory step: the
+# class was reverted on the mission branch by hand. --revert takes it back.
+ok_patch rv.test.js 'it("rv", () => {});'
+bash scripts/factory/integrate.sh maint 03-more "$work/rv.test.js.patch" >"$work/int.log" 2>&1 || fail "integrate 03 for the revert" "$(cat "$work/int.log")"
+rvc="$(cat .scratch/maint/state/03-more.integrated)"
+bash scripts/factory/reset-ticket.sh maint 03-more "contract amended: a test is allowed" >"$work/reset.log" 2>&1
+[ -f tests/rv.test.js ] && grep -qF "$(git rev-parse --short "$rvc")" "$work/reset.log" && grep -qF 'reset-ticket.sh maint 03-more --revert' "$work/reset.log" \
+  && t "reset-ticket keeps an integrated ticket's code and says so, naming the commit and --revert (E103)" || fail "reset keeps code" "$(cat "$work/reset.log")"
+if bash scripts/factory/reset-ticket.sh maint 01-x --revert "x" >/dev/null 2>&1; then fail "--revert must refuse an unknown ticket"; fi
+bash scripts/factory/reset-ticket.sh maint 03-more --revert "rewind: one patch holds the code and its test" >"$work/reset.log" 2>&1
+[ ! -e tests/rv.test.js ] && [ -z "$(git status --porcelain)" ] && git log -1 --format=%B HEAD~1 | grep -qF "This reverts commit $rvc" \
+  && git log -1 --format=%s HEAD~1 | grep -qx 'revert(maint): take back 03-more so its next round holds its code' \
+  && grep -q $'03-more\treset\treset the ticket to round 1, its integrated code reverted\trewind: one patch holds the code and its test' .scratch/maint/decisions.tsv \
+  && t "reset-ticket --revert reverts the ticket's integration even after a plain reset, logs it, leaves a clean tree (E103, E104)" || fail "reset --revert" "$(cat "$work/reset.log"; git log -3 --format='%h %s'; git status --short)"
+bash scripts/factory/integrate.sh maint 03-more "$work/rv.test.js.patch" >"$work/int.log" 2>&1 && [ -f tests/rv.test.js ] \
+  && t "after --revert, the next round's patch holds the code again" || fail "rebuild after revert" "$(cat "$work/int.log")"
+if bash scripts/factory/reset-ticket.sh maint 02-tests --revert >/dev/null 2>&1; then fail "--revert needs a reason"; fi
+out="$(bash scripts/factory/reset-ticket.sh maint 03-more --revert "again" 2>&1)"; bash scripts/factory/reset-ticket.sh maint 03-more --revert "twice" >"$work/reset.log" 2>&1 || true
+[ ! -e tests/rv.test.js ] && [ "$(git log --format=%s | grep -c '^revert(maint): take back 03-more')" = 2 ] && grep -q 'nothing integrated to revert' "$work/reset.log" \
+  && t "reset-ticket --revert reverts each integration once" || fail "revert once" "$out $(cat "$work/reset.log")"
 git rm -q src/legacy.js .factory/lint-baseline.txt; printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="test -f src/tools/a.js"\n' > .factory/commands.env
 git add -A; git commit -qm "test: back to the plain commands"
 
