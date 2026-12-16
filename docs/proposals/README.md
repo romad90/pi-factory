@@ -39,7 +39,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P32 | [Every hand touch is a learning event](P32-hand-touches-are-events.md) | draft; first part scheduled (issue #211) | D114, D89 |
 | P33 | [Several angles on the contract at once: an adversary, a grounding check, a naive reader](P33-contract-angles.md) | draft | P28 |
 | P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | draft, early for mission drift | C10, P17 |
-| P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | draft | D96, D145 |
+| P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | step 1 built (D234) | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | step 1 built (D233) | `mr.sh`, P35 |
 | P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | done (D201) | D51, D101 |
 | P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213); its 16-issue test failed on the class: 9 of 16, then 11 and 10 with the class list v2 (D220) | D99, P37 |

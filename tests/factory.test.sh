@@ -2298,6 +2298,41 @@ grep -q '^SELF-CHECK: FAIL test-on-base' "$work/tob-sc.log" && t "self-check run
 git worktree remove --force "$work/tob-wt"; git branch -q -D pi-subagents/01-a-tob-s0-t0
 git reset -q --hard "$tob0"
 
+# P35, D234: the suite before and after a mission. The fixture's suite prints
+# TAP from tests/cmp/suite.sh, a file the mission itself changes.
+echo "Compare (D234)"
+mkdir -p tests/cmp
+printf 'FACTORY_TEST_CMD="sh tests/cmp/suite.sh"\n' > .factory/commands.env
+suite() { printf 'echo "TAP version 13"\n%s\n' "$1" > tests/cmp/suite.sh; }
+new='[ ! -f tests/cmp/new.sh ] || sh tests/cmp/new.sh'; mkdir -p src; echo 1 > src/cmp.txt   # new.sh: a test file the mission adds
+suite 'echo "ok 1 - keeps"; echo "ok 2 - breaks"; echo "not ok 3 - fixed"; echo "not ok 4 - red"; echo "ok 5 - dropped"; echo "ok 6 - flaky"; '"$new"
+git add -A; git commit -qm "test: compare base"; cmpbase="$(git rev-parse HEAD)"
+mkdir -p .scratch/cmp; printf '# Cmp\n**Intent:** bugfix\n' > .scratch/cmp/spec.md; git add -A; git commit -qm "chore(cmp): spec"
+# flaky: fails on every other run of the head, counted in a file outside the worktree
+suite 'echo "ok 1 - keeps"; '"$new"'; printf "# Subtest: breaks\n    not ok 1 - sum is 3\n"; echo "not ok 2 - breaks"; echo "ok 3 - fixed"; echo "not ok 4 - red"; echo "ok 5 - added"
+n="$CMP_COUNT"; echo x >> "$n"; [ $(($(wc -l < "$n") % 2)) = 0 ] || printf "not "; echo "ok 6 - flaky"; exit 1'
+echo 2 > src/cmp.txt; printf 'grep -qx 2 src/cmp.txt || printf "not "; echo "ok 7 - proves the fix"\necho "ok 8 - proves nothing"\n' > tests/cmp/new.sh
+git add -A; git commit -qm "fix(cmp): change"
+export CMP_COUNT="$work/cmp.count"; wt0="$(git worktree list | wc -l)"; cm=.scratch/cmp/compare.md
+out="$(bash scripts/factory/compare.sh cmp 2>&1)" || fail "compare run" "$out"
+[ "$(grep '^| ' $cm | sed 1d | paste -sd'~' -)" = '| breaks | passed | failed | sum is 3 |~| dropped | passed | absent |  |~| fixed | failed | passed |  |~| proves the fix | failed | passed |  |~| added | absent | passed |  |' ] \
+  && grep -q "^\*\*Before:\*\* $cmpbase$" $cm && grep -q '^\*\*Exit codes:\*\* before 0, after 1$' $cm \
+  && t "compare.sh lists only the tests whose result changed, what broke first, with the failing assertion; a new test is run on the old code too (D234)" || fail "compare table" "$out
+$(cat $cm)"
+grep -A2 '^## Unstable' $cm | grep -qx -- '- flaky' && grep -A2 '^## Failing on both' $cm | grep -qx -- '- red' && grep -q '^\*\*Unchanged:\*\* 2 ' $cm \
+  && t "compare.sh: a test that disagrees with itself is unstable, not changed; one red on both sides is listed apart" || fail "compare unstable" "$(cat $cm)"
+out="$(bash scripts/factory/compare.sh cmp --at "$cmpbase" 2>&1)" && grep -q '^compare: none ' <<<"$out" && [ "$(git worktree list | wc -l)" = "$wt0" ] \
+  && t "compare.sh --at: the same code on both sides has no change; its worktrees are gone" || fail "compare at" "$out
+$(git worktree list)"
+echo 'FACTORY_TEST_CMD="echo plain words; printf token=%s abcdef123456 >&2; exit 3"' > .factory/commands.env
+out="$(bash scripts/factory/compare.sh cmp 2>&1)" && grep -q 'unknown per test: the suite prints no TAP' <<<"$out" && grep -q 'before 3, after 3' $cm && grep -q 'plain words' $cm && grep -qF 'token=[REDACTED]' $cm && ! grep -q 'token=abc' $cm \
+  && t "compare.sh: a suite with no TAP gets exit codes and its last lines, redacted, and says so" || fail "compare no tap" "$out
+$(cat $cm)"
+printf 'FACTORY_TEST_CMD="no-such-command-here"\n' > .factory/commands.env
+rc=0; out="$(bash scripts/factory/compare.sh cmp 2>&1)" || rc=$?
+[ "$rc" = 2 ] && grep -q "the test command can't start" <<<"$out" && t "compare.sh: a test command that can't start is an error" || fail "compare can't start" "$rc $out"
+unset CMP_COUNT; git reset -q --hard "$tob0"; git clean -qfd .scratch/cmp tests/cmp src
+
 # B17 (error-codes-970 ticket 01, round 1: the ticket asked one test per
 # operation and the change had one test for all; the worker had it in its
 # brief). The worker hands over a requirement map, and self-check checks it
