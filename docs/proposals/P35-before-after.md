@@ -1,6 +1,6 @@
 # P35. Before and after, by a script: every agent reads one comparison instead of building its own
 
-**Status:** draft · **Effort:** M · **Depends on:** test-on-base (D96, `lib.sh`), the mission's fork commit (`mission_base`), the validator's raw results (D145)
+**Status:** step 1 built (D234), steps 2 and 3 drafts · **Effort:** M · **Depends on:** test-on-base (D96, `lib.sh`), the mission's fork commit (`mission_base`), the validator's raw results (D145)
 
 ## Problem
 
@@ -42,6 +42,8 @@ Our version: the old system is the mission's fork commit, the new one is the mis
 - Writes `.scratch/<mission>/compare.md` with the commit pair it ran on, and a table of only the tests whose result changed: passed→failed, failed→passed, new, gone. An unchanged test is a count, not a row.
 - A test that is red on both sides, or whose result changes when the same side is run twice, is marked `unstable` and kept out of the counts (D15's rule for nondeterminism).
 - No model is involved, as with `verify.sh`.
+
+As built (D234), five things differ. The worktrees are temporary, not under `~/.cache`. JUnit XML is not read, since no project here writes it. The fork's side also gets the mission's new test files. A test red on both sides is listed as that, not as unstable. The second run of each side happens only when something changed.
 
 ### 2. Probes become checks
 

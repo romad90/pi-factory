@@ -1155,6 +1155,17 @@ changed_code_files() {                 # <base> <commit>
   return 0     # the last file being a test must not fail the caller under set -e
 }
 
+# The installed dependencies in a temporary checkout, as the worktree hook
+# links them (D65): for the project's folder and the repo's root.
+link_deps() {                          # <worktree>
+  local top prefix d n; top="$(git rev-parse --show-toplevel)"; prefix="$(project_prefix)"
+  for d in ${prefix:+"$prefix"} ""; do
+    for n in ${FACTORY_DEPS_LINKS:-node_modules .venv}; do
+      if [ -e "$top/${d:+$d/}$n" ] && [ ! -e "$1/${d:+$d/}$n" ]; then ln -s "$top/${d:+$d/}$n" "$1/${d:+$d/}$n"; fi
+    done
+  done
+}
+
 # --- test on base (D96) ---------------------------------------------------------
 # A new test proves something only if it disagrees with the code before the
 # change: in a feature or bugfix mission it must fail there (it tests what the
@@ -1264,11 +1275,7 @@ test_on_base() (
   if ! git -C "$wt" checkout -q --detach "$base" >"$log" 2>&1; then
     echo "test on base: error: can't check out $base in the temporary worktree ($(tail -1 "$log"))"; exit 2
   fi
-  for d in ${prefix:+"$prefix"} ""; do           # the installed dependencies, as the worktree hook links them (D65)
-    for n in ${FACTORY_DEPS_LINKS:-node_modules .venv}; do
-      if [ -e "$top/${d:+$d/}$n" ] && [ ! -e "$wt/${d:+$d/}$n" ]; then ln -s "$top/${d:+$d/}$n" "$wt/${d:+$d/}$n"; fi
-    done
-  done
+  link_deps "$wt"
   # The command: the test files alone (FACTORY_TEST_FILES_CMD), else the suite.
   cmd="$FACTORY_TEST_CMD"
   if [ -n "${FACTORY_TEST_FILES_CMD:-}" ]; then
