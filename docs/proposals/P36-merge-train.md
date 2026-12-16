@@ -1,6 +1,6 @@
 # P36. Merge train: a mission merges only after its checks pass on the master it lands on
 
-**Status:** draft · **Effort:** S (the script), then a rule in `next.sh` · **Depends on:** `mr.sh` (the PR), the project's CI; completes P35 (before and after, inside one mission)
+**Status:** step 1 built (D233), steps 2 and 3 drafts · **Effort:** S (the script), then a rule in `next.sh` · **Depends on:** `mr.sh` (the PR), the project's CI; completes P35 (before and after, inside one mission)
 
 ## Problem
 
@@ -8,7 +8,7 @@ Each mission is checked on its own base. Nothing checks it against the missions 
 
 What happened in the gym on 2026-11-29:
 
-- #32 (bind-error-message-977) made the client read the server's diagnostic message. #35 (server-error-text-878) made the server send it. Each PR's CI was green.
+- #32 (bind-error-message-977) made the client read the server's diagnostic message. #35 (server-error-text-878) made the server send it. Each change was green on the master it was written from. #35's PR opened 19 minutes after #32 was merged, so its CI already tested the two together and was red (16:23); it was merged anyway (16:53). Opened before #32 landed, it would have shown green.
 - Once both were on master, `test/issue-845.test.js` failed: it still expected the generic `Operations Error`. #38 fixed it by hand. Its commit says: "Each mission passed alone; master failed once both were merged."
 - The two PRs change different files (`lib/errors/index.js` and `lib/server.js`). When the queue was merged that day, CI was re-run only for PRs sharing a file with one already merged (#30 after #21 and #29, #31 after #23). A file-overlap rule would not have caught this pair. Only the behavior joins them.
 - #34 reached master with its own CI red (its new test failed on Windows, Node 22), and #38 fixed that as well.
@@ -60,7 +60,7 @@ When master's CI fails after a merge, `merge.sh` names the last two merged PRs a
 ## Open questions for Rode
 
 - Oldest first, or the order the person gives? (Draft: oldest first. A list given on the command line wins.)
-- Should a red Update Docs-style job that was already red on master block a merge? (Draft: no. Only a job that passed on master and fails on the PR blocks. The script says which jobs it ignored and why.)
+- Should a red Update Docs-style job that was already red on master block a merge? (Built: any red check on the PR blocks. Update Docs runs on master only, so no PR shows it, and a list of ignored checks could hide a red test job.)
 - A forge's own merge queue does the same on paid plans. Is it available on the projects that matter to you? If so, step 1 shrinks to turning it on.
 
 ## Not doing

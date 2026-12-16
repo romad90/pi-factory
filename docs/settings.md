@@ -64,6 +64,8 @@ The headings follow the cheat sheet's sections.
 ## Gates and lanes
 
 - `FACTORY_CI_CHECKS` set to `0` stops `next.sh` from reading the project's CI on an open pull request. It defaults to `1`. The read needs `gh` and a GitHub pull request.
+- `FACTORY_MERGE_WAIT` is how many minutes `merge.sh` waits for one pull request's CI (D233). It defaults to `30`.
+- `FACTORY_MERGE_POLL` is how many seconds `merge.sh` waits between two reads of that CI. It defaults to `15`.
 - `FACTORY_DOCS_RE` is a regular expression for documentation paths. A change that touches only these paths does not count as a code change at the gate. It defaults to `docs/` and top-level `.md` files.
 
 ## Troubleshooting

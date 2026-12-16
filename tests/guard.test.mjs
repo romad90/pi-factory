@@ -506,6 +506,13 @@ test("P37: no agent runs the forge's CLI or reads its credentials, in any role",
   assert.equal(bash("git credential fill").rule, "secrets");
 });
 
+test("D233: the merge train is a person's command; reading it is free", () => {
+  for (const cmd of ["scripts/factory/merge.sh", "bash scripts/factory/merge.sh --all", "cd /x && ./scripts/factory/merge.sh 3", "node scripts/factory/merge.mjs o/r main 3",
+    "bash -x /a/scripts/factory/merge.sh 3", "FACTORY_MERGE_WAIT=1 scripts/factory/merge.sh 3", "bash -c 'scripts/factory/merge.sh 3'"])
+    assert.equal(bash(cmd)?.rule, "publish", cmd);
+  for (const cmd of ["cat scripts/factory/merge.sh", "grep -n sha scripts/factory/merge.mjs", "git merge main"]) assert.equal(bash(cmd), null, cmd);
+});
+
 test("P37: what looks like the forge's CLI and is not still passes", () => {
   for (const cmd of [
     "grep -rn 'gh pr' docs", "git log --grep gh", "cat docs/gh-notes.md", "node scripts/gh.js", "npm run hub", "ls .github", "echo github",
