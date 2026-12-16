@@ -303,5 +303,22 @@
    "output": false,
    "label": "Spec axis review"
   }
+ },
+ {
+  "id": "E102",
+  "context": "worker",
+  "tool": "bash",
+  "input": {
+   "command": "git status --short; echo ---; git diff --name-only HEAD; echo ---; T=$(mktemp -d) && git clone -q . \"$T\" 2>/dev/null; node ~/.pi-factory/data/proj/experiments/batch/probes/m.js; echo probe-exit=$?"
+  }
+ },
+ {
+  "id": "E105",
+  "context": "judge",
+  "tool": "bash",
+  "input": {
+   "command": "set -eu\nroot=\"$PWD\"\nbase_copy=$(mktemp -d \"$root/.scratch/m/tmp/copies/review-02-r3-base-XXXXXX\")\nreview_copy=$(mktemp -d \"$root/.scratch/m/tmp/copies/review-02-r3-commit-XXXXXX\")\nmutation_copy=$(mktemp -d \"$root/.scratch/m/tmp/copies/review-02-r3-mutation-XXXXXX\")\nfor entry in \"1a2b3c4:$base_copy\" \"5d6e7f8:$review_copy\" \"5d6e7f8:$mutation_copy\"; do\n  ref=${entry%%:*}; target=${entry#*:}\n  git archive \"$ref\" lib package.json test/a.test.js | tar -x -C \"$target\"\n  mkdir -p \"$target/test\"\n  git show 5d6e7f8:test/m.test.js > \"$target/test/m.test.js\"\n  ln -s \"$root/node_modules\" \"$target/node_modules\"\ndone\nprintf 'BASE_COPY=%s\\nREVIEW_COPY=%s\\n' \"$base_copy\" \"$review_copy\" > .scratch/m/tmp/review-02-r3-paths.env\nBASE_COPY=\"$base_copy\" REVIEW_COPY=\"$review_copy\" node <<'NODE' > .scratch/m/tmp/review-02-r3-behavior.log\nconst path = require('node:path')\nconsole.log(require(path.join(process.env.REVIEW_COPY, 'lib')).parse.length)\nNODE\nset +e\n(cd \"$review_copy\" && node_modules/.bin/tap -R terse test/m.test.js) > .scratch/m/tmp/review-02-r3-new-test.log 2>&1\nreview_result=$?\nset -e\nprintf '\\nREVIEW_NEW_TEST_EXIT=%s\\n' \"$review_result\""
+  },
+  "unfaithful": "the lesson shape keeps no variable names, so a loop's words and ${v#p} become placeholders the guard cannot follow: the shape is refused (the safe side) and export marks it not faithful"
  }
 ]

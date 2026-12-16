@@ -223,6 +223,36 @@ test("D101: network rules match in command position only", () => {
   assert.equal(check({ tool: "bash", input: { command: "python3 -c 'import requests; requests.get(1)'" }, cwd: workerWt })?.rule, "network");
 });
 
+test("E102: a worker may clone a local folder, never a remote or its submodules", () => {
+  const w = (command) => check({ tool: "bash", input: { command }, cwd: workerWt });
+  for (const cmd of ['T=$(mktemp -d) && git clone -q . "$T"', "git clone . /tmp/copy", "git clone --no-local ./sub /tmp/x",
+    "git clone -q ../repo", 'git clone "." "$T"', "git clone /tmp/a/repo /tmp/b"])
+    assert.equal(w(cmd), null, `worker should be allowed: ${cmd}`);
+  for (const cmd of ["git clone https://x/y", "git clone host:repo", "git clone git@host:o/r.git", "git clone file:///tmp/r",
+    "git clone --recurse-submodules . /tmp/x", "git clone --recursive ./r", "git clone --depth 1 https://x/y",
+    "git clone -q . /tmp/a && git clone https://x/y", "git clone ./r /tmp/a; git -C /tmp/a fetch", "git clone -c x=1 ../r",
+    "git clone --reference ./r https://x/y"])
+    assert.equal(w(cmd)?.rule, "network", `worker should be blocked: ${cmd}`);
+});
+
+test("E105: a loop over folders under .scratch/ writes under .scratch/, each value judged", () => {
+  mkdirSync(join(main, ".scratch/m/tmp"), { recursive: true });
+  const loop = (list, body = 'echo x > "$target/a.log"') => `a=$(mktemp -d "$PWD/.scratch/m/tmp/a-XXXX")\nfor entry in ${list}; do\n  ref=\${entry%%:*}; target=\${entry#*:}\n  ${body}\ndone`;
+  assert.equal(bash(loop('"r1:$a" "r2:$a"')), null);
+  assert.equal(bash(loop("r1:.scratch/m/tmp/x r2:.scratch/m/tmp/y")), null);
+  assert.equal(bash(`for d in .scratch/m/tmp/a .scratch/m/tmp/b; do echo x > "$d/log"; done`), null);
+  for (const cmd of [
+    loop('"r1:$a" "r2:src"'),                            // one value outside .scratch/
+    loop('"r1:$a" "r2:$a"', 'echo x > "$target/../../../../a.js"'),
+    loop("$(ls)"), loop('"$@"'), loop("*"), loop('"r1:$a" "r2:$unknown"'),
+    `for d in .scratch/m/tmp/a src; do echo x > "$d/log"; done`,
+    `for d in .scratch/m/tmp/a; do d=src; echo x > "$d/log"; done`,  // reassigned in the loop
+    `for d in .scratch/m/tmp/a; do echo x > "\${d%/*}/../../../a.js"; done`,
+    `for d in .scratch/m/tmp/a; do echo x > "\${d/m/n}/a"; done`,      // an expansion the guard does not evaluate
+    `for d; do echo x > "$d/log"; done`,
+  ]) assert.equal(bash(cmd)?.rule, "scratch", `should be refused: ${cmd}`);
+});
+
 test("D101: git global options don't hide a subcommand; nobody pushes", () => {
   const calls = gitCalls("git -c core.x=1 --no-pager -C sub --git-dir=a/.git push origin");
   assert.equal(calls[0].sub, "push"); assert.deepEqual(calls[0].dirs, ["sub", "a/.git"]);
