@@ -2036,9 +2036,10 @@ git branch -q -D cockpit-side
 bash scripts/factory/cockpit.sh --once "$work/cockpit" >/dev/null && [ -s "$work/cockpit/index.html" ] && grep -q '"missions"' "$work/cockpit/state.json" \
   && [ -z "$(git status --porcelain -- .scratch)" ] && t "cockpit.sh --once writes the page and its snapshot outside the repo, read-only" || fail "cockpit once" "$(ls "$work/cockpit"; git status --porcelain)"
 # Behind an IDE's port forwarding the Host is the IDE's name: answered only when listed.
+# The first snapshot comes before the server: 7 to 9 seconds on a busy Mac (2026-12-16).
 cport=$((20000 + RANDOM % 20000))
-FACTORY_COCKPIT_PORT=$cport FACTORY_COCKPIT_HOSTS=".ide.example" timeout 10 bash scripts/factory/cockpit.sh >"$work/ck.out" 2>"$work/ck.err" &
-ck=$!; for _ in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$cport/" -H "Host: 127.0.0.1:$cport" && break; sleep 0.5; done
+FACTORY_COCKPIT_PORT=$cport FACTORY_COCKPIT_HOSTS=".ide.example" timeout 60 bash scripts/factory/cockpit.sh >"$work/ck.out" 2>"$work/ck.err" &
+ck=$!; for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$cport/" -H "Host: 127.0.0.1:$cport" && break; sleep 0.5; done
 c_local="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: 127.0.0.1:$cport" "http://127.0.0.1:$cport/")"
 c_ide="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: 7357--ws.ide.example" "http://127.0.0.1:$cport/")"
 c_evil="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: evil.example" "http://127.0.0.1:$cport/")"
