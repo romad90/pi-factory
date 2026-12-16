@@ -114,6 +114,9 @@ test("fidelity: every recorded refusal of the replay fixtures is judged the same
   for (const c of cases) {
     const input = JSON.parse(JSON.stringify(c.input).replaceAll("{root}", root));
     const [o, s] = sameVerdict(c.tool, input, c.context);
+    // E105: a shape that cannot be faithful (its fixture says why) may only err
+    // on the safe side: refused where the original passes, never the reverse.
+    if (c.unfaithful) { assert.ok(o === null && s !== null, `${c.id}: original ${o}, shape ${s} (unfaithful: ${c.unfaithful})`); continue; }
     assert.equal(s, o, `${c.id}: original ${o}, shape ${s}`);
   }
 });

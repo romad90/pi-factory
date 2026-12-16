@@ -93,13 +93,18 @@ const BASH_RULES = [
 // its worktree (D65), so it never needs to download, install or reach a
 // remote; anything leaving the machine from there is either a mistake or an
 // injected instruction. The lead and the human are not concerned.
+const LOCAL_CLONE = String.raw`(?:\s+(?:-[qvlsn]+|--(?:quiet|verbose|local|no-local|no-hardlinks|shared|no-checkout|bare|mirror|single-branch|no-single-branch|no-tags|progress|no-progress|sparse)))*\s+(["']?)(?:\.{1,2}|\.{1,2}/[^\s:"'$\x60;&|()<>]*|/[^\s:"'$\x60;&|()<>]*)\1(?:\s+(?!-)[^\s;&|()<>]+)?\s*(?=$|[;&|)]|\d?>)`;
 const WORKER_BASH_RULES = [
   // In command position only (D101): grep -rn http src and --url http://… pass.
   ["network", new RegExp(`${CMDPOS}(?:\\S*\\/)?(curl|wget|httpie|http|https|xh|aria2c|lynx|w3m|links)(?=\\s|$|[;&|)])`), "network access from a worker (its dependencies are already linked)"],
   ["network", /\b(npm|pnpm|yarn|bun)\s+(i|install|add|ci|update|upgrade|up|dlx)\b|\bnpx\s+(-y|--yes|-p|--package)\b|\bnpm\s+exec\s+(-y|--yes)\b/, "installing or fetching packages from a worker"],
   ["network", /\b(pip3?|uv\s+pip|poetry|pipx)\s+(install|add)\b|\bpython3?\s+-m\s+pip\s+install\b|\buv\s+(add|sync)\b/, "installing Python packages from a worker"],
   ["network", /\b(cargo|go|gem)\s+(install|get|fetch)\b|\bgo\s+mod\s+download\b/, "fetching packages from a worker"],
-  ["network", /\bgit\s+(fetch|clone|pull|ls-remote|submodule|remote\s+update|archive\s+--remote)\b/, "reaching a git remote from a worker"],
+  ["network", /\bgit\s+(fetch|pull|ls-remote|submodule|remote\s+update|archive\s+--remote)\b/, "reaching a git remote from a worker"],
+  // E102: `git clone . "$T"` copies a local folder; a URL, host:path, file://,
+  // an option outside LOCAL_CLONE's list (submodules, --reference, -c, --upload-pack)
+  // or anything after the destination is still a remote.
+  ["network", new RegExp(String.raw`\bgit\s+clone\b(?!${LOCAL_CLONE})`), "reaching a git remote from a worker"],
   // Inline code only (-c, -e, --eval, -p): a test runner given a URL passes.
   ["network", new RegExp(`${CMDPOS}(?:\\S*\\/)?(python[\\d.]*|node|nodejs|ruby|perl|php|deno|bun)\\s+(?:-\\S+\\s+)*?(?:-c|-e|-E|--eval|-p|--print|-r\\s*\\S*\\s+-e)\\s[^;&|]*?(urllib|requests|http\\.client|httpx|aiohttp|socket|fetch\\s*\\(|https?:\\/\\/|Net::HTTP|LWP|axios|undici|net\\.connect|XMLHttpRequest|WebSocket|curl_)`), "network access through an interpreter from a worker"],
   // A worker never answers for the human (D101).
@@ -273,9 +278,29 @@ export function stripHeredocs(cmd) {
 // now, when the file is under the working folder's .scratch/ and only plain
 // assignments come before it (a command placed earlier could rewrite the
 // file). The value is then judged like any other path.
-export function resolveTargets(cmd, cwd = process.cwd()) {
-  const vars = { TMPDIR: tmpdir(), PWD: cwd };
-  const sub = (t) => t.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (all, n) => (Object.hasOwn(vars, n) ? vars[n] : all));
+// E105: `${v#p}`, `${v##p}`, `${v%p}` and `${v%%p}` strip what the glob p
+// (only * and ?) matches, when v is known; any other `${...}` stays unknown.
+const GLOB_STRIP = /\$\{([A-Za-z_][A-Za-z0-9_]*)(##?|%%?)([^}$`\[\\]*)\}/g;
+function strip(value, op, pat) {
+  const re = new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[\\s\\S]*").replaceAll("?", "[\\s\\S]")}$`);
+  const n = value.length;
+  const cuts = op.length === 1 ? [...Array(n + 1).keys()] : [...Array(n + 1).keys()].reverse();
+  for (const i of cuts) {
+    if (op[0] === "#" && re.test(value.slice(0, i))) return value.slice(i);
+    if (op[0] === "%" && re.test(value.slice(n - i))) return value.slice(0, n - i);
+  }
+  return value;
+}
+
+export function resolveTargets(cmd, cwd = process.cwd(), bind = {}) {
+  return resolveWith(cmd, cwd, bind).text;
+}
+
+function resolveWith(cmd, cwd, bind) {
+  const vars = { TMPDIR: tmpdir(), PWD: cwd, ...bind };
+  const sub = (t) => t
+    .replace(GLOB_STRIP, (all, n, op, pat) => (Object.hasOwn(vars, n) ? strip(vars[n], op, pat) : all))
+    .replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (all, a, b) => (Object.hasOwn(vars, a ?? b) ? vars[a ?? b] : all));
   const mktemp = (args) => {
     const words = [...args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((w) => w[1] ?? w[2] ?? w[3]);
     let dir = null, template = null;
@@ -302,9 +327,44 @@ export function resolveTargets(cmd, cwd = process.cwd()) {
     const read = m[5] == null ? null : catFile(m[5], String(cmd).slice(0, m.index));
     vars[m[1]] = m[3] ?? read ?? expand(m[2] ?? m[4] ?? (m[5] == null ? m[6] : "$") ?? "");
   }
-  return String(cmd)
+  const text = String(cmd)
     .replace(/(\d?(?:>>?|>\|)\s*|\btee\s+(?:-a\s+)?|(?:^|[;&|\n(]\s*)(?:cd|pushd)\s+)(["'])([^"'\n]*)\2/g, (all, op, _q, t) => (/\s/.test(t) ? all : op + expand(t)))
     .replace(/(\d?(?:>>?|>\|)\s*|\btee\s+(?:-a\s+)?|(?:^|[;&|\n(]\s*)(?:cd|pushd)\s+)(\$[^\s;&|<>]+)/g, (all, op, t) => op + expand(t));
+  return { text, vars, sub };
+}
+
+// E105: `for entry in "r1:$a" "r2:$b"; do ... > "${entry#*:}/x"` writes once
+// per value. Each loop variable is bound to each of its words in turn, and
+// every binding is judged; one write outside .scratch/ in any of them refuses.
+// A variable stays unknown (so its writes are refused, as before) when a word
+// is a glob, a command substitution, "$@" or holds a variable the command does
+// not set, when the loop has no word list, when its name is written anywhere
+// else in the command (read, declare, a second loop), or past 64 bindings.
+export function resolveTargetsAll(cmd, cwd = process.cwd()) {
+  const c = String(cmd);
+  const { sub } = resolveWith(c, cwd, {});
+  const loops = [];
+  for (const m of c.matchAll(/(?:^|[;&|\n(]|\s)for\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+in\s+([^;\n]*?))?\s*[;\n]\s*do\b/g)) {
+    const [, name, list] = m;
+    const bare = [...c.matchAll(new RegExp(`(?<![\\w$\\{])${name}(?!\\w)`, "g"))].length;
+    if (list == null || bare !== 1) continue;
+    const values = [];
+    for (const w of list.matchAll(/"([^"]*)"|'([^']*)'|([^\s"']+)/g)) {
+      const raw = w[1] ?? w[2] ?? w[3];
+      if (/\$\(|`|\$[@*#?!0-9]|\$\{[@*]/.test(raw) || (w[3] != null && /[*?[]/.test(raw))) { values.length = 0; break; }
+      const v = w[2] != null ? raw : sub(raw);
+      if (/\$/.test(v)) { values.length = 0; break; }
+      values.push(v);
+    }
+    if (values.length) loops.push([name, values]);
+  }
+  let binds = [{}];
+  for (const [name, values] of loops) {
+    const next = binds.flatMap((b) => values.map((v) => ({ ...b, [name]: v })));
+    if (next.length > 64) { binds = [{}]; break; }
+    binds = next;
+  }
+  return binds.map((b) => resolveWith(c, cwd, b).text);
 }
 
 export function strayWrite(n, cwd, root) {
@@ -506,7 +566,8 @@ export function check({ tool, input = {}, cwd = process.cwd() }) {
       // root dirtied the tree and blocked the next ticket's worktree.
       const root = projectRoot(cwd);
       if (root) {
-        const out = strayWrite(resolveTargets(stripHeredocs(raw), cwd).replace(/'[^']*'|"[^"]*"/g, "''"), cwd, root);
+        let out = null;
+        for (const t of resolveTargetsAll(stripHeredocs(raw), cwd)) if ((out = strayWrite(t.replace(/'[^']*'|"[^"]*"/g, "''"), cwd, root))) break;
         if (out) return blocked("scratch", `writing ${out} outside .scratch/ (working files go under .scratch/<mission>/tmp/; the factory's scripts write the rest)`);
       }
     }
