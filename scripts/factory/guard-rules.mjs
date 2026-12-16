@@ -68,6 +68,8 @@ const BASH_RULES = [
   // logged in, `gh` held a token that could delete repositories, and
   // `gh auth token` printed it. In command position only: `grep gh docs` passes.
   ["forge", new RegExp(`${CMDPOS}(?:\\S*\\/)?(?:gh|glab|hub)(?=\\s|$|[;&|)])`), "the forge's CLI (gh, glab, hub): the factory's scripts open and read pull requests, an agent never does"],
+  // P36, D233: a person starts the merge train. Reading the script passes.
+  ["publish", new RegExp(`${CMDPOS}(?:(?:ba|z|da|k)?sh\\s+|node\\s+|\\.\\s+|source\\s+)?(?:-\\S+\\s+)*["']?(?:[^\\s"';&|]*\\/)?factory\\/merge\\.(?:sh|mjs)\\b`), "merging pull requests (merge.sh is a person's command)"],
   // The guard itself
   ["guard", /FACTORY_GUARD\s*=/, "changing the guard"],
   // Context repos (D99): read them, never act in them. git there is analysed

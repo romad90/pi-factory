@@ -3526,6 +3526,37 @@ grep -qx 'exists: C1: Old item' <<<"$out" && grep -qx '\[v9.9.0\] C2: New item' 
   && t "open-roadmap-issues.sh --dry-run lists the open items that have no issue yet and creates nothing" || fail "roadmap issues" "$out
 $(cat "$rmd/gh.log" 2>&1)"
 
+# P36, D233: two PRs green alone, whose behaviours disagree once together (the
+# ldap-gym #32 and #35 case), on a local forge that really merges and runs CI.
+export FORGE="$work/forge" FORGE_CI
+mkdir -p "$FORGE/bin" "$FORGE/seed"; printf '#!/bin/sh\nexec node "%s" "$@"\n' "$root/tests/fixtures/fake-forge.mjs" > "$FORGE/bin/gh"; chmod +x "$FORGE/bin/gh"
+cd "$FORGE/seed"; git init -q; echo a > client; echo a > server; echo 1 > other; git add -A; git commit -qm init; git remote add origin https://github.com/o/p.git
+br() { git switch -q -c "$1" main; eval "$2"; git commit -qam "$1"; git switch -q main; }
+br mission/both 'echo b > client; echo b > server'
+br mission/fine 'echo 2 > other'; br mission/red 'echo z > client'; br mission/clash 'echo 3 > other'; br mission/draft 'echo 4 > other'; br person/own 'echo 5 > other'
+# pair is green on the first main and red on top of "both", with no file in common
+git switch -q -c mission/pair main; echo check > pair; git add pair; git commit -qm pair; git switch -q main
+FORGE_CI='[ ! -f pair ] || grep -qx a client || { echo "FAIL  test/pair.test.js 1 failed"; echo "ok test/fine.test.js"; exit 1; }; [ "$(cat client)" = "$(cat server)" ]'
+git clone -q --bare . "$FORGE/origin.git"
+echo '{"1":{"title":"fix: both","ref":"mission/both"},"2":{"title":"fix: pair","ref":"mission/pair"},"3":{"title":"fix: fine","ref":"mission/fine"},"4":{"title":"fix: red","ref":"mission/red"},"5":{"title":"fix: clash","ref":"mission/clash"},"6":{"title":"fix: draft","ref":"mission/draft","draft":true},"7":{"title":"mine","ref":"person/own"}}' > "$FORGE/prs.json"
+train() { PATH="$FORGE/bin:$PATH" FACTORY_MR_TARGET=main FACTORY_MERGE_POLL=0 bash "$root/scripts/factory/merge.sh" "$@" 2>&1; }
+main0="$(git -C "$FORGE/origin.git" rev-parse main)"
+out="$(train)"; [ "$(grep -c '^#' <<<"$out")" = 6 ] && ! grep -q '#7' <<<"$out" && [ ! -e "$FORGE/writes.log" ] && t "merge.sh with no argument lists the open mission PRs and writes nothing (D233)" || fail "merge list" "$out"
+if out="$(train --all)"; then fail "merge.sh must exit 1 when a PR stays open" "$out"; fi
+git -C "$FORGE/origin.git" log --format=%s "$main0..main" > "$work/train.log"
+[ "$(paste -sd'|' - < "$work/train.log")" = 'fix: fine (#3)|fix: both (#1)' ] && grep -q '^2 merged, 4 left open: #2 #4 #5 #6$' <<<"$out" \
+  && t "merge.sh merges the PRs that pass on the current target, one at a time, and goes on after one that fails" || fail "merge train" "$out"
+grep -q '#2 left open: red on top of .* "fix: both (#1)": Unit Tests (failure); tests: test/pair.test.js$' <<<"$out" \
+  && [ "$(grep -c 'comments' "$FORGE/writes.log")" = 1 ] && grep 'issues/2/comments' "$FORGE/writes.log" | grep -q 'fix: both (#1).*Look at the two together' \
+  && t "merge.sh: green alone, red together: left open, with the check, the test file and the PR merged before it, on the PR too" || fail "merge pair" "$out
+$(cat "$FORGE/writes.log")"
+grep -q '#4 left open: red: Unit Tests (failure)$' <<<"$out" && grep -q '#5 left open: GitHub refused .*merge conflict' <<<"$out" && grep -q '#6 left open: it is a draft' <<<"$out" \
+  && ! grep -qE 'pulls/(4|6)/' "$FORGE/writes.log" && t "merge.sh leaves a PR already red, one in conflict and a draft alone, each with its reason" || fail "merge skips" "$out"
+out="$(FORGE_CI="" train 7)" && fail "merge with no check" "$out"
+grep -q 'no check ran on it' <<<"$out" && t "merge.sh: a PR with no check at all is not green" || fail "merge no check" "$out"
+out="$(train 7)" && fail "merge 7 conflicts" "$out"; out="$(train nope)" && fail "merge bad arg" "$out"; grep -q 'not a pull request number: nope' <<<"$out" && t "merge.sh refuses an argument that is no PR number" || fail "merge arg" "$out"
+unset FORGE FORGE_CI; cd "$repo"
+
 if [ -n "${mono:-}" ]; then
   [ "$(cat "$mono/projects/other/keep.js")" = keep ] && [ -z "$(git -C "$mono" log --format=%H -- projects/other README.md | awk 'NR > 1')" ] \
     && t "monorepo: a whole mission never touched the sibling project or the root" || fail "monorepo leak" "$(git -C "$mono" log --stat -- projects/other README.md)"

@@ -242,7 +242,7 @@ Keep specs to roughly 12 stories or fewer; split anything bigger into two missio
 | `pr` | you | all gates green | `/pr`, `mr.sh`, `/skill:mission-retro` |
 | `pr-draft` | lead | all gates green, auto-approval on (D141) | `metrics.sh`, then `mr.sh <f> --draft`: a draft PR, its body from the record |
 | `mr-update` | lead | the mission was amended after its MR opened (a reviewer's `/factory` comment, D222), and every gate passes again | `mr.sh <f>`: pushes the new commits to the same MR and updates its body |
-| `mr-open` | the MR's reviewers | `mr.url` holds the MR's link | update it from the target branch if other MRs were merged since, merge it once the project's CI is green, then `retro.sh close <mission>` |
+| `mr-open` | the MR's reviewers | `mr.url` holds the MR's link | review it, then on GitHub `scripts/factory/merge.sh <pr>...` (or `--all`) updates each PR to the target branch, waits for the project's CI and merges it only when green (D233); elsewhere do the same by hand. Then `retro.sh close <mission>` |
 | `ci-failed` | you | the MR is open and a check of the project's CI fails (read with `gh`, GitHub only) | read the failing job, fix, push; never merge it red |
 | `closed` | nobody | closed without an MR: `mr.sh <mission> --local "<why>"` (a private repository, work merged by hand) | nothing |
 
@@ -337,6 +337,7 @@ If the merge left your branch's dependency versions, take the target's `package.
 | `scripts/factory/gate.sh mission <f>` | the gate CI will run |
 | `scripts/factory/metrics.sh <f>` | numbers for the MR |
 | `scripts/factory/metrics.sh --all` | every mission and the total: cost per MR, interventions per MR, first pass, scores (D97) |
+| `scripts/factory/merge.sh [--all \| <pr>...]` | the merge train (D233), GitHub only, run by a person: one PR at a time, each merged only when its CI passes on the target branch as it is then; a red one stays open with a comment saying what failed and what was merged just before. No argument: lists the open mission PRs |
 | `scripts/factory/metrics.sh <f> --committee` | seven numbers for a steering committee, as JSON: steps by a person (with the commits made by hand beside them), review runs, reviews set aside, cost by role, rework lines, hours, lines by kind (D192). `mr.sh` commits them as `committee.json` |
 | `scripts/factory/metrics.sh --all --tsv` | the same seven, one row per mission, for a spreadsheet |
 | `scripts/factory/archive.sh list\|export <f>` | the mission's archived runs (transcripts, briefs, guard refusals), outside the repo (D97) |
