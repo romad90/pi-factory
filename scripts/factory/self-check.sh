@@ -73,7 +73,7 @@ if [ ! -s "$tmp/change.patch" ]; then
     echo "$ticket's code is already integrated, so it is on your base. If the last review failed on the requirement map or the evidence alone, this is the hand-over: save the corrected map with scripts/factory/map.sh $feature and end your run, with no question for a person. The factory sends the integrated code to review again with your map, and no round is spent."
     if [ -s "$draft.map" ]; then
       dir="$(mission_dir "$feature")"
-      git diff "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$tmp/mission.patch"
+      git diff --relative "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$tmp/mission.patch"
       if node "$here/requirement-map.mjs" --ticket "$dir/issues/$ticket.md" --patch "$tmp/mission.patch" --map "$draft.map" \
           --ids "$(ticket_covers "$dir/issues/$ticket.md" | paste -sd' ' -)" > "$tmp/map.out" 2>&1; then
         echo "Your saved map holds against what the mission changed."
