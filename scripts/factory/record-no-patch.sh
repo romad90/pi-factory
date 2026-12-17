@@ -40,7 +40,7 @@ if [[ "$(cat "$d.status" 2>/dev/null || true)" == "FAIL change"* ]]; then
     # D225: a FAIL on the map alone makes no patch. The worker's new map, if it
     # holds against what the mission changed, is the one the review reads.
     if [ -s "$d.map" ]; then
-      md="$(mktemp)"; git diff "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$md"
+      md="$(mktemp)"; git diff --relative "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$md"
       if node "$here/requirement-map.mjs" --ticket "$dir/issues/$ticket.md" --patch "$md" --map "$d.map" \
           --ids "$(ticket_covers "$dir/issues/$ticket.md" | paste -sd' ' -)" >/dev/null; then
         mkdir -p "$dir/maps"; mv "$d.map" "$dir/maps/$ticket.tsv"; git add "$dir/maps/$ticket.tsv"
