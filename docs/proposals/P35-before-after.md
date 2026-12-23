@@ -1,6 +1,6 @@
 # P35. Before and after, by a script: every agent reads one comparison instead of building its own
 
-**Status:** step 1 built (D234), steps 2 and 3 drafts · **Effort:** M · **Depends on:** test-on-base (D96, `lib.sh`), the mission's fork commit (`mission_base`), the validator's raw results (D145)
+**Status:** steps 1 and 2 built (D234, D238), step 3 a draft · **Effort:** M · **Depends on:** test-on-base (D96, `lib.sh`), the mission's fork commit (`mission_base`), the validator's raw results (D145)
 
 ## Problem
 
@@ -58,6 +58,8 @@ As built (D234), five things differ. The worktrees are temporary, not under `~/.
 - **Reviewer, review axes and validator:** their briefs point to `compare.md` and ask them not to rebuild it. A fresh comparison is still allowed when `compare.md` doesn't answer their question, and the brief asks them to say why.
 - **The reviewer:** a passed→failed row on a test the ticket doesn't name is a finding by default. The reviewer can clear it only by naming the reason, for example a test the contract changes on purpose.
 - **The worker:** gets only the rows for its own ticket, without any check from `instrument/checks/`.
+
+As built (D238): `workflow.sh` runs the comparison before a review or validate wave, not `next.sh` after each integration, so tickets integrated together share one. The worker gets no rows: a row does not say which ticket it belongs to.
 
 ## Steps
 

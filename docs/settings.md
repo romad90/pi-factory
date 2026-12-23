@@ -63,6 +63,7 @@ The headings follow the cheat sheet's sections.
 
 ## Gates and lanes
 
+- `FACTORY_COMPARE` set to `0` stops the factory from running the whole suite before and after the mission ahead of each review and validation (D238). It defaults to `1`. Each comparison costs two to four runs of the suite, so turn it off when the suite is slow.
 - `FACTORY_CI_CHECKS` set to `0` stops `next.sh` from reading the project's CI on an open pull request. It defaults to `1`. The read needs `gh` and a GitHub pull request.
 - `FACTORY_MERGE_WAIT` is how many minutes `merge.sh` waits for one pull request's CI (D233). It defaults to `30`.
 - `FACTORY_MERGE_POLL` is how many seconds `merge.sh` waits between two reads of that CI. It defaults to `15`.
