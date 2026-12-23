@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join, dirname, basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
 
 // Redaction is shared with the guard's refusal log (redact.mjs, D101).
 import { redact } from "./redact.mjs";
@@ -42,7 +43,24 @@ const elsewhere = (brief, missionDir) => { const m = missionOf(brief); return m 
 const metaBrief = (meta) => { const stem = join(dirname(meta), basename(meta).replace(/_meta\.json$/, ""));
   return briefOf(read(`${stem}_input.md`), () => read(`${stem}_transcript.jsonl`) ?? read(`${stem}.jsonl`)) || ""; };
 
-function outcome(missionDir, briefId, ticket) {
+// D239: a mission's integration commits, newest first, with the run each names
+// ("none": a patch made by hand; "": integrated before the trailer existed).
+const commits = {};
+const integrations = (missionDir) => commits[missionDir] ??= (() => {
+  const subject = new RegExp(`^[a-z]+\\(${basename(missionDir).replace(/[.]/g, "\\.")}\\): (.+)$`);
+  let log = "";
+  try { log = execFileSync("git", ["-C", missionDir, "log", "--grep=^Factory-Script: integrate$", "--format=%H%x09%(trailers:key=Factory-Run,valueonly,separator=%x2C)%x09%s"], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] }); } catch { /* no commit yet */ }
+  return log.split("\n").map((l) => l.split("\t")).map(([sha, run, s]) => ({ sha, run, ticket: (s?.match(subject) || [])[1] })).filter((c) => c.ticket);
+})();
+
+// What a run ended as: its verdict, "integrated" for the commit that names it,
+// "unknown" when only the ticket ties them (outcome.integrated, written before
+// D239, is the ticket's last commit whichever run made it), else "".
+const worker = (agent) => /worker/.test(agent || "");
+export const runResult = (j) => { const o = j.outcome || {};
+  return o.result || (o.commit === "unknown" || (!o.commit && o.integrated && worker(j.agent)) ? "unknown" : o.commit ? "integrated" : ""); };
+
+function outcome(missionDir, { briefId, ticket, run, agent, outcome: before }) {
   const res = {};
   const vdir = join(missionDir, "verdicts");
   if (briefId && existsSync(vdir)) {
@@ -51,9 +69,12 @@ function outcome(missionDir, briefId, ticket) {
       if (t && field(t, "Brief") === briefId) { res.verdict = f; res.result = field(t, "Result") || "unknown"; }
     }
   }
-  if (ticket) {
-    const m = read(join(missionDir, "state", `${ticket}.integrated`));
-    if (m) res.integrated = m.trim();
+  if (ticket && worker(agent)) {
+    const own = integrations(missionDir).filter((c) => c.ticket === ticket);
+    const mine = own.find((c) => c.run.length >= 6 && run.startsWith(c.run));
+    // A named commit stays once found: a squash merge takes it off this branch.
+    const commit = mine?.sha || (before?.commit !== "unknown" && before?.commit) || (own.some((c) => !c.run) ? "unknown" : "");
+    if (commit) res.commit = commit;
   }
   return res;
 }
@@ -199,7 +220,7 @@ if (cmd === "collect") {
       run: runId, agent, model: j.model || "", thinking: j.thinking || thinkingOf(missionDir, agent),
       date: new Date(statSync(meta).mtimeMs).toISOString(), start: new Date(endMs - durationMs).toISOString(), durationMs,
       usage: { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0, cost: u.cost || 0, turns: u.turns || 0 },
-      briefId, ticket, head, outcome: outcome(missionDir, briefId, ticket),
+      briefId, ticket, head, outcome: {},   // below, with what an earlier collect found
       // Refusals inside the run's window that its transcript shows it made.
       guard: refusalsFor(transcript, endMs - durationMs, endMs, refusals),
       calls: toolCalls(transcript),   // D119: the cockpit's timeline never reads transcripts
@@ -207,6 +228,7 @@ if (cmd === "collect") {
     };
     const prev = known ? read(join(dest, "run.json")) : null;
     const first = prev ? JSON.parse(prev) : run;   // when and at which commit it was first seen
+    run.outcome = outcome(missionDir, { ...run, outcome: first.outcome });
     const next = JSON.stringify({ ...run, date: first.date, head: first.head }, null, 2) + "\n";
     if (next !== prev) writeFileSync(join(dest, "run.json"), next);
     if (!known) added++;
@@ -242,7 +264,7 @@ if (cmd === "collect") {
     const to = join(dirname(out), away, d);
     if (existsSync(to)) rmSync(join(out, d), { recursive: true });
     else {
-      j.outcome = outcome(join(dirname(missionDir), away), j.briefId, j.ticket);
+      j.outcome = outcome(join(dirname(missionDir), away), j);
       writeFileSync(join(out, d, "run.json"), JSON.stringify(j, null, 2) + "\n");
       mkdirSync(dirname(to), { recursive: true }); renameSync(join(out, d), to);
     }
@@ -258,7 +280,7 @@ if (cmd === "collect") {
     if (brief) {
       writeFileSync(join(out, d, "brief.md"), redact(brief));
       Object.assign(j, briefFields(brief));
-      if (missionDir) j.outcome = { ...j.outcome, ...outcome(missionDir, j.briefId, j.ticket) };
+      if (missionDir) j.outcome = { ...j.outcome, ...outcome(missionDir, j) };
     }
     const ts = transcriptSpan(transcript);
     if (ts && !j.durationMs) { j.durationMs = ts.end - ts.start; j.start = new Date(ts.start).toISOString(); j.end = new Date(ts.end).toISOString(); }
@@ -276,8 +298,7 @@ if (cmd === "collect") {
   for (const d of readdirSync(out).sort()) {
     const r = read(join(out, d, "run.json")); if (!r) continue;
     const j = JSON.parse(r);
-    const o = j.outcome || {};
-    console.log([j.run, j.agent, j.model, j.ticket || "-", o.result || (o.integrated ? "integrated" : "-"), j.usage?.cost ?? 0, join(out, d), (j.guard || []).length].join("\t"));
+    console.log([j.run, j.agent, j.model, j.ticket || "-", runResult(j) || "-", j.usage?.cost ?? 0, join(out, d), (j.guard || []).length].join("\t"));
   }
 } else if (isMain) {
   console.error("usage: archive.mjs collect <out> <mission-dir> <head> | refresh <out> [guard.log] | list <out>"); process.exit(2);

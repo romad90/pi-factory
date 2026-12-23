@@ -793,6 +793,16 @@ bash scripts/factory/integrate.sh demo 01-hello null >"$work/int.log" 2>&1 || fa
 grep -q '^## Round 3 .*integrated' $m/journal/01-hello.md && grep -q 'ruled out a class' $m/journal/01-hello.md \
   && t "the worker's journal moves into the mission under its round (D84)" || fail "journal" "$(cat $m/journal/01-hello.md 2>&1)"
 [ ! -e "$draft" ] && [ ! -e "$draft.status" ] && t "a successful integration removes the ticket's draft and its status" || fail "draft left after integration"
+# D239: the integration commit names the run whose patch it holds, and the journal names that commit.
+i1="$(cat $m/state/01-hello.integrated)"; run_of() { git log -1 --format='%(trailers:key=Factory-Run,valueonly,separator=%x2C)' "$1"; }
+[ "$(run_of "$i1")" = abc123 ] && [ "$(git log -1 --format='%(trailers:key=Factory-Script,valueonly,separator=%x2C)' "$i1")" = integrate ] \
+  && grep -q "integrated $(git rev-parse --short "$i1")" $m/journal/01-hello.md \
+  && t "the integration commit names the run that built it, and the journal names that commit (D239)" || fail "commit names its run" "$(git log -1 --format=%B "$i1"; grep '^## Round' $m/journal/01-hello.md)"
+rp() { bash -c '. scripts/factory/lib.sh; patch_run "$1"' _ "$1"; }
+echo 1a2b3c4 > "$work/kept.patch.run"
+[ "$(rp /tmp/x/async-subagent-runs/6d6912ae-4ac0-4851/worktree-diffs/step-0/task-0-factory-worker.patch)" = 6d6912ae-4ac0-4851 ] \
+  && [ "$(rp "$work/kept.patch")" = 1a2b3c4 ] && [ "$(rp "$work/by-hand.patch")" = none ] \
+  && t "a patch's run comes from the wave's path or the note beside it, else none: never guessed (D239)" || fail "patch run" "$(rp "$work/kept.patch") $(rp "$work/by-hand.patch")"
 t "null patch is rebuilt from the worker's worktree"
 ! git show --stat HEAD~1 | grep -q 'node_modules\|\.env\.factory' && t "the rebuilt patch leaves out the dependency link and .env.factory" \
   || fail "dependency link in the patch" "$(git show --stat HEAD~1)"
@@ -1094,6 +1104,7 @@ echo 'export const count = (n) => n;' > src/tools/count.js
 git add -N src/tools/count.js; git diff -- src > "$work/02.patch"; git rm -q --cached src/tools/count.js; rm src/tools/count.js
 bash scripts/factory/integrate.sh demo 02-count "$work/02.patch" >/dev/null
 c2="$(cat $m/state/02-count.integrated)"
+[ "$(run_of "$c2")" = none ] && t "a patch made by hand is integrated with no run named (D239)" || fail "hand patch run" "$(git log -1 --format=%B "$c2")"
 # The same patch again: its change is already in the branch.
 head="$(git rev-parse HEAD)"; rc=0; bash scripts/factory/integrate.sh demo 02-count "$work/02.patch" >"$work/int.log" 2>&1 || rc=$?
 [ "$rc" = 3 ] && grep -q 'already in this branch' "$work/int.log" && [ "$(git rev-parse HEAD)" = "$head" ] \

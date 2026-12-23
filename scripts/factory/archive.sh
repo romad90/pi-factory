@@ -16,7 +16,8 @@
 # draft patches (D73) and run logs (D91): never committed, never in an MR,
 # outliving worktrees. Each run keeps:
 #   run.json        run id, agent, model, thinking, usage, duration, brief id,
-#                   ticket, outcome (verdict result and file, integrated commit)
+#                   ticket, outcome (verdict result and file; commit: the one that
+#                   names this run, "unknown" when none says who made it, D239)
 #   brief.md        what the agent was asked (pi-subagents' _input.md)
 #   output.md       what it answered
 #   transcript.jsonl its tool calls and messages

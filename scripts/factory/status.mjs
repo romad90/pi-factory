@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { parseCritique, parseReport, toContract } from "./cockpit-contract.mjs";
 import { replay } from "./run-detail.mjs";
+import { runResult } from "./archive.mjs";
 import { parseContract } from "./gate-doc.mjs";
 import { committee } from "./committee.mjs";
 
@@ -158,7 +159,7 @@ function timeline(name) {
       run: String(j.run || d).slice(0, 8), dir: d, role: String(j.agent || "?").replace(/^factory-/, ""), model: j.model || "", ticket: j.ticket || "",
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), ms: end - start,
       cost: j.usage?.cost || 0, input: j.usage?.input || 0, output: j.usage?.output || 0,
-      calls: typeof j.calls === "number" ? j.calls : null, result: j.outcome?.result || (j.outcome?.integrated ? "integrated" : ""),
+      calls: typeof j.calls === "number" ? j.calls : null, result: runResult(j),
       refused: (Array.isArray(j.guard) ? j.guard : []).map((g) => ({ at: g.date || "", rule: g.rule || "", tool: g.tool || "", input: String(g.input || "").slice(0, 300), today: replay(g).today })),
     });
   }

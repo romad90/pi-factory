@@ -82,3 +82,38 @@ test("a line archived before the fix is read again: the redacted count becomes n
   assert.equal(j.runs[0].turns, 2);
   assert.equal(j.runs[0].peak, 6000);
 });
+
+// D239, timeout-abandons-request: 14 worker runs on 4 tickets all carried their
+// ticket's last commit; 4 had made an earlier one and 6 had made none.
+test("a run carries only the commit that names it; without a name it is unknown, never integrated", async () => {
+  const { runResult } = await import("../scripts/factory/archive.mjs");
+  const { runDetail } = await import("../scripts/factory/run-detail.mjs");
+  const top = mkdtempSync(join(tmpdir(), "runs-")), mission = join(top, ".scratch/m"), metas = join(top, "metas"), out = join(top, "archive");
+  mkdirSync(join(mission, "state"), { recursive: true }); mkdirSync(join(mission, "verdicts")); mkdirSync(metas);
+  const git = (...a) => execFileSync("git", ["-C", top, "-c", "user.name=t", "-c", "user.email=t@localhost", ...a], { encoding: "utf8" }).trim();
+  git("init", "-q");
+  const commit = (ticket, run) => { git("commit", "-q", "--allow-empty", "-m", `feat(m): ${ticket}`, "-m", `Factory-Script: integrate${run ? `\nFactory-Run: ${run}` : ""}`); return git("rev-parse", "HEAD"); };
+  const run = (id, agent, ticket) => { const stem = join(metas, `${id}_${agent}`);
+    writeFileSync(`${stem}_meta.json`, "{}"); writeFileSync(`${stem}_input.md`, `Task: mission m, ticket ${ticket}, base commit x.\n\nbrief-id: ${id}\n`); return `${stem}_meta.json`; };
+  const all = [run("aaaaaaa1-1", "factory-worker", "01-a"), run("bbbbbbb2-2", "factory-worker", "01-a"), run("ccccccc3-3", "factory-worker-heavy", "01-a"),
+    run("ddddddd4-4", "factory-reviewer", "01-a"), run("eeeeeee5-5", "factory-worker", "02-b")];
+  const first = commit("01-a", "aaaaaaa1-1"), last = commit("01-a", "ccccccc");   // the wave's path has the whole id, a branch its start
+  const old = commit("02-b", "");
+  writeFileSync(join(mission, "state/01-a.integrated"), last); writeFileSync(join(mission, "state/02-b.integrated"), old);
+  const cli = (...a) => execFileSync("node", ["scripts/factory/archive.mjs", ...a], { input: all.join("\n"), encoding: "utf8" });
+  const read = (id, agent) => JSON.parse(execFileSync("cat", [join(out, `${id}_${agent}`, "run.json")], { encoding: "utf8" }));
+  cli("collect", out, mission, "none");
+  assert.equal(read("aaaaaaa1-1", "factory-worker").outcome.commit, first, "round 1 made its own commit, not the ticket's last");
+  assert.equal(read("ccccccc3-3", "factory-worker-heavy").outcome.commit, last);
+  const shown = Object.fromEntries(cli("list", out).trim().split("\n").map((l) => l.split("\t")).map((c) => [c[0].slice(0, 1), c[4]]));
+  assert.deepEqual(shown, { a: "integrated", b: "-", c: "integrated", d: "-", e: "unknown" });
+  assert.equal(runDetail(join(out, "eeeeeee5-5_factory-worker")).result, "unknown");
+  // Squash-merged: the named commits are gone from HEAD; what was proven stays.
+  git("checkout", "-q", "--orphan", "squashed"); git("commit", "-q", "--allow-empty", "-m", "feat: m (#1)");
+  cli("collect", out, mission, "none");
+  assert.equal(read("aaaaaaa1-1", "factory-worker").outcome.commit, first);
+  // A record from before D239 holds the ticket's last commit: a guess, shown as one.
+  assert.equal(runResult({ agent: "factory-worker", outcome: { integrated: last } }), "unknown");
+  assert.equal(runResult({ agent: "factory-reviewer", outcome: { integrated: last } }), "");
+  assert.equal(runResult({ agent: "factory-reviewer", outcome: { result: "PASS", integrated: last } }), "PASS");
+});
