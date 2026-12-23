@@ -113,6 +113,9 @@ touch .gitignore
 for line in "instrument/results/" ".env.factory" ".pi-subagents/" ".scratch/*/tmp/copies/" ".scratch/*/pr.md" ".scratch/*/retro.md" ".scratch/*/mr.url"; do
   grep -qxF "$line" .gitignore || { printf '%s\n' "$line" >> .gitignore; note ".gitignore += $line"; }
 done
+# D240: a PR shows the code first; GitHub and GitLab collapse the mission's record.
+line=".scratch/** linguist-generated gitlab-generated"; touch .gitattributes
+grep -qxF "$line" .gitattributes || { [ -n "$(tail -c1 .gitattributes)" ] && printf '\n' >> .gitattributes; printf '%s\n' "$line" >> .gitattributes; note ".gitattributes += $line"; }
 touch AGENTS.md
 if ! grep -q 'docs/agents/factory.md' AGENTS.md; then
   { echo; sed '/^<!--/,/-->$/d' "$pkg/AGENTS.factory.md"; } >> AGENTS.md; note "AGENTS.md += pointer to docs/agents/factory.md"

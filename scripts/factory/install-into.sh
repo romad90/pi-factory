@@ -117,6 +117,9 @@ touch "$dst/.gitignore"
 for line in "instrument/results/" ".env.factory" ".pi-subagents/" ".scratch/*/tmp/copies/" ".scratch/*/pr.md" ".scratch/*/retro.md" ".scratch/*/mr.url"; do
   grep -qxF "$line" "$dst/.gitignore" || { printf '%s\n' "$line" >> "$dst/.gitignore"; note ".gitignore += $line"; }
 done
+# D240: a PR shows the code first; GitHub and GitLab collapse the mission's record.
+line=".scratch/** linguist-generated gitlab-generated"; touch "$dst/.gitattributes"
+grep -qxF "$line" "$dst/.gitattributes" || { [ -n "$(tail -c1 "$dst/.gitattributes")" ] && printf '\n' >> "$dst/.gitattributes"; printf '%s\n' "$line" >> "$dst/.gitattributes"; note ".gitattributes += $line"; }
 
 # AGENTS.md stays yours and general: the factory adds a two-line pointer to
 # docs/agents/factory.md, never its rules (D64). AGENTS.md is in every agent's

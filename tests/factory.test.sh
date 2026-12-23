@@ -67,6 +67,8 @@ bash "$root/scripts/factory/install-into.sh" "$repo" --pack api --pack batch >"$
 [ -f docs/factory/prompts/audit-gaps.md ] && [ -f docs/factory/prompts/security-audit.md ] && t "read-only prompts installed" || fail "prompts"
 [ -f docs/agents/factory.md ] && grep -q 'docs/agents/factory.md' AGENTS.md && ! grep -q 'END OF BRIEF' AGENTS.md \
   && t "AGENTS.md gets a pointer, the factory rules live in docs/agents/factory.md" || fail "AGENTS.md pointer" "$(cat AGENTS.md)"
+mkdir -p .scratch/x; [ "$(git check-attr linguist-generated gitlab-generated -- .scratch/x/spec.md src/tools/a.js | grep -c ': set$')" = 2 ] \
+  && t "the install marks the mission's record as generated, and nothing else (D240)" || fail "gitattributes" "$(cat .gitattributes 2>&1)"; rmdir .scratch/x 2>/dev/null || true
 brief_out="$(bash scripts/factory/brief.sh worker probe 01 HEAD)"   # captured: grep -q closing the pipe early made this flaky
 grep -q '^Read: docs/agents/factory.md' <<<"$brief_out" && ! grep -q 'AGENTS.md' <<<"$brief_out" \
   && t "briefs name the factory rules, not AGENTS.md (already in context)" || fail "brief read list"
@@ -2104,6 +2106,11 @@ git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'product
   && grep -q '^## Summary' "$work/glab.log" && ! grep -q '^# test' "$work/glab.log" && grep -q 'merge_requests/7' $m/mr.url \
   && grep -qx -- '--squash-before-merge' "$work/glab.log" && grep -q '^## Also in this MR' "$work/glab.log" && grep -q "mission's record under" "$work/glab.log" \
   && t "mr.sh pushes the branch and opens the MR with glab, squash on; heading becomes the title, the rest the description, plus what else rides in it (D86)" || fail "mr glab create" "$(cat "$work/mr.log" "$work/glab.log")"
+# D240: the person reads one ticket's commit at a time, not the mission's record.
+i1="$(cat $m/state/01-hello.integrated)"; ln="$(git show --numstat --format= "$i1" -- . ":(exclude).scratch" | awk '{ n += $1 + $2 } END { print n }')"
+grep -q '^## Read it ticket by ticket' "$work/glab.log" && grep -qE "^\| 01-hello \| ([0-9a-f]{8}, )*${i1:0:8} \| [0-9]+ \| [0-9]+ \|$" "$work/glab.log" && [ "$ln" -gt 0 ] \
+  && [ "$(grep -n '^## Read it' "$work/glab.log" | cut -d: -f1)" -lt "$(grep -n '^## Also in' "$work/glab.log" | cut -d: -f1)" ] \
+  && t "mr.sh lists each ticket with its commits and their size, before what else rides in the MR (D240)" || fail "mr by ticket" "$i1 $ln $(cat "$work/glab.log")"
 ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
 git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
@@ -3243,7 +3250,7 @@ cp "$work/settings.keep" .pi/settings.json; rm -f "$PI_CODING_AGENT_DIR/settings
   && t "package.json: the version of .factory/VERSION; every Pi resource it declares exists" || fail "package manifest"
 
 pk="$work/pkg repo"; mkdir -p "$pk/apps/svc"; git -C "$pk" init -q
-( cd "$pk"; echo root > README.md; mkdir -p apps/svc/src; echo 'export const s = 1;' > apps/svc/src/s.js; printf 'coverage' > apps/svc/.gitignore; git add -A; git commit -qm init )
+( cd "$pk"; echo root > README.md; mkdir -p apps/svc/src; echo 'export const s = 1;' > apps/svc/src/s.js; printf 'coverage' > apps/svc/.gitignore; printf '*.png binary' > apps/svc/.gitattributes; git add -A; git commit -qm init )
 cd "$pk/apps/svc"
 bash "$root/scripts/factory/onboard.sh" >"$work/onboard.log" 2>&1 || fail "onboard" "$(cat "$work/onboard.log")"
 changed="$(git status --porcelain --untracked-files=all -- . | awk '{ print $2 }' | sed 's#^apps/svc/##' | sort | tr '\n' ' ')"
@@ -3258,6 +3265,8 @@ grep -qxF "  git switch -c chore/pi-factory-$v" "$work/onboard.log" && grep -qxF
   && grep -q '^  git add -- .*\.factory' "$work/onboard.log" && ! grep -q '<version>' "$work/onboard.log" \
   && t "onboard prints the commit to make: its version, on a branch of its own (get-port-7)" || fail "onboard commit steps" "$(tail -15 "$work/onboard.log")"
 bash "$root/scripts/factory/onboard.sh" --no-setup >"$work/onboard2.log" 2>&1 || fail "onboard again" "$(cat "$work/onboard2.log")"
+[ "$(grep -cxF '.scratch/** linguist-generated gitlab-generated' .gitattributes)" = 1 ] && grep -qx '\*.png binary' .gitattributes \
+  && t "onboard twice: the mission's record is marked generated once, so a PR shows the code first; the project's own lines stay (D240)" || fail "gitattributes append" "$(cat .gitattributes 2>&1)"
 [ "$(grep -cx 'instrument/results/' .gitignore)" = 1 ] && grep -qx coverage .gitignore \
   && t "onboard twice: a .gitignore without a final newline keeps its last line, nothing appended twice" || fail "gitignore append" "$(cat -A .gitignore)"
 # A commands.env from an older factory: no D140/D141 settings, a value set.
