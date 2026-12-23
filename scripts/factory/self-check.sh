@@ -89,6 +89,7 @@ fi
 # D73: the draft keeps root-relative paths, like a patch rebuilt from a worktree.
 if [ -n "$draft" ]; then
   GIT_INDEX_FILE="$idx" git diff --cached --binary HEAD -- . > "$draft.tmp" && mv "$draft.tmp" "$draft"
+  branch_run "$ticket" "$(git branch --show-current)" > "$draft.run"   # D239
 fi
 bash "$here/patch-guard.sh" "$tmp/change.patch" --mission "$feature" > "$tmp/guard.out" 2>&1 || fail guard "$tmp/guard.out"
 

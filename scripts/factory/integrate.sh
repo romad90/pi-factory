@@ -25,6 +25,7 @@ if [[ "$(cat "$(draft_patch "$feature" "$ticket").status" 2>/dev/null || true)" 
   die "the worker's self-check found nothing to change for $ticket this round: nothing to integrate. Run scripts/factory/record-no-patch.sh $feature $ticket"
 fi
 if [ "$patch" = null ]; then patch="$(bash "$here/locate-patch.sh" "$feature" "$ticket" 2>/dev/null || true)"; fi
+run="$(patch_run "$patch")"   # D239: before $patch becomes a cleaned copy
 dir="$(mission_dir "$feature")"
 [ -f "$dir/issues/$ticket.md" ] || die "unknown ticket $ticket in $dir/issues"
 # get-port-7: the lead ran next.sh beside this script; it read the state
@@ -146,15 +147,16 @@ if check_lint && run_check tests "$FACTORY_TEST_CMD" \
    && run_check extra "$FACTORY_EXTRA_CMD"; then
   type="feat"; [[ "$ticket" == *-fix-* ]] && type="fix"
   git commit -q --author="$FACTORY_AUTHOR" -m "${FACTORY_COMMIT_TYPE:-$type}($feature): $ticket" \
-    -m "Integrated by the factory after lint and tests passed." -m "Factory-Script: integrate" -- . ":(exclude)${FACTORY_DIR}"
+    -m "Integrated by the factory after lint and tests passed." -m "Factory-Script: integrate
+Factory-Run: $run" -- . ":(exclude)${FACTORY_DIR}"
   git rev-parse HEAD > "$dir/state/$ticket.integrated"
   # D210: the worker's requirement map goes to the reviewer with the mission.
   if [ -s "$(draft_patch "$feature" "$ticket").map" ]; then
     mkdir -p "$dir/maps"; mv "$(draft_patch "$feature" "$ticket").map" "$dir/maps/$ticket.tsv"
   fi
   bash "$here/checkpoint.sh" "$feature" >/dev/null
-  journal_collect "$feature" "$ticket" "integrated $(git rev-parse --short HEAD)"   # D84
-  rm -f "$(draft_patch "$feature" "$ticket")" "$(draft_patch "$feature" "$ticket").status"   # D73: the draft is spent
+  journal_collect "$feature" "$ticket" "integrated $(git rev-parse --short "$(cat "$dir/state/$ticket.integrated")")"   # D84; HEAD is the checkpoint by now (D239)
+  rm -f "$(draft_patch "$feature" "$ticket")" "$(draft_patch "$feature" "$ticket").status" "$(draft_patch "$feature" "$ticket").run"   # D73: the draft is spent
   bash "$here/usage.sh" "$feature" >/dev/null 2>&1 || true   # D85
   bash "$here/archive.sh" collect "$feature" >/dev/null 2>&1 || true   # D97
   echo "  ✓ committed $(git rev-parse --short "$(cat "$dir/state/$ticket.integrated")"); ready for review"

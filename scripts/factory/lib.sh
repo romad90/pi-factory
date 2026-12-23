@@ -710,6 +710,17 @@ worker_ticket() {                      # <feature>
   printf '%s\n' "$best"
 }
 
+# D239: the run a patch comes from. The wave returns a path under the run's own
+# folder; a patch rebuilt from a worktree or a draft has a note beside it
+# (<patch>.run, from the branch pi-subagents/<ticket>-<run>-…, which holds the
+# run id's start). Anything else, a patch made by hand, is "none", never a guess.
+patch_run() {                          # <patch>
+  if [[ "$1" =~ /([^/]+)/worktree-diffs/ ]]; then printf '%s\n' "${BASH_REMATCH[1]}"
+  elif [ -s "$1.run" ]; then cat "$1.run"
+  else echo none; fi
+}
+branch_run() { local r="${2#*pi-subagents/"$1"-}"; printf '%s\n' "${r%%-*}"; }   # <ticket> <branch>
+
 # D84: move a worker's journal (journal.sh) into the mission, under a round
 # header, so the next round reads what this one tried. No journal: nothing.
 journal_collect() {                    # <feature> <ticket> <outcome>

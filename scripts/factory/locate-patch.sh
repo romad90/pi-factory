@@ -53,7 +53,7 @@ if [ -z "$found" ]; then
   while IFS=$'\t' read -r path branch; do
     [[ "$branch" == refs/heads/pi-subagents/"$ticket"-* ]] || continue
     [ -d "$path" ] && [ -n "$(find "$path" -maxdepth 0 -newer "$since" 2>/dev/null)" ] || continue
-    [ -z "$wt" ] || [ "$path" -nt "$wt" ] && wt="$path"
+    [ -z "$wt" ] || [ "$path" -nt "$wt" ] && { wt="$path"; wt_branch="$branch"; }
   done < <(git worktree list --porcelain | awk '/^worktree /{p=substr($0,10)} /^branch /{print p "\t" $2}')
   if [ -n "$wt" ]; then
     base="$(git merge-base "$(git -C "$wt" rev-parse HEAD)" HEAD)"
@@ -62,6 +62,7 @@ if [ -z "$found" ]; then
     skip=(); while IFS= read -r x; do skip+=("$x"); done < <(hook_excludes)
     git -C "$wt" add -A -- . "${skip[@]}"
     git -C "$wt" diff --cached --binary "$base" > "$out"
+    branch_run "$ticket" "$wt_branch" > "$out.run"   # D239
     [ -s "$out" ] && found="$out"
   fi
 fi

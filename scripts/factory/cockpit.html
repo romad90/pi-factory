@@ -423,7 +423,7 @@ function runView(m, dir) {
   const evs = evFilter === "problems" ? d.events.filter((e) => e.error || e.kind === "refused") : d.events;
   return `<div class="panel mb-4"><div class="row"><div><span class="mono muted">${esc(d.run)}</span>
       <div class="title">${esc(d.role)}${d.ticket ? ` · ticket ${ticket ? `<a href="#/m/${encodeURIComponent(m.name)}/t/${encodeURIComponent(ticket.name)}" class="t-link">${esc(d.ticket)}</a>` : esc(d.ticket)}` : ""}</div></div>
-      ${d.outcome.result ? pill(d.outcome.result === "PASS" ? "pass" : "fail") : d.outcome.integrated ? pill("pass") : ""}</div>
+      ${d.result === "unknown" ? `<span class="muted" title="No commit names this run">unknown</span>` : d.result ? pill(["PASS", "integrated"].includes(d.result) ? "pass" : "fail") : ""}</div>
     <div class="metrics">
       <div><div class="k">Model</div><div class="v sm">${esc(d.model)}${d.thinking ? ` · ${esc(d.thinking)}` : ""}</div></div>
       <div><div class="k">Ran</div><div class="v sm">${d.start ? hhmm(Date.parse(d.start)) + "–" + hhmm(Date.parse(d.end)) : "?"}</div></div>
