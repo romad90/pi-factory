@@ -10,6 +10,8 @@
 #        VAL-AREA-001 | <test name, as the test file writes it> | <file>:<line>
 #        A1 | <test name> | <file>:<line>
 #        A2 | $ <command> | -     (no test can show it: lint, counts, files changed; D225)
+#                                  the command must fail when the requirement is not met:
+#                                  grep -q, test, git diff --exit-code; one that only prints is refused (D237)
 #        FACTORY_TEXT_END
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
