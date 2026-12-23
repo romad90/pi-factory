@@ -22,7 +22,9 @@ export HOME="$work/no-home"; mkdir -p "$HOME"
 # $TMPDIR. With 360 MB of real runs there, every archive step scanned them all
 # and the suite took over an hour; a real run could also reach a fixture's usage.
 export TMPDIR="$work/own-tmp"; mkdir -p "$TMPDIR"
-export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
+# No background clean-up: a push started git's in the repository it reached, and
+# cloning that repository then failed on a lock file that came and went.
+export GIT_CONFIG_GLOBAL="$work/gitconfig"; printf '[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n[receive]\n\tautogc = false\n[maintenance]\n\tauto = false\n' > "$GIT_CONFIG_GLOBAL"
 
 # macOS has no timeout(1): the same call with perl's alarm (the command dies of SIGALRM).
 # macOS has no setsid(1): perl starts the command in a session of its own.
