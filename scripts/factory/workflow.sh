@@ -42,6 +42,20 @@ add() {                     # <key> <agent> <worktree:true|false> <brief args...
   printf '%s\t%s\t%s\t%s\n' "$key" "$agent" "$wt" "$tmp/$key.brief" >> "$items"
 }
 
+# D238: a wave that judges behaviour finds the suite's before and after already
+# made, on today's code. A failed comparison never stops the wave: the brief
+# then says there is none.
+compare_now() {
+  local c after; c="$(mission_dir "$feature")/compare.md"
+  load_commands
+  if [ "${FACTORY_COMPARE:-1}" = 0 ] || [ -z "$FACTORY_TEST_CMD" ]; then rm -f "$c"; return 0; fi
+  after="$(verdict_field "$c" After)"
+  if [ -n "$after" ] && git diff --quiet "$after" HEAD -- . ":(exclude)$FACTORY_DIR" 2>/dev/null; then return 0; fi
+  rm -f "$c"
+  echo "compare: running the suite before and after the mission (two to four runs)" >&2
+  bash "$here/compare.sh" "$feature" >&2 || echo "compare: failed; the wave goes on without it" >&2
+}
+
 json_args() {               # items.tsv → JSON array (node, else python3)
   if command -v node >/dev/null; then
     node -e '
@@ -244,6 +258,7 @@ return results.map((r, i) => ({
   review-wave)
     compute_ticket_state "$feature"
     [ ${#T_REVIEW[@]} -gt 0 ] || die "nothing to review for $feature (run next.sh)"
+    compare_now
     for name in "${T_REVIEW[@]}"; do
       add "$name" factory-reviewer false reviewer "$feature" "$name" "$(ticket_marker "$feature" "$name")"
     done
@@ -254,6 +269,7 @@ return results.map((r, i) => ({ ticket: ITEMS[i].key, output: r.output }));'
     ;;
 
   validate)
+    compare_now
     add behavior factory-validator false validator "$feature" - "$(git rev-parse HEAD)"
     body='const it = ITEMS[0];
 const r = await runs.run(it.key, { agent: it.agent, task: it.task });

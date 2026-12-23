@@ -89,7 +89,7 @@ The nightly loop keeps fixing factory bugs from the records (its backlog is in t
 | P30 gate yield, P32 hand touches as events | early: they are the measure the rest waits on; the hand-commit count is fixed first |
 | P34 drift report (was C10) | early for mission drift: two stale values are on the gym's master |
 | P29 ticket scope check | 10 flags |
-| P35 before and after | step 1 built (`compare.sh`, D234); step 2 points `next.sh` and the review briefs at it |
+| P35 before and after | steps 1 and 2 built (`compare.sh`, D234; the review and validate waves run it, D238); step 3 waits on two missions with step 2 |
 | P36 merge train | step 1 built (`merge.sh`, D233); steps 2 and 3 wait on a mission started from a stale checkout, and on P35 |
 | P31 scripted install | steps 1 and 2 built for npm (D140); the clean-copy proof and audit wait on a dependency mission that needs them |
 | P23 seeded-fault bench (with X2) | 3 more missions |

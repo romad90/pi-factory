@@ -2331,7 +2331,24 @@ $(cat $cm)"
 printf 'FACTORY_TEST_CMD="no-such-command-here"\n' > .factory/commands.env
 rc=0; out="$(bash scripts/factory/compare.sh cmp 2>&1)" || rc=$?
 [ "$rc" = 2 ] && grep -q "the test command can't start" <<<"$out" && t "compare.sh: a test command that can't start is an error" || fail "compare can't start" "$rc $out"
-unset CMP_COUNT; git reset -q --hard "$tob0"; git clean -qfd .scratch/cmp tests/cmp src
+# D238: the review and validate waves make the table first, once per version of the code.
+printf 'FACTORY_TEST_CMD="sh tests/cmp/suite.sh"\n' > .factory/commands.env; rm -f $cm
+mkdir -p .scratch/cmp/issues .scratch/cmp/state; printf '# 01 a\n## Covers\nVAL-C-001\n' > .scratch/cmp/issues/01-a.md
+git add -A; git commit -qm "chore(cmp): ticket"; git rev-parse HEAD > .scratch/cmp/state/01-a.integrated
+cmp_wave() { bash scripts/factory/workflow.sh "$1" cmp > "$work/wf.log" 2>&1 || fail "$1 wave" "$(cat "$work/wf.log")"; wf="$(sed -n 's/^WORKFLOW_FILE: //p' "$work/wf.log")"; }
+cmp_wave review-wave
+grep -q "^\*\*After:\*\* $(cat .scratch/cmp/state/01-a.integrated)$" $cm && grep -q 'compare.md holds the whole test suite.*Changed: 1 passed → failed, 1 passed → absent.*give its path to both axes' "$wf" && git ls-files --error-unmatch $cm >/dev/null 2>&1 \
+  && t "review wave: the suite's before and after is made first, and the reviewer's brief points to it (D238)" || fail "compare review wave" "$(cat "$work/wf.log" "$wf")"
+n0="$(wc -l < "$CMP_COUNT")"; cmp_wave validate
+[ "$(wc -l < "$CMP_COUNT")" = "$n0" ] && grep -q 'compare.md holds the whole' "$wf" || fail "compare reused" "$(cat "$work/wf.log")"
+echo 3 > src/cmp.txt; git commit -qam "fix(cmp): more"; cmp_wave validate
+[ "$(wc -l < "$CMP_COUNT")" -gt "$n0" ] && grep -q "^\*\*After:\*\* $(git rev-parse HEAD~1)$" $cm \
+  && t "validate wave: the table is reused on the same code and made again when the code changed" || fail "compare again" "$(cat "$work/wf.log" $cm)"
+FACTORY_COMPARE=0 cmp_wave validate; [ ! -e $cm ] && grep -q 'No before-and-after table' "$wf" || fail "FACTORY_COMPARE=0" "$(cat "$wf")"
+printf 'FACTORY_TEST_CMD="no-such-command-here"\n' > .factory/commands.env; cmp_wave validate
+[ ! -e $cm ] && grep -q 'the wave goes on without it' "$work/wf.log" && grep -q 'No before-and-after table' "$wf" \
+  && t "a comparison turned off or failed never stops a wave: the brief says there is no table" || fail "compare failed wave" "$(cat "$work/wf.log")"
+unset CMP_COUNT; unset -f cmp_wave; git reset -q --hard "$tob0"; git clean -qfd .scratch/cmp tests/cmp src
 
 # B17 (error-codes-970 ticket 01, round 1: the ticket asked one test per
 # operation and the change had one test for all; the worker had it in its

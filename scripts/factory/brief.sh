@@ -179,6 +179,17 @@ if [[ "$text" == *"{{REQUIREMENT_MAP}}"* ]]; then
   fi
   text="${text//"{{REQUIREMENT_MAP}}"/"$rm_text"}"
 fi
+# P35, D238: the suite's before and after, made by compare.sh when the wave was
+# prepared, so no reviewer builds it by hand.
+if [[ "$text" == *"{{COMPARE}}"* ]]; then
+  cf="$(mission_dir "$feature")/compare.md"; changed="$(sed -n 's/^\*\*Changed:\*\* //p' "$cf" 2>/dev/null | head -1 || true)"; after="$(verdict_field "$cf" After)"
+  case "$changed" in
+    "") cmp="No before-and-after table of the test suite was made for this commit. Compare yourself where an assertion needs it." ;;
+    "not compared"*|unknown*) cmp="The test suite's before and after could not be compared test by test ($changed; .scratch/$feature/compare.md). Compare yourself where an assertion needs it." ;;
+    *) cmp="Before and after: .scratch/$feature/compare.md holds the whole test suite's result, test by test, on the mission's base and on commit ${after:0:12}. A script made it. Changed: $changed. It covers every ticket integrated so far, and the mission's new test files ran on the base too. A new test that passes there already has no row. Read it instead of checking out the base to run the suite or the new tests. If it doesn't answer your question, compare yourself, and say in the verdict what it lacked. A test that passed before and is failed, skipped or absent after is a [blocking] issue, unless the contract asks for that change: name where. A test listed as unstable shows nothing either way."
+  esac
+  text="${text//"{{COMPARE}}"/"$cmp"}"
+fi
 if [[ "$text" == *"{{TEST_FILES_CMD}}"* ]]; then
   load_commands
   text="${text//"{{TEST_FILES_CMD}}"/"\`${FACTORY_TEST_FILES_CMD:-${FACTORY_TEST_CMD:-none configured}}\`"}"
