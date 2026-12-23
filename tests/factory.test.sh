@@ -550,6 +550,14 @@ FACTORY_APPROVER="Test Human" bash scripts/factory/human.sh approve demo design 
 sed -n 2p $m/design.md | grep -qE '^\*\*Design approved:\*\* [0-9-]+ — by Test Human' && grep -q $'\tapprove-design\t' $m/decisions.tsv \
   && [ -z "$(git status --porcelain -- .scratch)" ] && t "/factory-approve <f> design writes the line under the title, logs it, checkpoints" || fail "approve design" "$(head -3 $m/design.md)"
 expect_step tickets "approved, no tickets"
+# D241: in the batch of 2026-12-15 master had moved, five of six specs named the
+# older commit, and only the reviewer was told where the mission really started.
+mb241="$(git rev-parse --short "$(git log --reverse --format=%H -- .scratch/demo | head -1)^")"; no241=""
+for r241 in "contract-author demo" "contract-critic demo" "ticket-writer demo all" "worker demo 01-hello HEAD"; do
+  # shellcheck disable=SC2086
+  grep -qE "mission starts from commit \`${mb241}[0-9a-f]*\`" <<<"$(bash scripts/factory/brief.sh $r241)" || no241+=" [$r241]"
+done
+[ -z "$no241" ] && t "the author, the critic, the ticket writer and the worker are told the mission's real base commit (D241)" || fail "base commit in briefs" "$mb241 missing in:$no241"
 tw="$(bash scripts/factory/brief.sh ticket-writer demo all)"
 grep -q 'Copy into the ticket, word for word, every text or code block the spec fixes' <<<"$tw" && grep -q 'Ask a worker only for files its patch may hold' <<<"$tw" \
   && t "the ticket writer's brief: the ticket carries the spec's fixed text, and asks a worker only for files its patch may hold (dn-unescape-968, guide-add-943)" || fail "ticket carries text" "$tw"
@@ -2450,6 +2458,12 @@ bash scripts/factory/integrate.sh rm 01-codes "$rm_draft" > "$work/rm-int.log" 2
 [ -f .scratch/rm/maps/01-codes.tsv ] && [ ! -e "$rm_draft.map" ] && grep -q 'VAL-CODE-002 | modify passes' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
   && grep -q 'requirement map' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
   && t "integration moves the map into the mission, and the reviewer's brief carries it" || fail "map to reviewer" "$(ls .scratch/rm; bash scripts/factory/brief.sh reviewer rm 01-codes | head -30)"
+# D241: 10 of the 22 failed reviews of 2026-12-14 to 12-16 failed on the map
+# alone, each after the reviewer's own checks had shown the requirement met.
+rb241="$(bash scripts/factory/brief.sh reviewer rm 01-codes)"
+grep -q 'Never fail a ticket for its map alone' <<<"$rb241" && ! grep -q 'A line that does not hold is a \[blocking\] FAIL of its requirement' <<<"$rb241" \
+  && grep -q 'no committed test would fail without it' <<<"$rb241" \
+  && t "a wrong map line is a note when the requirement holds; a behaviour with no test still blocks (D241)" || fail "map alone" "$(grep -A3 'requirement map' <<<"$rb241")"
 # E108 (learn 2026-12-17): a fix round after a FAIL on the map alone. The
 # ticket's code was already on the worker's base, self-check said only "No
 # change against HEAD: nothing to hand over", and the worker asked a person,

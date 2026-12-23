@@ -7,4 +7,5 @@ If an investigation's reproduction ticket exists (issues/01-reproduce-*.md, D99)
 Every file you name exists: check it with ls or find. A file the change creates says so ("new `path`"); the coverage check (G2) refuses any other missing path. Name a tool's option only after reading it in the tool's own files. Otherwise write "check with `<tool> --help`".
 A worker and a reviewer never read spec.md: the ticket is all they have. Copy into the ticket, word for word, every text or code block the spec fixes. Never write "as in the spec's Scope".
 Ask a worker only for files its patch may hold. A probe or a log under .scratch/ is the reviewer's to write: say so in the ticket.
+The mission starts from commit `{{MISSION_BASE}}`. Every comparison with the code before the mission uses that commit, even where the spec names another one.
 Use the ticket-writer skill. Write only new files in .scratch/{{FEATURE}}/issues/. Never edit the spec, the contract or an existing ticket.
