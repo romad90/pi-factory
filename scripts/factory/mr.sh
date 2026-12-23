@@ -30,6 +30,8 @@
 #      ~/.pi-factory/gitlab-token (mode 600; FACTORY_GITLAB_TOKEN_FILE)
 #      The MR is set to squash, and the description ends with "Also in this MR":
 #      commits that aren't the mission's work, and how many files are its record.
+#      "Read it ticket by ticket" (D240) comes before it: each ticket's commits
+#      and their size.
 # Every description ends with "Cost" (D211): the mission's cost from the run
 #      archive, the role that cost most, and the multiple of the project's median.
 #   3. push options (title and target set); the description is printed to paste
@@ -41,7 +43,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 warn() { printf 'factory: %s\n' "$*" >&2; }
 
-case "${1:-}" in ""|-h|--help|help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
+case "${1:-}" in ""|-h|--help|help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
 feature="${1}"; shift
 draft=""; dry=""; local_why=""
 while [ $# -gt 0 ]; do
@@ -142,6 +144,30 @@ awk 'done || !/^# /{print; next} {done=1}' "$body_file" | sed '/./,$!d' > "$desc
 # GitHub: the PR body says so where GitLab would set it (eslint-10 printed GitLab steps on GitHub).
 github="$(github_repo)"
 [ -n "$github" ] || [ -z "$draft" ] || title="Draft: $title"
+
+# D240: the mission's change in the pieces a person can review: one row per
+# ticket, with the integration commits still in force (a reverted one is left
+# out). Those commits hold the ticket's code only, never the mission's record.
+by_ticket() {
+  local base tf tk h a d f commits n nt rows=""
+  base="$(mission_base "$feature")"
+  for tf in "$dir"/issues/*.md; do
+    [ -f "$tf" ] || continue
+    tk="$(ticket_name "$tf")"; commits=""; n=0; nt=0
+    while read -r h; do
+      [ -n "$h" ] && [ -z "$(git log --format=%H -F --grep="This reverts commit $h" "$base..HEAD")" ] || continue
+      commits+="${commits:+, }${h:0:8}"
+      while IFS=$'\t' read -r a d f; do
+        [ "$a" != - ] || continue               # a binary file has no lines
+        n=$((n + a + d)); if is_test_file "$f"; then nt=$((nt + a + d)); fi
+      done < <(git show --numstat --no-renames --format= "$h" -- . ":(exclude)$FACTORY_DIR")
+    done < <(ticket_commits "$feature" "$tk" HEAD)
+    [ -z "$commits" ] || rows+="| $tk | $commits | $n | $nt |"$'\n'
+  done
+  [ -n "$rows" ] || return 0
+  printf '\n## Read it ticket by ticket\n\nEach commit holds one ticket'"'"'s code and nothing of the mission'"'"'s record. Lines are added plus removed.\n\n| Ticket | Commits | Lines | Of which tests |\n|---|---|---|---|\n%s' "$rows"
+}
+by_ticket >> "$desc" || true
 
 # What else rides in this MR, said up front so nobody finds it after merging
 # (mission 5: setup commits and ~150 mission-record files the reviewer wasn't told about).
