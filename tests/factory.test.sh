@@ -2397,11 +2397,11 @@ grep -q "VAL-CODE-001: tests/rm/add.check:1 is in the test's own file" "$work/rm
 # E128 (learn 2026-12-17): a map pointed seven requirements at a changed line
 # that was a comment; self-check passed it and the review failed the round.
 printf '// the codes the caller gets\nmodule.exports = ["add 53", "modify 53"]\n' > "$rm_p/src/rm/codes.js"
-printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ test -f tests/rm/add.check && test -f tests/rm/modify.check | -\n' | rm_map
 rm_sc && fail "self-check must refuse a map line that cites a comment" "$(cat "$work/rm-sc.log")"
 grep -q "VAL-CODE-001: src/rm/codes.js:1 is a comment or a blank line" "$work/rm-sc.log" \
   && t "self-check: the map's line is code, not a comment (E128)" || fail "map comment line" "$(cat "$work/rm-sc.log")"
-printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:2\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:2\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ test -f tests/rm/add.check && test -f tests/rm/modify.check | -\n' | rm_map
 rm_sc && grep -q '^SELF-CHECK: PASS (guard, lint, tests, map;' "$work/rm-sc.log" \
   && t "self-check: the line of code under that comment holds" || fail "map code line" "$(cat "$work/rm-sc.log")"
 rm -f "$rm_p/src/rm/codes.js"
