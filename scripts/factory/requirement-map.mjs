@@ -76,6 +76,7 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
         if (!test.slice(1).trim()) problems.push(`${r.label}: no command after "$"`);
         // .scratch/ stays in the worker's worktree: the reviewer would run a file it doesn't have.
         else if (/(^|[\s'"=])(\.\/)?\.scratch\//.test(test)) problems.push(`${r.label}: the command names a file under .scratch/, which doesn't travel with the change: inline it (node -e) or add the file to the change`);
+        else if (printsOnly(test.slice(1))) problems.push(`${r.label}: the command only prints (${test.slice(1).trim().slice(0, 60)}): it exits 0 whatever the code does, so it proves nothing. Make it fail when the requirement is not met: grep -q, ! grep -q, test, diff, git diff --exit-code, or node -e that exits 1`);
         continue;
       }
       if (!added.includes(test)) problems.push(`${r.label}: test "${test}" is not in the change (no added line names it)`);
@@ -89,6 +90,25 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
     }
   }
   return { reqs, problems };
+}
+
+// D237: a command line is the reviewer's evidence, so its exit status must
+// depend on the requirement. A command whose every part only shows text
+// (sed -n, cat, ls, git diff with no --exit-code) exits 0 whatever the code
+// does: batch 2026-12-15 lost review rounds to such lines in four missions.
+// Quoted text is set aside first, so a | or ; inside it splits nothing.
+// ponytail: a list of printers, not a run; a command that prints through node
+// or a script still passes, and the reviewer still judges whether it proves.
+const PRINTERS = new Set(["cat", "head", "tail", "sed", "echo", "printf", "ls", "wc", "sort", "uniq", "tr", "cut", "nl", "true"]);
+const GIT_PRINTERS = new Set(["show", "log", "status", "ls-files", "rev-parse", "blame"]);
+export function printsOnly(cmd) {
+  const bare = cmd.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "''");
+  // A pipeline exits with its last stage's status, so only that stage counts.
+  return bare.split(/\|\||&&|;/).map((c) => c.split("|").pop().trim().split(/\s+/)).filter((w) => w[0]).every((w) => {
+    if (w[0] !== "git") return PRINTERS.has(w[0]);
+    const sub = w.slice(1).find((x) => !x.startsWith("-"));
+    return GIT_PRINTERS.has(sub) || (sub === "diff" && !w.some((x) => /^--(exit-code|quiet|check|no-index)$/.test(x)));
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
