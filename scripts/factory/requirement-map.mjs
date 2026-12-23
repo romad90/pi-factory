@@ -8,7 +8,8 @@
 //
 // A line holds when the cited test is in the change (an added line names it),
 // the run self-check just made doesn't report it failing, and <file>:<line>
-// falls inside a hunk of the change. A requirement about the run rather than
+// falls inside a hunk of the change and is code, not a comment or a blank line
+// (E128). A requirement about the run rather than
 // the behaviour (lint passes, the suite's counts, which files changed, a copy's
 // bytes) cites the command that shows it instead (D225): the reviewer runs it.
 // Whether the line really proves the requirement is the reviewer's first
@@ -36,25 +37,40 @@ export function acceptance(ticket) {
   return out;
 }
 
-// Per file of the change: the new-side line ranges of its hunks, and its added text.
+// Per file of the change: the new-side line ranges of its hunks, its added
+// text, and the new-side text of each line the hunks show.
 export function changeOf(patch) {
   const files = new Map(); let cur = null, line = 0, inHunk = false;
   for (const l of patch.split("\n")) {
     if (l.startsWith("diff --git ")) { cur = null; inHunk = false; continue; }
     if (!inHunk && l.startsWith("+++ ")) {
       const p = l.slice(4).replace(/^b\//, "").replace(/\t.*$/, "");
-      cur = p === "/dev/null" ? null : (files.get(p) ?? { hunks: [], added: [] });
+      cur = p === "/dev/null" ? null : (files.get(p) ?? { hunks: [], added: [], text: new Map() });
       if (cur) files.set(p, cur);
       continue;
     }
     const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
     if (h) { inHunk = true; line = Number(h[1]); if (cur) cur.hunks.push([line, line + Math.max(Number(h[2] ?? 1), 1) - 1]); continue; }
     if (!inHunk || !cur) continue;
-    if (l.startsWith("+")) { cur.added.push(l.slice(1)); line++; }
-    else if (l.startsWith(" ")) line++;
+    if (l.startsWith("+")) { cur.added.push(l.slice(1)); cur.text.set(line, l.slice(1)); line++; }
+    else if (l.startsWith(" ")) { cur.text.set(line, l.slice(1)); line++; }
   }
   return files;
 }
+
+// E128: a line that is only a comment, or blank, satisfies no requirement.
+// Comment markers by extension; a file of another kind is checked for blank lines only.
+const SLASH = /\.(?:[cm]?[jt]sx?|java|go|rs|c|h|cc|cpp|hpp|cs|swift|kt|kts|scala|php|dart)$/i;
+const HASH = /\.(?:sh|bash|zsh|py|rb|pl|ya?ml|toml|r)$/i;
+export function isCommentOrBlank(file, text = "") {
+  const t = text.trim();
+  if (!t) return true;
+  if (SLASH.test(file)) return /^(?:\/\/|\/\*|\*)/.test(t);
+  if (HASH.test(file)) return /^#(?!!)/.test(t);
+  return false;
+}
+
+const span = (a, b) => Array.from({ length: Math.max(Math.min(b, a + 500) - a + 1, 1) }, (_, i) => a + i);
 
 export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = "" }) {
   const accept = acceptance(ticket);
@@ -81,12 +97,13 @@ export function check({ ids = [], ticket = "", patch = "", map = "", testsOut = 
       }
       if (!added.includes(test)) problems.push(`${r.label}: test "${test}" is not in the change (no added line names it)`);
       else if (failing.some((l) => l.includes(test))) problems.push(`${r.label}: test "${test}" fails in this self-check's run`);
-      const m = where.match(/^(.+?):(\d+)(?:-\d+)?$/);
+      const m = where.match(/^(.+?):(\d+)(?:-(\d+))?$/);
       if (!m) { problems.push(`${r.label}: "${where}" is not <file>:<line>`); continue; }
       const f = files.get(m[1].replace(/^\.\//, ""));
       if (!f) problems.push(`${r.label}: ${m[1]} is not in the change`);
       else if (f.added.some((l) => l.includes(test))) problems.push(`${r.label}: ${where} is in the test's own file: cite the line of the code that satisfies it`);
       else if (!f.hunks.some(([a, b]) => Number(m[2]) >= a && Number(m[2]) <= b)) problems.push(`${r.label}: ${where} is outside the change (its hunks: ${f.hunks.map(([a, b]) => `${a}-${b}`).join(", ")})`);
+      else if (span(Number(m[2]), Number(m[3] ?? m[2])).every((n) => isCommentOrBlank(m[1], f.text.get(n)))) problems.push(`${r.label}: ${where.replace(/^\.\//, "")} is a comment or a blank line: cite the line of code that satisfies it`);
     }
   }
   return { reqs, problems };
