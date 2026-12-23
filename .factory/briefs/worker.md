@@ -26,4 +26,5 @@ Report the files you changed, the requirement map, any REPRO and CONTRACT DOUBT 
 --- end of ticket and assertions ---
 
 Task: mission {{FEATURE}}, ticket {{TICKET}}, base commit {{COMMIT}}.
+The mission starts from commit `{{MISSION_BASE}}`. Every comparison with the code before the mission uses that commit, even where the spec names another one. A map command that shows what the mission changed compares with it too.
 Ticket file: .scratch/{{FEATURE}}/issues/{{TICKET}}.md. Verdict file (fix rounds): .scratch/{{FEATURE}}/verdicts/{{TICKET}}-code.md. Journal (fix rounds): .scratch/{{FEATURE}}/journal/{{TICKET}}.md.
