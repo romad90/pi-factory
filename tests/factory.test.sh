@@ -555,7 +555,7 @@ expect_step tickets "approved, no tickets"
 mb241="$(git rev-parse --short "$(git log --reverse --format=%H -- .scratch/demo | head -1)^")"; no241=""
 for r241 in "contract-author demo" "contract-critic demo" "ticket-writer demo all" "worker demo 01-hello HEAD"; do
   # shellcheck disable=SC2086
-  grep -qE "mission starts from commit \`$mb241[0-9a-f]*\`" <<<"$(bash scripts/factory/brief.sh $r241)" || no241+=" [$r241]"
+  grep -qE "mission starts from commit \`${mb241}[0-9a-f]*\`" <<<"$(bash scripts/factory/brief.sh $r241)" || no241+=" [$r241]"
 done
 [ -z "$no241" ] && t "the author, the critic, the ticket writer and the worker are told the mission's real base commit (D241)" || fail "base commit in briefs" "$mb241 missing in:$no241"
 tw="$(bash scripts/factory/brief.sh ticket-writer demo all)"
