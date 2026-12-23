@@ -112,6 +112,16 @@ test("D71: mission records are not deleted by hand", () => {
   for (const cmd of [`node -e "require('fs').rmSync('.scratch/m/tmp/probe.js',{force:true})"`, "node -e \"fs.rmSync('/tmp/x')\"",
     "node -e \"console.log(require('fs').readdirSync('.scratch/m'))\""])
     assert.equal(bash(cmd), null, `should allow: ${cmd}`);
+  // E107 (learn 2026-12-17): a validator copied its probe out of
+  // .scratch/<mission>/tmp/, then removed the folder itself. Its files were
+  // free to delete; the folder is the same act.
+  for (const cmd of ["rm -rf .scratch/m/tmp", "rm -rf .scratch/m/tmp/", "cp a b && rm -rf ./.scratch/m/tmp && ls",
+    `node -e "require('fs').rmSync('.scratch/m/tmp',{recursive:true,force:true})"`])
+    assert.equal(bash(cmd), null, `should allow: ${cmd}`);
+  for (const cmd of ["rm -rf .scratch/m/tmpx", "rm -rf .scratch/m/tmp*", "rm -rf .scratch/m/tmp .scratch/m/spec.md",
+    "rm -rf .scratch/m/tmp/..", "rm -rf .scratch/m/tmp/../verdicts", "rm -rf .scratch/tmp",
+    `node -e "require('fs').rmSync('.scratch/m/tmpx',{recursive:true})"`])
+    assert.equal(bash(cmd)?.rule, "records", `should block: ${cmd}`);
 });
 
 test("D99: context repos are read, never changed; nothing is written outside the project", () => {

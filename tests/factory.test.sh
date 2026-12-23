@@ -2390,6 +2390,17 @@ printf 'VAL-CODE-001 | add passes an unknown code to the caller | tests/rm/add.c
 rm_sc && fail "self-check must refuse a line in the test's own file" "$(cat "$work/rm-sc.log")"
 grep -q "VAL-CODE-001: tests/rm/add.check:1 is in the test's own file" "$work/rm-sc.log" \
   && t "self-check: the map's line is in the code, not in the test's own file" || fail "map test-file line" "$(cat "$work/rm-sc.log")"
+# E128 (learn 2026-12-17): a map pointed seven requirements at a changed line
+# that was a comment; self-check passed it and the review failed the round.
+printf '// the codes the caller gets\nmodule.exports = ["add 53", "modify 53"]\n' > "$rm_p/src/rm/codes.js"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+rm_sc && fail "self-check must refuse a map line that cites a comment" "$(cat "$work/rm-sc.log")"
+grep -q "VAL-CODE-001: src/rm/codes.js:1 is a comment or a blank line" "$work/rm-sc.log" \
+  && t "self-check: the map's line is code, not a comment (E128)" || fail "map comment line" "$(cat "$work/rm-sc.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.js:2\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\nA1 | $ ls tests/rm | -\n' | rm_map
+rm_sc && grep -q '^SELF-CHECK: PASS (guard, lint, tests, map;' "$work/rm-sc.log" \
+  && t "self-check: the line of code under that comment holds" || fail "map code line" "$(cat "$work/rm-sc.log")"
+rm -f "$rm_p/src/rm/codes.js"
 git -C "$work/rm-wt" checkout -q -- .
 printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' | rm_map
 rm_sc || fail "self-check pass before integration" "$(cat "$work/rm-sc.log")"
@@ -2398,6 +2409,26 @@ bash scripts/factory/integrate.sh rm 01-codes "$rm_draft" > "$work/rm-int.log" 2
 [ -f .scratch/rm/maps/01-codes.tsv ] && [ ! -e "$rm_draft.map" ] && grep -q 'VAL-CODE-002 | modify passes' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
   && grep -q 'requirement map' <<<"$(bash scripts/factory/brief.sh reviewer rm 01-codes)" \
   && t "integration moves the map into the mission, and the reviewer's brief carries it" || fail "map to reviewer" "$(ls .scratch/rm; bash scripts/factory/brief.sh reviewer rm 01-codes | head -30)"
+# E108 (learn 2026-12-17): a fix round after a FAIL on the map alone. The
+# ticket's code was already on the worker's base, self-check said only "No
+# change against HEAD: nothing to hand over", and the worker asked a person,
+# who answered "review it again": the step record-no-patch.sh takes by itself.
+git worktree add -q -b pi-subagents/01-codes-rm-s0-t1 "$work/rm-wt2" HEAD
+rm_p2="$work/rm-wt2/$(git rev-parse --show-prefix)"
+rm_sc2() { (cd "$rm_p2" && bash scripts/factory/self-check.sh rm) > "$work/rm-sc2.log" 2>&1; }
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:9\n' \
+  | (cd "$rm_p2" && bash scripts/factory/map.sh rm) >/dev/null
+rm_sc2 && fail "self-check with no change must not pass" "$(cat "$work/rm-sc2.log")"
+grep -q '^SELF-CHECK: FAIL change' "$work/rm-sc2.log" && grep -q 'No change against HEAD' "$work/rm-sc2.log" \
+  && grep -q 'already integrated' "$work/rm-sc2.log" && grep -q 'end your run' "$work/rm-sc2.log" \
+  && grep -q 'does not hold' "$work/rm-sc2.log" && grep -q 'VAL-CODE-002: src/rm/codes.txt:9 is outside the change' "$work/rm-sc2.log" \
+  && t "no change on an integrated ticket: self-check says ending the run is the hand-over, and checks the saved map against the mission (E108)" \
+  || fail "no change, integrated" "$(cat "$work/rm-sc2.log")"
+printf 'VAL-CODE-001 | add passes an unknown code to the caller | src/rm/codes.txt:1\nVAL-CODE-002 | modify passes an unknown code to the caller | src/rm/codes.txt:2\n' \
+  | (cd "$rm_p2" && bash scripts/factory/map.sh rm) >/dev/null
+rm_sc2 || true; grep -q 'Your saved map holds' "$work/rm-sc2.log" && ! grep -q 'does not hold' "$work/rm-sc2.log" \
+  && t "with a map that holds, self-check says so" || fail "no change, map holds" "$(cat "$work/rm-sc2.log")"
+git worktree remove --force "$work/rm-wt2"; git branch -q -D pi-subagents/01-codes-rm-s0-t1; rm -f "$rm_draft.map" "$rm_draft.status"
 git worktree remove --force "$work/rm-wt"; git branch -q -D pi-subagents/01-codes-rm-s0-t0
 git reset -q --hard "$rm0"
 

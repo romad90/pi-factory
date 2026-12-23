@@ -65,7 +65,26 @@ if ticket="$(worker_ticket "$feature")"; then draft="$(draft_patch "$feature" "$
 if ! node "$here/node-version.mjs" . > "$tmp/node.out" 2>&1; then cut -f2 "$tmp/node.out" > "$tmp/node.why"; fail node "$tmp/node.why"; fi
 if [ ! -s "$tmp/change.patch" ]; then
   status "FAIL change"; [ -z "$draft" ] || rm -f "$draft"   # B1: an older round's draft is not this round's change
-  echo "SELF-CHECK: FAIL change"; echo "No change against HEAD: nothing to hand over."; exit 1
+  echo "SELF-CHECK: FAIL change"; echo "No change against HEAD: nothing to hand over."
+  # E108: on an integrated ticket, no change is a hand-over of its own (B1,
+  # D225): record-no-patch.sh sends the code to review again with the saved
+  # map. Without this, a worker whose fix was the map alone asked a person.
+  if [ -n "${ticket:-}" ] && [ -n "$(ticket_marker "$feature" "$ticket")" ]; then
+    echo "$ticket's code is already integrated, so it is on your base. If the last review failed on the requirement map or the evidence alone, this is the hand-over: save the corrected map with scripts/factory/map.sh $feature and end your run, with no question for a person. The factory sends the integrated code to review again with your map, and no round is spent."
+    if [ -s "$draft.map" ]; then
+      dir="$(mission_dir "$feature")"
+      git diff --relative "$(mission_base "$feature")" -- . ":(exclude)$dir" > "$tmp/mission.patch"
+      if node "$here/requirement-map.mjs" --ticket "$dir/issues/$ticket.md" --patch "$tmp/mission.patch" --map "$draft.map" \
+          --ids "$(ticket_covers "$dir/issues/$ticket.md" | paste -sd' ' -)" > "$tmp/map.out" 2>&1; then
+        echo "Your saved map holds against what the mission changed."
+      else
+        echo "Your saved map does not hold against what the mission changed, so the review would read the old one:"; head -n "$lines" "$tmp/map.out"
+      fi
+    else
+      echo "No map is saved yet: the review would read the old one."
+    fi
+  fi
+  exit 1
 fi
 # D73: the draft keeps root-relative paths, like a patch rebuilt from a worktree.
 if [ -n "$draft" ]; then
