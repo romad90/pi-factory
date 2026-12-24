@@ -4,7 +4,7 @@ description: Attacks a validation contract before human approval. Reports only. 
 model: <frontier-model-B>
 thinking: high
 tools: read, grep, find, ls, write
-skills: contract-critic, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
+skills: contract-critic, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false

@@ -357,14 +357,16 @@ If the merge left your branch's dependency versions, take the target's `package.
 
 ### Skills: who uses which
 
-Every factory agent gets its role's skills, plus four it may load when its task calls for one: `diagnosing-bugs`, `domain-modeling`, `writing-for-agents`, `deepen-prompt` (D197). An agent sees each skill's name and one-line description and reads the file only when it fits. The other skills talk with a person or set up a repository; they are for you, in Pi, with `/skill:<name>`.
+Every factory agent gets its role's skills, plus one it may load when its task calls for it: `deepen-prompt` (D197). An agent sees each skill's name and one-line description and reads the file only when it fits. The other skills talk with a person or set up a repository; they are for you, in Pi, with `/skill:<name>`.
 
 | Skill | Who uses it |
 |---|---|
 | `tdd`, `codebase-design` | workers; `codebase-design` also the designer, the architect and the strategy critic |
 | `contract`, `contract-critic`, `ticket-writer` | the contract author, the contract critic, the ticket writer |
 | `code-review`, `code-steward`, `verify-behavior` | the reviewer, the code steward, the validator |
-| `diagnosing-bugs`, `domain-modeling`, `writing-for-agents`, `deepen-prompt` | every agent, when the task calls for it |
+| `deepen-prompt` | every agent, when the task calls for it |
+| `diagnosing-bugs` | the investigator; you, on a hard bug |
+| `domain-modeling`, `writing-for-agents` | you: a project's terms and ADRs; editing skills, agents and `AGENTS.md` |
 | `deep-prompt` | you, before a spec bigger than a fix (step 1 of the mission steps) |
 | `grill-me`, `grilling`, `grill-with-docs` | you, to have a plan questioned; `grill-with-docs` also writes the glossary and ADRs |
 | `to-spec`, `to-tickets` | you, to turn a conversation into a spec or tickets outside a mission |

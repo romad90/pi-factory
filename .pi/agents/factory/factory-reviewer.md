@@ -4,7 +4,7 @@ description: Fresh-context reviewer for one integrated ticket or a light-lane ch
 model: <frontier-model-B>
 thinking: high
 tools: read, grep, find, ls, bash, write, subagent
-skills: code-review, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
+skills: code-review, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
