@@ -851,9 +851,11 @@ mr_target() {
 # already under way where it is (moving it would split its state).
 # FACTORY_MISSION_BRANCHES=0 turns it off. Says what it did on stderr; prints
 # why and returns 1 when it can't.
-mission_started() {                          # <feature> <spec>
+# Under way means a commit holds more than its spec. A contract in the spec is
+# no sign: a person can write one before the first run, and the mission then
+# ran on the branch its MR goes into (D243).
+mission_started() {                          # <feature>
   local dir; dir="$(mission_dir "$1")"
-  grep -q '^## Validation contract' "$2" 2>/dev/null && return 0
   [ -n "$(git log -1 --format=%h -- "$dir" ":(exclude)$dir/spec.md" 2>/dev/null)" ]
 }
 mission_switch() {                           # <feature> <spec>
@@ -863,7 +865,7 @@ mission_switch() {                           # <feature> <spec>
   job="$(spec_job "$spec" || true)"
   if [ -n "$job" ]; then
     [ "$cur" != "$(job_branch "$job" "$feature")" ] || return 0
-    mission_started "$feature" "$spec" && return 0
+    mission_started "$feature" && return 0
     job_switch "$job" "$feature"; return
   fi
   want="mission/$feature"
@@ -878,7 +880,7 @@ mission_switch() {                           # <feature> <spec>
     git switch -q "$want" 2>/dev/null || { echo "can't switch to $want (git switch $want shows why)"; return 1; }
     echo "factory: mission $feature continues on its branch $want" >&2; return 0
   fi
-  mission_started "$feature" "$spec" && return 0
+  mission_started "$feature" && return 0
   git switch -q -c "$want" 2>/dev/null || { echo "can't create $want here (git switch -c $want shows why)"; return 1; }
   git config "branch.$want.factory-base" "$cur"
   echo "factory: mission $feature on its own branch $want (from $cur)" >&2

@@ -3161,7 +3161,14 @@ out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-side)"
 [ "$(git branch --show-current)" = side-work ] && ! git show-ref -q --verify refs/heads/mission/branchy-side \
   && t "a mission started on a branch a person chose stays there" || fail "mission on chosen branch" "$out"
 git switch -q "$mb_base"
+mb_spec branchy-byhand; printf '\n## Validation contract\n\n### VAL-X-001: x\n' >> .scratch/branchy-byhand/spec.md
+out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-byhand)"
+[ "$(git branch --show-current)" = mission/branchy-byhand ] \
+  && t "a spec whose contract a person wrote gets its own branch too: the factory hasn't run it yet (D243)" || fail "hand-written contract stays on the target" "$out"
+git switch -q "$mb_base"; git branch -qD mission/branchy-byhand 2>/dev/null || true
+git config --remove-section branch.mission/branchy-byhand 2>/dev/null || true; rm -rf .scratch/branchy-byhand
 mb_spec branchy-started; printf '\n## Validation contract\n\n### VAL-X-001: x\n' >> .scratch/branchy-started/spec.md
+echo "No findings." > .scratch/branchy-started/contract-critique.md
 git add .scratch/branchy-started && git commit -qm "test: a mission already under way"
 out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-started)"
 [ "$(git branch --show-current)" = "$mb_base" ] && ! git show-ref -q --verify refs/heads/mission/branchy-started \
