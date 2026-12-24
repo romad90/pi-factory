@@ -1481,6 +1481,24 @@ out="$(FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect 
 FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null
 ! grep -q r6oth $m/usage.tsv && grep -q r1abc $m/usage.tsv \
   && t "usage.sh leaves out a run whose brief names another mission, and keeps a run with no brief (batch 2026-11-28)" || fail "usage other mission" "$(cat $m/usage.tsv)"
+# Gym, 2026-12-24: 467 of 1,207 usage.tsv rows repeated a run already counted. A reviewer's axis names no
+# mission in its task, so every mission took it in. The folder it ran in says whose it is.
+ax() { printf '{"model":"gw/axis-1","usage":{"turns":2,"cost":0.05},"durationMs":1000}' > "$work/usage/run/$1_factory-review-axis_meta.json"
+  printf 'Axis: Standards. Review the whole diff.\n' > "$work/usage/run/$1_factory-review-axis_input.md"
+  printf '{"recordType":"message","cwd":"%s","role":"user","text":"Axis: Standards."}\n' "$2" > "$work/usage/run/$1_factory-review-axis_transcript.jsonl"; }
+git worktree add -q --detach "$work/side-mission" HEAD
+ax a1own "$PWD"; ax a2sid "$work/side-mission"
+FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh demo >/dev/null
+out="$(FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect demo)"
+grep -q a1own $m/usage.tsv && ! grep -q a2sid $m/usage.tsv && [ -f "$adir/a1own_factory-review-axis/run.json" ] && [ ! -e "$adir/a2sid_factory-review-axis" ] \
+  && t "a run that names no mission belongs to the checkout it ran in, in usage.tsv and in the archive (D155)" || fail "axis by folder" "$out $(cat $m/usage.tsv; ls "$adir")"
+mkdir -p .scratch/after; echo x > .scratch/after/spec.md; touch_ago 60 .scratch/after/spec.md
+FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/usage.sh after >/dev/null
+FACTORY_USAGE_DIRS="$work/usage" bash scripts/factory/archive.sh collect after >/dev/null
+! grep -qs a1own .scratch/after/usage.tsv && [ ! -e "$(dirname "$adir")/after/a1own_factory-review-axis" ] \
+  && t "the next mission in the same checkout does not count that run again (D155)" || fail "axis counted twice" "$(cat .scratch/after/usage.tsv; ls "$(dirname "$adir")/after")"
+rm -rf .scratch/after "$(dirname "$adir")/after" "$adir/a1own_factory-review-axis" "$work/usage/run/"a[12]*
+grep -v a1own $m/usage.tsv > "$work/usage.keep"; mv "$work/usage.keep" $m/usage.tsv; git worktree remove --force "$work/side-mission"
 r5="$adir/r5mov_factory-worker"; mkdir -p "$r5"
 printf '{"run":"r5mov","agent":"factory-worker","briefId":"5555555555aa","start":"2026-01-01T00:00:00.000Z","durationMs":1000,"calls":0}' > "$r5/run.json"
 printf 'Role: factory-worker.\n\nbrief-id: 5555555555aa\n\nTask: mission other, ticket 01-x, base commit abc123.\n' > "$r5/brief.md"

@@ -50,8 +50,16 @@ const durationOf = (f, j) => {
   return 0;
 };
 const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
+// A run is counted once. One that names no mission was newer than the spec of
+// every mission after it, so each took it in (gym: 467 of 1,207 rows, $42 of
+// $201); the first mission of this checkout to record it keeps it.
 const seen = new Set();
-if (fs.existsSync(out)) for (const l of fs.readFileSync(out, "utf8").split("\n").slice(1)) if (l) seen.add(l.split("\t")[1]);
+const { dirname, join } = await import("node:path");
+const folder = dirname(dirname(out));
+for (const m of fs.readdirSync(folder)) {
+  const f = join(folder, m, "usage.tsv");
+  if (fs.existsSync(f)) for (const l of fs.readFileSync(f, "utf8").split("\n").slice(1)) if (l) seen.add(l.split("\t")[1]);
+}
 let add = "";
 for (const f of files) {
   let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { continue; }

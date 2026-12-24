@@ -43,6 +43,27 @@ const elsewhere = (brief, missionDir) => { const m = missionOf(brief); return m 
 const metaBrief = (meta) => { const stem = join(dirname(meta), basename(meta).replace(/_meta\.json$/, ""));
   return briefOf(read(`${stem}_input.md`), () => read(`${stem}_transcript.jsonl`) ?? read(`${stem}.jsonl`)) || ""; };
 
+// A run whose brief names no mission (a reviewer's axis: "Axis: Standards.
+// Review the whole diff") is told by the folder it ran in, which the meta or
+// the transcript's first record gives. Missions side by side each have their
+// own checkout: a judge's or an author's run in another one is that mission's.
+// A worker runs in a worktree of its own, so its folder says nothing.
+const runCwd = (meta, j) => {
+  const cwd = j.cwd || j.execution?.cwd; if (typeof cwd === "string" && isAbsolute(cwd)) return cwd;
+  const stem = join(dirname(meta), basename(meta).replace(/_meta\.json$/, ""));
+  const first = (read(`${stem}_transcript.jsonl`) ?? read(`${stem}.jsonl`) ?? "").split("\n", 1)[0];
+  try { const c = JSON.parse(first).cwd; return typeof c === "string" && isAbsolute(c) ? c : ""; } catch { return ""; }
+};
+const tops = {};
+const topOf = (missionDir) => tops[missionDir] ??= (() => {
+  try { return execFileSync("git", ["-C", missionDir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; }
+})();
+function otherCheckout(meta, j, brief, missionDir) {
+  if (missionOf(brief) || worker(basename(meta))) return false;
+  const cwd = runCwd(meta, j), top = topOf(missionDir);
+  return !!cwd && !!top && !under(cwd, [top, real(top)]);
+}
+
 // D239: a mission's integration commits, newest first, with the run each names
 // ("none": a patch made by hand; "": integrated before the trailer existed).
 const commits = {};
@@ -112,7 +133,8 @@ function sessionOwned(paths, roots) {
 // One run's meta (path and parsed JSON) is ours by its paths or its brief id.
 function owned(meta, j, roots, recorded, brief = metaBrief(meta)) {
   const { briefId: id } = briefFields(brief);
-  return under(meta, roots) || pathsIn(j).some((p) => under(p, roots)) || sessionOwned([meta, ...pathsIn(j)], roots)
+  const cwd = runCwd(meta, j);
+  return under(meta, roots) || pathsIn(j).some((p) => under(p, roots)) || (!!cwd && under(cwd, roots)) || sessionOwned([meta, ...pathsIn(j)], roots)
     || (id.length >= 6 && recorded.includes(id));
 }
 function pathsIn(v, out = []) {
@@ -194,8 +216,12 @@ if (cmd === "collect") {
     if (!agent.startsWith("factory-")) continue;
     const b = metaBrief(meta);
     if (roots.length && !owned(meta, j, roots, recorded, b)) { foreign++; continue; }
-    if (elsewhere(b, missionDir)) { other++; continue; }
     const key = `${runId}_${agent}`.replace(/[^\w.-]/g, "_");
+    // Missions one after another in the same checkout: the first to archive a
+    // run that names no mission keeps it.
+    const taken = !missionOf(b) && !existsSync(join(out, key)) && existsSync(dirname(out))
+      && readdirSync(dirname(out)).some((m) => m !== basename(out) && existsSync(join(dirname(out), m, key, "run.json")));
+    if (elsewhere(b, missionDir) || otherCheckout(meta, j, b, missionDir) || taken) { other++; continue; }
     const dest = join(out, key);
     const known = existsSync(join(dest, "run.json"));   // archived before: add what was missing, refresh the outcome
     mkdirSync(dest, { recursive: true });
@@ -243,7 +269,7 @@ if (cmd === "collect") {
     let j; try { j = JSON.parse(readFileSync(meta, "utf8")); } catch { continue; }
     const b = metaBrief(meta);
     // No root given: only the mission test (usage.sh's runs newer than spec.md).
-    if ((!roots.length || owned(meta, j, roots, recorded, b)) && !elsewhere(b, missionDir)) console.log(meta);
+    if ((!roots.length || owned(meta, j, roots, recorded, b)) && !elsewhere(b, missionDir) && !otherCheckout(meta, j, b, missionDir)) console.log(meta);
   }
 } else if (cmd === "refresh") {
   // Runs archived before their times, tool calls or refusals were read from
