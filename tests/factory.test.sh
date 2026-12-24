@@ -2292,6 +2292,7 @@ tob_int() { git reset -q --hard "$tobbase"; bash scripts/factory/integrate.sh "t
 tob_patch adds 2 2; tob_patch pins 1; tob_patch wrong 3
 tob_int feature adds && grep -q 'test on base: as expected (fails before the change)' "$work/tob.log" \
   && t "feature: a new test that fails on the code before the change integrates (D96)" || fail "tob feature ok" "$(cat "$work/tob.log")"
+[ "$(git log --grep='^Factory-Script: integrate$' -1 --format=%s)" = "feat(tob-feature): 01-a" ] || fail "feature commit type" "$(git log -3 --format=%s)"
 if tob_int feature pins; then fail "feature: a test passing before the change must be refused" "$(cat "$work/tob.log")"; fi
 [ "$(bash -c '. scripts/factory/lib.sh; verdict_field .scratch/tob-feature/verdicts/01-a-code.md Brief')" = test-on-base ] \
   && grep -q "pass on the code before the change (feature mission): they don't test the ticket" .scratch/tob-feature/verdicts/01-a-code.md \
@@ -2299,6 +2300,8 @@ if tob_int feature pins; then fail "feature: a test passing before the change mu
 if tob_int bugfix pins; then fail "bugfix: a test passing before the fix must be refused" "$(cat "$work/tob.log")"; fi
 t "bugfix: the same rule (the test must reproduce the bug first)"
 tob_int maintenance pins && grep -q "passes on today's code" "$work/tob.log" || fail "tob maintenance ok" "$(cat "$work/tob.log")"
+[ "$(git log --grep='^Factory-Script: integrate$' -1 --format=%s)" = "test(tob-maintenance): 01-a" ] \
+  && t "a ticket's commit takes its type from the mission's intent, as the MR's title does (D243)" || fail "commit type" "$(git log -3 --format=%s)"
 if tob_int maintenance wrong; then fail "maintenance: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 grep -q "fail on today's code (maintenance mission): a characterization test must describe current behavior" .scratch/tob-maintenance/verdicts/01-a-code.md \
   && t "maintenance: a characterization test must pass on today's code" || fail "tob maintenance refuse" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"

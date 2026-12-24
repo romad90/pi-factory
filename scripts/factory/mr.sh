@@ -133,10 +133,7 @@ title="$(sed -n 's/^# \{1,\}//p' "$body_file" | head -1)"
 # subject (mission 6's MR was about to be called after a one-line fix).
 if [ -z "$title" ] && [ -f "$dir/spec.md" ]; then
   h="$(sed -n 's/^# \{1,\}//p' "$dir/spec.md" | head -1 | sed -E 's/^([Ss]pec|[Mm]ission)[[:space:]]*(:|—|–|-)[[:space:]]*//')"
-  case "$(verdict_field "$dir/spec.md" Intent)" in
-    feature) ty=feat ;; bugfix) ty=fix ;; refactor) ty=refactor ;; maintenance) ty="test" ;; *) ty=chore ;;
-  esac
-  [ -z "$h" ] || title="$ty($feature): $h"
+  [ -z "$h" ] || title="$(commit_type "$dir/spec.md" chore)($feature): $h"
 fi
 [ -n "$title" ] || title="$(git log -1 --format=%s)"
 case "$title" in *'[skip ci]'*|*'[ci skip]'*) die "the title would skip CI: $title" ;; esac

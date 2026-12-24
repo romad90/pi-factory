@@ -1129,7 +1129,14 @@ critique_current() {        # critique_current <mission dir> <critique>
   [ -z "$last" ] || [ "$2" -nt "$last" ]
 }
 
-# D141: the factory approves G1 and the tickets itself when they are clean.
+# The type of a mission's commits and of its MR's title, from its intent.
+commit_type() {             # commit_type <spec> <when the intent has none>
+  case "$(verdict_field "$1" Intent)" in
+    feature) echo feat ;; bugfix) echo fix ;; refactor) echo refactor ;; maintenance) echo "test" ;; *) echo "$2" ;;
+  esac
+}
+
+# D141: the factory approves G1, the design (D243) and the tickets itself when they are clean.
 # FACTORY_AUTO_APPROVE in .factory/commands.env (else the environment): off,
 # on, or flag (the default): only a mission whose spec says
 # **Auto-approve:** yes, the line a trigger writes (or a person, as a flag).
