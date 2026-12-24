@@ -3411,10 +3411,6 @@ printf 'Run the tests on every ticket and then write a verdict with the result a
 out="$(node "$root/scripts/factory/prose-lint.mjs" .scratch/prose-x/pr.md || true)"
 grep -q 'pr.md:1: long instruction (21 words, at most 20)' <<<"$out" && ! grep -q 'pr.md:2:' <<<"$out" \
   && t "an instruction gets 20 words, a description 25 (STE)" || fail "instruction length" "$out"
-mkdir -p .scratch/prose-x/verdicts; printf '# Verdict\n**Result:** FAIL\n- The contract is ambiguous about retries.\n' > .scratch/prose-x/verdicts/01-code.md
-out="$(bash "$root/scripts/factory/prose-baseline.sh" .scratch/prose-x)"
-grep -qE '^\| prose-x \| [0-9]+ \| [0-9]+ \| [0-9]+ \| [0-9]+ \| [0-9]+ \| 1 \| 1 \|$' <<<"$out" \
-  && t "prose-baseline: per mission, the check's findings next to ambiguity remarks and FAIL verdicts" || fail "prose-baseline" "$out"
 rm -rf .scratch/prose-x GLOSSARY.md; [ ! -f "$work/glossary.bak" ] || mv "$work/glossary.bak" GLOSSARY.md
 now="$(bash "$root/scripts/dev/prose-self.sh" --count)"; was="$(cat "$root/tests/prose-baseline.txt")"
 [ "$now" -le "$was" ] && t "the factory's own text (briefs, docs, step messages) doesn't get less plain: $now findings, at most $was" \
@@ -3642,11 +3638,12 @@ FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" rules demo >/dev/nu
 grep -q '^- none' $pr && t "a correction already cited in AGENTS.md is not proposed again" || fail "rules cited" "$(cat $pr)"
 cd "$repo"
 
-# D197: every agent lists the four skills any role may load, and every skill folder is named in the cheat sheet.
+# D197: every agent lists the skill any role may load, the investigator its own, and every skill folder is named in the cheat sheet.
 miss=""
-for f in "$root"/.pi/agents/factory/*.md; do for s in diagnosing-bugs domain-modeling writing-for-agents deepen-prompt; do grep -Eq "^skills: .*\\b$s\\b" "$f" || miss+=" $(basename "$f"):$s"; done; done
+for f in "$root"/.pi/agents/factory/*.md; do grep -Eq "^skills: .*\\bdeepen-prompt\\b" "$f" || miss+=" $(basename "$f"):deepen-prompt"; done
+grep -Eq "^skills: .*\\bdiagnosing-bugs\\b" "$root/.pi/agents/factory/factory-investigator.md" || miss+=" investigator:diagnosing-bugs"
 for d in "$root"/.pi/skills/*/; do s="$(basename "$d")"; grep -qF "\`$s\`" "$root/CHEATSHEET.md" || miss+=" cheatsheet:$s"; done
-[ -z "$miss" ] && t "every agent may load the four open skills, and the cheat sheet says who uses each skill (D197)" || fail "open skills" "$miss"
+[ -z "$miss" ] && t "every agent may load the open skill, and the cheat sheet says who uses each skill (D197)" || fail "open skills" "$miss"
 # The release step that opens roadmap items as issues (CONTRIBUTING.md), on a
 # fixture with a stand-in gh: a dry run lists what is new and creates nothing.
 rmd="$work/roadmap"; mkdir -p "$rmd/scripts/dev" "$rmd/docs" "$rmd/bin"

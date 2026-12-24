@@ -4,7 +4,7 @@ description: Turns a one-line job into a strategy. Reads the measurements of the
 model: <frontier-model-A>
 thinking: high
 tools: read, grep, find, ls, write
-skills: codebase-design, diagnosing-bugs, domain-modeling, writing-for-agents, deepen-prompt
+skills: codebase-design, deepen-prompt
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
