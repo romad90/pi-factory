@@ -184,7 +184,7 @@ The lead (your main Pi session) never implements, reviews or briefs in its own w
 
 ## Quick start
 
-Prerequisites: Pi 1.0+, [pi-subagents](https://github.com/nicobailon/pi-subagents) **0.90.0**, Node 18+, git, a model gateway with at least two model families.
+Prerequisites: Pi **1.11.0** or later, [pi-subagents](https://github.com/nicobailon/pi-subagents) **0.90.0**, Node 18+, git, a model gateway with at least two model families.
 
 The factory is installed **once per machine**, as a Pi package; a project keeps only its own files (D92).
 

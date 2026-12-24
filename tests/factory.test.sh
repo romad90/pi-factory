@@ -1948,6 +1948,14 @@ fi
 if bash scripts/factory/doctor.sh --quick >"$work/pre.log" 2>&1; then fail "a documented prompt missing must fail pre-flight"; fi
 if [ "$pkg" = "$(pwd -P)" ]; then git checkout -q -- README.md; else rm -rf .pi/prompts; fi
 grep -q "$want" "$work/pre.log" && t "pre-flight fails when a prompt the docs name is missing, and names it (B8)" || fail "prompt check" "$(cat "$work/pre.log")"
+# D242: Pi before 1.11.0 dropped a leading @ from a path, so the guard judged
+# one file and Pi wrote another. The full doctor names an older Pi.
+mkdir -p "$work/oldpi" "$work/nopro"
+printf '#!/bin/sh\n[ "$1" = --version ] && echo "$FAKE_PI"\nexit 0\n' > "$work/oldpi/pi"; chmod +x "$work/oldpi/pi"
+doc="$(cd scripts/factory && pwd -P)/doctor.sh"
+pi_line() { (cd "$work/nopro" && FAKE_PI="$1" PATH="$work/oldpi:$PATH" bash "$doc" 2>/dev/null || true) | grep 'older than 1.11.0'; }
+[[ "$(pi_line 1.10.0)" == *'! pi 1.10.0 is older than 1.11.0'* ]] && [ -z "$(pi_line 1.11.0; pi_line 1.12.0)" ] \
+  && t "doctor names a Pi older than the one the guard matches (D242)" || fail "old pi" "$(pi_line 1.10.0; pi_line 1.11.0; pi_line 1.12.0)"
 echo dirty >> src/tools/a.js
 if bash scripts/factory/doctor.sh --quick >"$work/pre.log" 2>&1; then fail "dirty tree must fail pre-flight"; fi
 t "pre-flight fails on a dirty tree"
