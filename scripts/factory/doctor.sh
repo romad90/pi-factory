@@ -9,6 +9,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 want_pkg="pi-subagents@0.90.0"
+want_pi="1.11.0"   # the oldest Pi whose file tools read a path as the guard does (D242)
 fail=0
 ok()  { printf '  ✓ %s\n' "$*"; }
 bad() { printf '  ✗ %s\n' "$*"; fail=1; }
@@ -150,6 +151,8 @@ echo "Tooling"
 if command -v pi >/dev/null; then ok "pi $(pi --version 2>/dev/null | awk 'NR == 1')"; else bad "pi not on PATH"; fi
 if command -v node >/dev/null; then ok "node $(node --version)"; else bad "node not on PATH (needed by models-lint and the worktree hook)"; fi
 if command -v pi >/dev/null; then
+  pi_v="$(pi --version 2>/dev/null | awk 'NR == 1')"
+  [ "$(. "$here/lib.sh"; version_cmp "$pi_v" "$want_pi")" != -1 ] || printf '  ! pi %s is older than %s: run pi update (D242)\n' "$pi_v" "$want_pi"
   pkgs="$(pi list 2>/dev/null || true)"
   if grep -qE '(^|[^/])pi-subagents' <<<"$pkgs"; then ok "pi-subagents installed"
   else bad "install $want_pkg (D29)"; fi
