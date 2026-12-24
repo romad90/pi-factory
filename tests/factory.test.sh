@@ -1668,6 +1668,18 @@ hs="$work/health-skip"; mkdir -p "$hs/src" "$hs/test"; (cd "$hs" && git init -q 
 m1="$(cd "$hs" && bash "$root/scripts/factory/health.sh" metrics 2>&1)"
 grep -q '"skipped_tests": 1' <<<"$m1" && t "health: skipped tests count in test files only (a query's .skip( isn't one)" || fail "skip counter" "$m1"
 
+# Gym, 2026-12-24: a JSDoc line starts with one space, so the file's indent unit was read as 1 and 734 lines
+# counted as deep, 115 without comments. Real nesting still counts, and is a note.
+hn="$work/health-nest"; mkdir -p "$hn/src" "$hn/.scratch/n"; (cd "$hn" && git init -q \
+  && printf '/**\n * Adds.\n */\nfunction add (a, b) {\n  if (a) {\n    if (b) {\n      return a + b\n    }\n  }\n}\n' > src/a.js && echo '# N' > .scratch/n/spec.md && git add -A && git commit -qm init)
+m0="$(cd "$hn" && bash "$root/scripts/factory/health.sh" metrics 2>&1)"
+grep -q '"deep_lines": 0' <<<"$m0" && t "health: a comment's indent is not the file's indent unit (D50)" || fail "deep lines, comment unit" "$m0"
+(cd "$hn" && bash "$root/scripts/factory/health.sh" baseline >/dev/null && git add -A && git commit -qm base \
+  && printf 'function f () {\n  if (1) {\n    if (2) {\n      if (3) {\n        if (4) {\n          return 5\n          // why\n        }\n      }\n    }\n  }\n}\n' > src/b.js && git add -A && git commit -qm deep)
+hrc=0; out="$(cd "$hn" && bash "$root/scripts/factory/health.sh" check n 2>&1)" || hrc=$?
+[ "$hrc" = 0 ] && grep -q '^| deep_lines | 0 | 1 | higher (a note, not a failure) |$' <<<"$out" && grep -q '^\*\*Result:\*\* PASS' <<<"$out" \
+  && t "health: more deep nesting is a note in the report, not a failure (D50)" || fail "deep lines note" "$hrc $out"
+
 hd="$work/health-details"; mkdir -p "$hd/src"; (cd "$hd" && git init -q \
   && for f in one two; do printf 'export function %s(a, b) {\n  const x = a + b;\n  const y = x * 2;\n  const z = y - a;\n  const w = z / b;\n  const v = w + x;\n  return v + y + z;\n}\n' "$f" > src/$f.js; done \
   && git add -A && git commit -qm init)
