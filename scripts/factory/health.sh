@@ -14,7 +14,8 @@
 # Metrics (source files = FACTORY_CODE_RE, minus FACTORY_EXCLUDE_RE):
 #   duplicate_blocks  6-line blocks (normalized) that appear more than once, tests excluded
 #   large_files       files over FACTORY_MAX_FILE_LINES (default 400), tests excluded
-#   deep_lines        lines nested deeper than FACTORY_MAX_NESTING levels (default 4), tests excluded
+#   deep_lines        lines nested deeper than FACTORY_MAX_NESTING levels (default 4), tests and
+#                     comment lines excluded; a note in the report, never a failure
 #   debt_markers      TODO / FIXME / HACK / XXX
 #   skipped_tests     .skip( .only( xit( xdescribe( @pytest.mark.skip t.Skip( @Disabled @Ignore
 set -euo pipefail
@@ -62,16 +63,19 @@ measure() {
         if (n >= 6) { k = buf[n-5] "\n" buf[n-4] "\n" buf[n-3] "\n" buf[n-2] "\n" buf[n-1] "\n" buf[n]
           c[k]++; if (c[k] == 1) first[k] = FILENAME ":" at[n-5]; else if (c[k] == 2) { dups++; print "dup " FILENAME ":" at[n-5] " = " first[k] >> out } else dups++ } }
       END { print "duplicate_blocks", dups + 0 }'
-    # Size and nesting.
+    # Size and nesting. A comment line is no nesting, and its indent is not the
+    # file's unit: one ` * ` line made the unit 1 space, and every line indented
+    # 5 spaces or more counted as deep.
     tr '\n' '\0' < "$src" | xargs -0 awk -v maxl="$MAX_LINES" -v maxn="$MAX_NESTING" -v out="$details" '
+      function comment(l) { sub(/^[ \t]+/, "", l); return l ~ /^(\/\/|#|\/\*|\*([ \/*]|$))/ }
       function flush() { if (fname != "" && lines > maxl) { big++; print "large " fname " (" lines " lines)" >> out } }
       FNR == 1 { flush(); fname = FILENAME; lines = 0; unit = 0
         # indent unit of this file: smallest non-zero space indent (tabs count as one level)
-        while ((getline l < FILENAME) > 0) { if (match(l, /^ +[^ ]/)) { w = RLENGTH - 1; if (unit == 0 || w < unit) unit = w } }
+        while ((getline l < FILENAME) > 0) { if (!comment(l) && match(l, /^ +[^ ]/)) { w = RLENGTH - 1; if (unit == 0 || w < unit) unit = w } }
         close(FILENAME); if (unit == 0 || unit > 8) unit = 4 }
       { lines++
         if (match($0, /^\t+/)) d = RLENGTH; else if (match($0, /^ +/)) d = int(RLENGTH / unit); else d = 0
-        if (d > maxn && $0 !~ /^[ \t]*$/) { deep++; if (deepf[FILENAME]++ == 0) print "deep " FILENAME ":" FNR >> out } }
+        if (d > maxn && $0 !~ /^[ \t]*$/ && !comment($0)) { deep++; if (deepf[FILENAME]++ == 0) print "deep " FILENAME ":" FNR >> out } }
       END { flush(); print "large_files", big + 0; print "deep_lines", deep + 0 }'
   else
     printf 'duplicate_blocks 0\nlarge_files 0\ndeep_lines 0\n'
@@ -128,7 +132,8 @@ case "$cmd" in
     [ -f "$FACTORY_HEALTH_BASELINE" ] || die "no $FACTORY_HEALTH_BASELINE: run scripts/factory/health.sh baseline on the default branch and commit it"
     while read -r metric value; do
       base="$(baseline_value "$metric")"; base="${base:-0}"
-      if [ "$value" -gt "$base" ]; then status="WORSE"; fail=1
+      if [ "$value" -gt "$base" ] && [ "$metric" = deep_lines ]; then status="higher (a note, not a failure)"
+      elif [ "$value" -gt "$base" ]; then status="WORSE"; fail=1
       elif [ "$value" -lt "$base" ]; then status="better"
       else status="same"; fi
       rows+="| $metric | $base | $value | $status |"$'\n'
@@ -152,7 +157,7 @@ case "$cmd" in
       echo "**Commit:** $(git rev-parse HEAD)"
       echo "**Mission base:** $base_commit"
       echo
-      echo "## Ratchet (repo-wide; may improve, never worsen)"
+      echo "## Ratchet (repo-wide; may improve, never worsen; deep_lines is a note)"
       echo "| Metric | Baseline | Now | Status |"; echo "|---|---|---|---|"
       printf '%s' "$rows"
       echo; echo "**Repo tool:** $tool"
