@@ -762,6 +762,10 @@ load_commands() {
   FACTORY_HEALTH_CMD="${FACTORY_HEALTH_CMD:-}"; FACTORY_TEST_FILES_CMD="${FACTORY_TEST_FILES_CMD:-}"
 }
 
+# The worker's requirement map (D210): off unless FACTORY_REQUIREMENT_MAP=1, in
+# the environment or .factory/commands.env. Call load_commands first.
+map_on() { [ "${FACTORY_REQUIREMENT_MAP:-0}" != 0 ]; }
+
 # --- the right mission, on the right branch (D67) --------------------------------
 # reattach_head: the main checkout must be on a branch. An agent that ran
 # `git checkout <sha>` (a validator checking a commit, two missions) leaves it
