@@ -12,7 +12,7 @@
 #   3. tests; 4. the extra check (.factory/commands.env);
 #   5. the requirement map (D210): one line per requirement of the ticket,
 #      its test in the change and its line inside the change
-#      (FACTORY_REQUIREMENT_MAP=0 turns it off).
+#      (only with FACTORY_REQUIREMENT_MAP=1).
 # Changes nothing: the change is read through a temporary index.
 # Each run also saves the change as a draft patch in the repository's shared
 # git folder (D73), so a wave that times out or a worktree that pi-subagents
@@ -70,6 +70,10 @@ if [ ! -s "$tmp/change.patch" ]; then
   # D225): record-no-patch.sh sends the code to review again with the saved
   # map. Without this, a worker whose fix was the map alone asked a person.
   if [ -n "${ticket:-}" ] && [ -n "$(ticket_marker "$feature" "$ticket")" ]; then
+    if ! map_on; then
+      echo "$ticket's code is already integrated, so it is on your base. If the last review failed on the evidence alone, this is the hand-over: end your run, with no question for a person. The factory sends the integrated code to review again, and no round is spent."
+      exit 1
+    fi
     echo "$ticket's code is already integrated, so it is on your base. If the last review failed on the requirement map or the evidence alone, this is the hand-over: save the corrected map with scripts/factory/map.sh $feature and end your run, with no question for a person. The factory sends the integrated code to review again with your map, and no round is spent."
     if [ -s "$draft.map" ]; then
       dir="$(mission_dir "$feature")"
@@ -115,7 +119,7 @@ done
 #    line, its test is in the change and passed in the run above, its
 #    file:line is inside the change. The reviewer's brief carries the map.
 mapped=""
-if [ -n "$draft" ] && [ "${FACTORY_REQUIREMENT_MAP:-1}" != 0 ]; then
+if [ -n "$draft" ] && map_on; then
   tf="$(mission_dir "$feature")/issues/$ticket.md"
   node "$here/requirement-map.mjs" --ticket "$tf" --patch "$tmp/change.patch" --map "$draft.map" \
     --ids "$(ticket_covers "$tf" | paste -sd' ' -)" --tests-out "$tmp/tests.out" --how "scripts/factory/map.sh $feature" > "$tmp/map.out" 2>&1 \

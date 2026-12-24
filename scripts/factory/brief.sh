@@ -169,10 +169,22 @@ if [[ "$text" == *"{{TICKET_DIFF}}"* ]]; then
   td+=" Fixed point for the code-review skill: $tb."
   text="${text//"{{TICKET_DIFF}}"/"$td"}"
 fi
-# B17, D210: the worker's requirement map, which self-check checked mechanically.
+# D210: the worker's requirement map, off by default (map_on). On, the worker
+# is told to write one and the reviewer reads it; off, neither brief names it.
+load_commands
+if [[ "$text" == *"{{MAP_STEP}}"* ]]; then
+  step=""
+  if map_on; then step="$(cat <<'EOT'
+Before the self-check, save your requirement map: one line per requirement of your ticket (each id under ## Covers, and each line under ## Acceptance as A1, A2, … in order), naming the test that proves it, as the test file writes its name, and the line of your change that satisfies it: `scripts/factory/map.sh __F__ <<'FACTORY_TEXT_END'`, then lines `<requirement> | <test name> | <file>:<line>`, then a line `FACTORY_TEXT_END`. The self-check fails on a requirement with no line, a test not in your change, or a line outside it or on a comment. The reviewer starts from this map. When integration already took your ticket's code and only the map failed, the self-check prints FAIL change: save the corrected map and end your run. Put the map in your report too. A map command that shows what the mission changed compares with it too.
+EOT
+)"; step="${step//__F__/$feature}"$'\n'; fi
+  text="${text//"{{MAP_STEP}}"$'\n'/"$step"}"
+fi
 if [[ "$text" == *"{{REQUIREMENT_MAP}}"* ]]; then
   mf="$(mission_dir "$feature")/maps/$ticket.tsv"; rm_text=""
-  if [ -s "$mf" ]; then
+  if ! map_on; then
+    rm_text="Check each requirement of the ticket yourself: does a committed test fail without it, or does a command you ran show it?"
+  elif [ -s "$mf" ]; then
     rm_text="The worker's requirement map (.scratch/$feature/maps/$ticket.tsv), one line per requirement: the requirement, the test that proves it, the line that satisfies it. Self-check found each test in the change and each line inside it; it did not judge them. Your first question on the Spec axis is whether each line holds: does that test prove that requirement as the ticket and its assertion state it, and is that line of the change what satisfies it? The line is in the change's code, not the test's assertions. A line whose middle field is a command (\$ …) claims the requirement is about the run, not the behaviour (lint, the suite's counts, which files changed, a copy's bytes): it holds when the requirement is of that kind and the command, which you run, shows it. A command cited for behaviour a test could show does not hold. When a line does not hold, check its requirement yourself. It is a [blocking] FAIL when the requirement is not met, or when it is about behaviour and no committed test would fail without it: say what the test misses. Otherwise the requirement is PASS on your own evidence, and the wrong line is a [non-blocking] issue that names the right test, line or command. Never fail a ticket for its map alone (D241)."$'\n'"$(grep '|' "$mf")"
   else
     rm_text="No requirement map was recorded for this ticket: check each requirement from the ticket itself."

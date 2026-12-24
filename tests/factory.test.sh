@@ -2405,6 +2405,12 @@ printf 'add 53\nmodify 53\n' > "$rm_p/src/rm/codes.txt"
 printf '# test: add passes an unknown code to the caller\ngrep -qx "add 53" src/rm/codes.txt\n' > "$rm_p/tests/rm/add.check"
 rm_sc() { (cd "$rm_p" && bash scripts/factory/self-check.sh rm) > "$work/rm-sc.log" 2>&1; }
 rm_map() { (cd "$rm_p" && bash scripts/factory/map.sh rm) > "$work/rm-map.log" 2>&1 || fail "map.sh saves the map" "$(cat "$work/rm-map.log")"; }
+rm_sc && grep -q '^SELF-CHECK: PASS (guard, lint, tests;' "$work/rm-sc.log" \
+  && ! grep -qi 'requirement map\|map\.sh' <<<"$(bash scripts/factory/brief.sh worker rm 01-codes; bash scripts/factory/brief.sh reviewer rm 01-codes)" \
+  && ! grep -q '{{' <<<"$(bash scripts/factory/brief.sh worker rm 01-codes)" \
+  && t "the requirement map is off by default: self-check passes without one and no brief names it (D210)" || fail "map off" "$(cat "$work/rm-sc.log")"
+export FACTORY_REQUIREMENT_MAP=1
+grep -q 'scripts/factory/map.sh rm ' <<<"$(bash scripts/factory/brief.sh worker rm 01-codes)" && t "FACTORY_REQUIREMENT_MAP=1 puts the map's step back in the worker's brief" || fail "map on brief"
 rm_sc && fail "self-check must refuse a change with no requirement map" "$(cat "$work/rm-sc.log")"
 grep -q '^SELF-CHECK: FAIL map' "$work/rm-sc.log" && grep -q 'VAL-CODE-001, VAL-CODE-002' "$work/rm-sc.log" \
   && t "self-check: no requirement map is a FAIL map naming the ticket's requirements" || fail "no map" "$(cat "$work/rm-sc.log")"
@@ -2493,6 +2499,7 @@ rm_sc2 || true; grep -q 'Your saved map holds' "$work/rm-sc2.log" && ! grep -q '
   && t "with a map that holds, self-check says so" || fail "no change, map holds" "$(cat "$work/rm-sc2.log")"
 git worktree remove --force "$work/rm-wt2"; git branch -q -D pi-subagents/01-codes-rm-s0-t1; rm -f "$rm_draft.map" "$rm_draft.status"
 git worktree remove --force "$work/rm-wt"; git branch -q -D pi-subagents/01-codes-rm-s0-t0
+unset FACTORY_REQUIREMENT_MAP
 git reset -q --hard "$rm0"
 
 # D91: the scripted lead runs a mission's loop with no LLM lead.
