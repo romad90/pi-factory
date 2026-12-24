@@ -673,6 +673,25 @@ grep -q '^Draft opened by the factory after 3 step(s) by a person, listed below 
   && t "the draft body counts and lists the commits a person made (ps-error-names-type)" || fail "draft body hand commits" "$(cat $a/pr.md 2>&1)"
 git reset -q --hard "$auto0"; rm -rf $a
 
+# D243: the design approves itself on the same terms as the tickets.
+a=.scratch/autod; mkdir -p $a
+printf '# Autod\n**Intent:** feature\n**Auto-approve:** yes\n\n## Validation contract\n\n### VAL-AUTO-001: one\nGiven a, then b.\n\n### VAL-AUTO-002: two\nGiven c, then d.\n' > $a/spec.md
+echo "No findings." > $a/contract-critique.md; git add $a; git commit -qm "test: a flagged feature"
+ead() { local o; o="$(bash scripts/factory/next.sh autod 2>&1)"; [ "$(head -1 <<<"$o")" = "STEP: $1" ] && t "$2" || fail "$2" "$o"; }
+ead design "a flagged feature still gets a design (D94)"
+printf '# Design: autod\n\n## Slices\n1. one end to end — VAL-AUTO-001\n' > $a/design.md
+ead approve-design "a design that leaves out a contract ID waits for a person (D243)"
+printf '2. two — VAL-AUTO-002, VAL-AUTO-009\n' >> $a/design.md
+ead approve-design "a design that names an ID the contract lacks waits for a person (D243)"
+sed -i.bak 's/, VAL-AUTO-009//' $a/design.md; rm -f $a/design.md.bak
+out="$(FACTORY_LOOK_ONLY=1 bash scripts/factory/next.sh autod 2>&1)"
+[ "$(head -1 <<<"$out")" = "STEP: approve-design" ] || fail "look approved the design" "$out"
+ead tickets "a design whose items name exactly the contract's IDs approves itself on a flagged mission (D243)"
+grep -q $'\tapprove-design\t.*names every contract ID\tdesign\tfactory (auto)\t' $a/decisions.tsv \
+  && grep -q '^\*\*Design approved:\*\* .* by factory (auto)' $a/design.md && [ -z "$(git status --porcelain -- $a)" ] \
+  && t "the auto G1b is logged by factory (auto), with why (D243)" || fail "auto design record" "$(cat $a/decisions.tsv $a/design.md)"
+git reset -q --hard "$auto0"; rm -rf $a
+
 echo "Mission: build and review"
 # B7 (deps-node-22, get-port-7 retro finding 1): a dirty main checkout broke the
 # build wave only after it started, when Pi's worktree admission refused it.

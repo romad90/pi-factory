@@ -146,7 +146,7 @@ case "$cmd" in
         /^# / && !done { print line; done = 1 }' "$design" > "$tmp"
       grep -q '^\*\*Design approved:\*\*' "$tmp" || { printf '%s\n\n' "**Design approved:** $(date +%F)${who:+ — by $who}${1:+ — $*}" | cat - "$design" > "$tmp"; }
       mv "$tmp" "$design"
-      decision_log "$feature" - approve-design "G1b: approve the program design" "approved${who:+ by $who}" design
+      decision_log "$feature" - approve-design "G1b: approve the program design" "approved${who:+ by $who}${auto_who:+${1:+: $*}}" design "$auto_who"
       bash "$here/checkpoint.sh" "$feature" >/dev/null
       echo "G1b approved: the ticket writer reads $design next."
       exit 0

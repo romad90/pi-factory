@@ -240,6 +240,11 @@ design_needed() {                      # <spec>
   i="$(verdict_field "$1" Intent)"
   [ "$i" = feature ] || [ "$i" = refactor ]
 }
+# D243: the design names exactly the contract's assertion IDs, none missing,
+# none invented: what the factory checks before it approves a design itself.
+design_covers() {                      # <design.md> <spec>
+  [ "$(grep -oE 'VAL-[A-Z0-9]+-[0-9]+' "$1" | sort -u)" = "$(contract_ids "$2" | sort -u)" ]
+}
 design_approved() {                    # <design.md>
   approved_by_human "$1" Design approve-design
 }
