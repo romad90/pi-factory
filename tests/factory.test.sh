@@ -2260,6 +2260,16 @@ grep -q 'cost \$13.00, most in contract-author (\$9.00), 3.2x the median of 3 ar
 rm -rf "$cost_root/demo"
 out="$(FACTORY_USAGE_DIRS="$work/none" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --dry-run 2>&1)"
 grep -q 'cost: no run archive for demo, so no number' <<<"$out" && t "a mission with no archived cost says so instead of a number (B18)" || fail "no archive cost" "$out"
+# D243: what the spec says breaks for callers reaches the MR, whoever wrote the body.
+cp $m/spec.md "$work/spec.bak"; cp $m/pr.md "$work/pr.bak"
+printf '\n## Breaking\n\n`Hello` needs `new`.\n\n## Notes\n\nNot for the MR.\n' >> $m/spec.md
+mr_desc() { FACTORY_USAGE_DIRS="$work/none" FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo > "$work/brk-mr.log" 2>&1 || fail "mr breaking run" "$(cat "$work/brk-mr.log")"; }
+mr_desc; grep -qxF '`Hello` needs `new`.' <<<"$(grep -A2 '^## Breaking$' "$cost_desc")" && ! grep -q 'Not for the MR' "$cost_desc" \
+  && t "mr.sh puts the spec's Breaking section in the description (D243)" || fail "breaking" "$(cat "$cost_desc")"
+printf '\n## Breaking\n\nMy own words.\n' >> $m/pr.md; mr_desc
+[ "$(grep -c '^## Breaking$' "$cost_desc")" = 1 ] && grep -qx 'My own words.' "$cost_desc" \
+  && t "a body with its own Breaking section keeps it, once (D243)" || fail "breaking twice" "$(cat "$cost_desc")"
+cp "$work/spec.bak" $m/spec.md; cp "$work/pr.bak" $m/pr.md; bash scripts/factory/checkpoint.sh demo >/dev/null
 rm "$work/bin/gh"; rm -rf "$cost_root"; mv "$work/archive.keep" "$cost_root"
 git remote remove upstream; git remote remove origin; rm -f $m/pr.md $m/mr.url
 

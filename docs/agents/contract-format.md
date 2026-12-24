@@ -38,6 +38,13 @@ In every mission, a test that was there before the mission is a reference too (D
 
 Name exact files: a folder or a glob unlocks nothing. Without the section, no existing test may change. Adding a file later is a contract amendment.
 
+A mission that breaks something for its callers says it in a section of its own. No assertion covers it; `mr.sh` copies it into the MR's description (D243):
+
+```markdown
+## Breaking
+`Client` is now a class: calling it without `new` throws a `TypeError`.
+```
+
 A refactor's assertions are `Kind: code`: the structure it must reach, and each `AGENTS.md` rule it brings the code under, citing it with `- **Source:** AGENTS.md, <section>`. One `CROSS` assertion states that the frozen tests pass unchanged. A refactor writes no new behavior assertion: new behavior is a feature mission.
 
 ```markdown
