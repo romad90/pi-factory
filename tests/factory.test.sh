@@ -673,6 +673,25 @@ grep -q '^Draft opened by the factory after 3 step(s) by a person, listed below 
   && t "the draft body counts and lists the commits a person made (ps-error-names-type)" || fail "draft body hand commits" "$(cat $a/pr.md 2>&1)"
 git reset -q --hard "$auto0"; rm -rf $a
 
+# D243: the design approves itself on the same terms as the tickets.
+a=.scratch/autod; mkdir -p $a
+printf '# Autod\n**Intent:** feature\n**Auto-approve:** yes\n\n## Validation contract\n\n### VAL-AUTO-001: one\nGiven a, then b.\n\n### VAL-AUTO-002: two\nGiven c, then d.\n' > $a/spec.md
+echo "No findings." > $a/contract-critique.md; git add $a; git commit -qm "test: a flagged feature"
+ead() { local o; o="$(bash scripts/factory/next.sh autod 2>&1)"; [ "$(head -1 <<<"$o")" = "STEP: $1" ] && t "$2" || fail "$2" "$o"; }
+ead design "a flagged feature still gets a design (D94)"
+printf '# Design: autod\n\n## Slices\n1. one end to end — VAL-AUTO-001\n' > $a/design.md
+ead approve-design "a design that leaves out a contract ID waits for a person (D243)"
+printf '2. two — VAL-AUTO-002, VAL-AUTO-009\n' >> $a/design.md
+ead approve-design "a design that names an ID the contract lacks waits for a person (D243)"
+sed -i.bak 's/, VAL-AUTO-009//' $a/design.md; rm -f $a/design.md.bak
+out="$(FACTORY_LOOK_ONLY=1 bash scripts/factory/next.sh autod 2>&1)"
+[ "$(head -1 <<<"$out")" = "STEP: approve-design" ] || fail "look approved the design" "$out"
+ead tickets "a design whose items name exactly the contract's IDs approves itself on a flagged mission (D243)"
+grep -q $'\tapprove-design\t.*names every contract ID\tdesign\tfactory (auto)\t' $a/decisions.tsv \
+  && grep -q '^\*\*Design approved:\*\* .* by factory (auto)' $a/design.md && [ -z "$(git status --porcelain -- $a)" ] \
+  && t "the auto G1b is logged by factory (auto), with why (D243)" || fail "auto design record" "$(cat $a/decisions.tsv $a/design.md)"
+git reset -q --hard "$auto0"; rm -rf $a
+
 echo "Mission: build and review"
 # B7 (deps-node-22, get-port-7 retro finding 1): a dirty main checkout broke the
 # build wave only after it started, when Pi's worktree admission refused it.
@@ -2241,6 +2260,16 @@ grep -q 'cost \$13.00, most in contract-author (\$9.00), 3.2x the median of 3 ar
 rm -rf "$cost_root/demo"
 out="$(FACTORY_USAGE_DIRS="$work/none" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --dry-run 2>&1)"
 grep -q 'cost: no run archive for demo, so no number' <<<"$out" && t "a mission with no archived cost says so instead of a number (B18)" || fail "no archive cost" "$out"
+# D243: what the spec says breaks for callers reaches the MR, whoever wrote the body.
+cp $m/spec.md "$work/spec.bak"; cp $m/pr.md "$work/pr.bak"
+printf '\n## Breaking\n\n`Hello` needs `new`.\n\n## Notes\n\nNot for the MR.\n' >> $m/spec.md
+mr_desc() { FACTORY_USAGE_DIRS="$work/none" FACTORY_SCORE_SAMPLE=0 PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo > "$work/brk-mr.log" 2>&1 || fail "mr breaking run" "$(cat "$work/brk-mr.log")"; }
+mr_desc; grep -qxF '`Hello` needs `new`.' <<<"$(grep -A2 '^## Breaking$' "$cost_desc")" && ! grep -q 'Not for the MR' "$cost_desc" \
+  && t "mr.sh puts the spec's Breaking section in the description (D243)" || fail "breaking" "$(cat "$cost_desc")"
+printf '\n## Breaking\n\nMy own words.\n' >> $m/pr.md; mr_desc
+[ "$(grep -c '^## Breaking$' "$cost_desc")" = 1 ] && grep -qx 'My own words.' "$cost_desc" \
+  && t "a body with its own Breaking section keeps it, once (D243)" || fail "breaking twice" "$(cat "$cost_desc")"
+cp "$work/spec.bak" $m/spec.md; cp "$work/pr.bak" $m/pr.md; bash scripts/factory/checkpoint.sh demo >/dev/null
 rm "$work/bin/gh"; rm -rf "$cost_root"; mv "$work/archive.keep" "$cost_root"
 git remote remove upstream; git remote remove origin; rm -f $m/pr.md $m/mr.url
 
@@ -2263,6 +2292,7 @@ tob_int() { git reset -q --hard "$tobbase"; bash scripts/factory/integrate.sh "t
 tob_patch adds 2 2; tob_patch pins 1; tob_patch wrong 3
 tob_int feature adds && grep -q 'test on base: as expected (fails before the change)' "$work/tob.log" \
   && t "feature: a new test that fails on the code before the change integrates (D96)" || fail "tob feature ok" "$(cat "$work/tob.log")"
+[ "$(git log --grep='^Factory-Script: integrate$' -1 --format=%s)" = "feat(tob-feature): 01-a" ] || fail "feature commit type" "$(git log -3 --format=%s)"
 if tob_int feature pins; then fail "feature: a test passing before the change must be refused" "$(cat "$work/tob.log")"; fi
 [ "$(bash -c '. scripts/factory/lib.sh; verdict_field .scratch/tob-feature/verdicts/01-a-code.md Brief')" = test-on-base ] \
   && grep -q "pass on the code before the change (feature mission): they don't test the ticket" .scratch/tob-feature/verdicts/01-a-code.md \
@@ -2270,6 +2300,8 @@ if tob_int feature pins; then fail "feature: a test passing before the change mu
 if tob_int bugfix pins; then fail "bugfix: a test passing before the fix must be refused" "$(cat "$work/tob.log")"; fi
 t "bugfix: the same rule (the test must reproduce the bug first)"
 tob_int maintenance pins && grep -q "passes on today's code" "$work/tob.log" || fail "tob maintenance ok" "$(cat "$work/tob.log")"
+[ "$(git log --grep='^Factory-Script: integrate$' -1 --format=%s)" = "test(tob-maintenance): 01-a" ] \
+  && t "a ticket's commit takes its type from the mission's intent, as the MR's title does (D243)" || fail "commit type" "$(git log -3 --format=%s)"
 if tob_int maintenance wrong; then fail "maintenance: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 grep -q "fail on today's code (maintenance mission): a characterization test must describe current behavior" .scratch/tob-maintenance/verdicts/01-a-code.md \
   && t "maintenance: a characterization test must pass on today's code" || fail "tob maintenance refuse" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"
@@ -3142,7 +3174,14 @@ out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-side)"
 [ "$(git branch --show-current)" = side-work ] && ! git show-ref -q --verify refs/heads/mission/branchy-side \
   && t "a mission started on a branch a person chose stays there" || fail "mission on chosen branch" "$out"
 git switch -q "$mb_base"
+mb_spec branchy-byhand; printf '\n## Validation contract\n\n### VAL-X-001: x\n' >> .scratch/branchy-byhand/spec.md
+out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-byhand)"
+[ "$(git branch --show-current)" = mission/branchy-byhand ] \
+  && t "a spec whose contract a person wrote gets its own branch too: the factory hasn't run it yet (D243)" || fail "hand-written contract stays on the target" "$out"
+git switch -q "$mb_base"; git branch -qD mission/branchy-byhand 2>/dev/null || true
+git config --remove-section branch.mission/branchy-byhand 2>/dev/null || true; rm -rf .scratch/branchy-byhand
 mb_spec branchy-started; printf '\n## Validation contract\n\n### VAL-X-001: x\n' >> .scratch/branchy-started/spec.md
+echo "No findings." > .scratch/branchy-started/contract-critique.md
 git add .scratch/branchy-started && git commit -qm "test: a mission already under way"
 out="$(FACTORY_MR_TARGET="$mb_base" mb_next branchy-started)"
 [ "$(git branch --show-current)" = "$mb_base" ] && ! git show-ref -q --verify refs/heads/mission/branchy-started \

@@ -240,6 +240,11 @@ design_needed() {                      # <spec>
   i="$(verdict_field "$1" Intent)"
   [ "$i" = feature ] || [ "$i" = refactor ]
 }
+# D243: the design names exactly the contract's assertion IDs, none missing,
+# none invented: what the factory checks before it approves a design itself.
+design_covers() {                      # <design.md> <spec>
+  [ "$(grep -oE 'VAL-[A-Z0-9]+-[0-9]+' "$1" | sort -u)" = "$(contract_ids "$2" | sort -u)" ]
+}
 design_approved() {                    # <design.md>
   approved_by_human "$1" Design approve-design
 }
@@ -846,9 +851,11 @@ mr_target() {
 # already under way where it is (moving it would split its state).
 # FACTORY_MISSION_BRANCHES=0 turns it off. Says what it did on stderr; prints
 # why and returns 1 when it can't.
-mission_started() {                          # <feature> <spec>
+# Under way means a commit holds more than its spec. A contract in the spec is
+# no sign: a person can write one before the first run, and the mission then
+# ran on the branch its MR goes into (D243).
+mission_started() {                          # <feature>
   local dir; dir="$(mission_dir "$1")"
-  grep -q '^## Validation contract' "$2" 2>/dev/null && return 0
   [ -n "$(git log -1 --format=%h -- "$dir" ":(exclude)$dir/spec.md" 2>/dev/null)" ]
 }
 mission_switch() {                           # <feature> <spec>
@@ -858,7 +865,7 @@ mission_switch() {                           # <feature> <spec>
   job="$(spec_job "$spec" || true)"
   if [ -n "$job" ]; then
     [ "$cur" != "$(job_branch "$job" "$feature")" ] || return 0
-    mission_started "$feature" "$spec" && return 0
+    mission_started "$feature" && return 0
     job_switch "$job" "$feature"; return
   fi
   want="mission/$feature"
@@ -873,7 +880,7 @@ mission_switch() {                           # <feature> <spec>
     git switch -q "$want" 2>/dev/null || { echo "can't switch to $want (git switch $want shows why)"; return 1; }
     echo "factory: mission $feature continues on its branch $want" >&2; return 0
   fi
-  mission_started "$feature" "$spec" && return 0
+  mission_started "$feature" && return 0
   git switch -q -c "$want" 2>/dev/null || { echo "can't create $want here (git switch -c $want shows why)"; return 1; }
   git config "branch.$want.factory-base" "$cur"
   echo "factory: mission $feature on its own branch $want (from $cur)" >&2
@@ -1122,7 +1129,14 @@ critique_current() {        # critique_current <mission dir> <critique>
   [ -z "$last" ] || [ "$2" -nt "$last" ]
 }
 
-# D141: the factory approves G1 and the tickets itself when they are clean.
+# The type of a mission's commits and of its MR's title, from its intent.
+commit_type() {             # commit_type <spec> <when the intent has none>
+  case "$(verdict_field "$1" Intent)" in
+    feature) echo feat ;; bugfix) echo fix ;; refactor) echo refactor ;; maintenance) echo "test" ;; *) echo "$2" ;;
+  esac
+}
+
+# D141: the factory approves G1, the design (D243) and the tickets itself when they are clean.
 # FACTORY_AUTO_APPROVE in .factory/commands.env (else the environment): off,
 # on, or flag (the default): only a mission whose spec says
 # **Auto-approve:** yes, the line a trigger writes (or a person, as a flag).

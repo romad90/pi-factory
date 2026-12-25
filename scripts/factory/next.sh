@@ -289,6 +289,10 @@ if design_needed "$spec"; then
   design="$dir/design.md"
   [ -f "$design" ] || step design "scripts/factory/workflow.sh design $feature (designer, fresh: call stacks, files, types and slices, per docs/agents/design-format.md)"
   if ! design_approved "$design"; then
+    if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && design_covers "$design" "$spec"; then
+      FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" design "it names every contract ID" >/dev/null
+      exec bash "$0" "$feature"
+    fi
     who="$(verdict_field "$spec" Reviewer)"; hint=""
     approval_unrecorded "$design" Design approve-design && hint=" $UNRECORDED"
     step approve-design "G1b, human${who:+ (and $who, who will review the MR)}: read $design, then /factory-approve $feature design. To change it, edit it or delete it and run next.sh (the designer writes it again).$hint"

@@ -19,6 +19,7 @@
 #
 # Reviewer: $FACTORY_MR_REVIEWER, else the spec's **Reviewer:** line (a GitLab
 #         username): the person who approved the contract and design (D95).
+# Breaking: the spec's "## Breaking" section, added when the body has none (D243).
 # How the MR is created, first that works:
 #   0. origin on github.com: gh, if installed and logged in (gh pr create
 #      --repo <origin's owner/name> --body-file, never another remote's
@@ -43,7 +44,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 warn() { printf 'factory: %s\n' "$*" >&2; }
 
-case "${1:-}" in ""|-h|--help|help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
+case "${1:-}" in ""|-h|--help|help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
 feature="${1}"; shift
 draft=""; dry=""; local_why=""
 while [ $# -gt 0 ]; do
@@ -132,15 +133,18 @@ title="$(sed -n 's/^# \{1,\}//p' "$body_file" | head -1)"
 # subject (mission 6's MR was about to be called after a one-line fix).
 if [ -z "$title" ] && [ -f "$dir/spec.md" ]; then
   h="$(sed -n 's/^# \{1,\}//p' "$dir/spec.md" | head -1 | sed -E 's/^([Ss]pec|[Mm]ission)[[:space:]]*(:|—|–|-)[[:space:]]*//')"
-  case "$(verdict_field "$dir/spec.md" Intent)" in
-    feature) ty=feat ;; bugfix) ty=fix ;; refactor) ty=refactor ;; maintenance) ty="test" ;; *) ty=chore ;;
-  esac
-  [ -z "$h" ] || title="$ty($feature): $h"
+  [ -z "$h" ] || title="$(commit_type "$dir/spec.md" chore)($feature): $h"
 fi
 [ -n "$title" ] || title="$(git log -1 --format=%s)"
 case "$title" in *'[skip ci]'*|*'[ci skip]'*) die "the title would skip CI: $title" ;; esac
 desc="$(mktemp)"; trap 'rm -f "$desc"' EXIT
 awk 'done || !/^# /{print; next} {done=1}' "$body_file" | sed '/./,$!d' > "$desc"
+# D243: what the spec says breaks for callers. No gate can check it (a reviewer
+# judges a commit, not the MR's text), so the script carries it.
+if [ -f "$dir/spec.md" ] && ! grep -qi '^## Breaking' "$desc"; then
+  brk="$(awk '/^## / { on = ($0 ~ /^## Breaking[[:space:]]*$/) } on' "$dir/spec.md")"
+  [ -z "$brk" ] || printf '\n%s\n' "$brk" >> "$desc"
+fi
 # GitHub: the PR body says so where GitLab would set it (eslint-10 printed GitLab steps on GitHub).
 github="$(github_repo)"
 [ -n "$github" ] || [ -z "$draft" ] || title="Draft: $title"

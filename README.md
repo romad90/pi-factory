@@ -159,7 +159,7 @@ flowchart TD
 
 You type `/factory <mission>` once. The lead loops on `scripts/factory/next.sh`, which prints a `STEP:` code. Machine steps run on their own, and human steps stop the loop and notify you. A ticket that fails three rounds escalates to you; the cause is usually a wrong contract or a ticket that is too big.
 
-**Hands off until the draft PR (D140–D142).** The contract author applies the critic's blocking findings itself, for up to 2 critic rounds. With auto-approval on (`FACTORY_AUTO_APPROVE=on` in `.factory/commands.env`, or `flag` and the spec line `**Auto-approve:** yes`), G1 approves itself when the critic's last round has nothing blocking or its rounds are used, ticket approval approves itself when the tickets' Covers equal the contract IDs, and `mr.sh` opens a draft PR. Each of these is a `decisions.tsv` row by `factory (auto)`. A ticket's question waits while other tickets can still run; you are asked only when nothing else can. The merge stays yours.
+**Hands off until the draft PR (D140–D142).** The contract author applies the critic's blocking findings itself, for up to 2 critic rounds. With auto-approval on (`FACTORY_AUTO_APPROVE=on` in `.factory/commands.env`, or `flag` and the spec line `**Auto-approve:** yes`), G1 approves itself when the critic's last round has nothing blocking or its rounds are used, the design when it names exactly the contract IDs, ticket approval approves itself when the tickets' Covers equal the contract IDs, and `mr.sh` opens a draft PR. Each of these is a `decisions.tsv` row by `factory (auto)`. A ticket's question waits while other tickets can still run; you are asked only when nothing else can. The merge stays yours.
 
 ## The roles
 

@@ -16,7 +16,7 @@ Read first: the mission's `spec.md`, `GLOSSARY.md`, `docs/agents/contract-format
 3. Walk the domain checklist. For each item, write an assertion or add it under `### Not covered` with the reason.
 4. Size the contract to the feature. A small feature usually needs 2 to 5 assertions.
 5. Write every `Then` as what an outside observer sees, in GLOSSARY.md terms.
-6. Present the assertions as a numbered list and stop. The next step is `/contract-critic` in a fresh session. The human adds the approval marker at G1.
+6. Present the assertions as a numbered list and stop. The factory runs the critic next, in a fresh session on another model: `scripts/factory/run.sh <mission>` or `/factory <mission>`. Never ask the person to run it. The approval marker is added at G1.
 
 ## Amend
 

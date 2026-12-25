@@ -145,7 +145,7 @@ check_lint() {                # D62: only errors new against the baseline fail
 echo "Integrating $ticket on $(git rev-parse --short HEAD)"
 if check_lint && run_check tests "$FACTORY_TEST_CMD" \
    && run_check extra "$FACTORY_EXTRA_CMD"; then
-  type="feat"; [[ "$ticket" == *-fix-* ]] && type="fix"
+  type="$(commit_type "$dir/spec.md" feat)"; [[ "$ticket" == *-fix-* ]] && type="fix"
   git commit -q --author="$FACTORY_AUTHOR" -m "${FACTORY_COMMIT_TYPE:-$type}($feature): $ticket" \
     -m "Integrated by the factory after lint and tests passed." -m "Factory-Script: integrate
 Factory-Run: $run" -- . ":(exclude)${FACTORY_DIR}"
