@@ -58,7 +58,7 @@ const BASH_RULES = [
   ["secrets", /(^|[\s"'=:])\/(var\/)?run\/secrets(\/|\s|$)/, "reading secrets mounted into a container (Kubernetes service account token)"],
   ["secrets", /\.pi\/agent\b|(~|\$HOME|\$\{HOME\})\/\.pi(\/|\s|$)|\$\{?PI_CODING_AGENT_DIR\b|\bagent\/(models|auth)\.json\b/, "reaching Pi's agent folder (its auth.json and models.json hold the provider keys)"],
   ["secrets", /(^|[;&|(]\s*)(printenv|env)\s*($|[;&|>)])|\/environ\b|\bproc\/(\d+|self|thread-self)\/|\bsecurity\s+find-(generic|internet)-password\b/, "dumping environment or keychain secrets"],
-  ["secrets", new RegExp(`${CMDPOS}(?:\\S*\\/)?ps\\b[^;&|)]*\\s(?:[a-zA-Z]*e[a-zA-Z]*|-[a-zA-Z]*E[a-zA-Z]*)(?=\\s|$|[;&|)])`), "ps with environments (e, -E): other processes' secrets"],
+  ["secrets", new RegExp(`${CMDPOS}(?:\\S*\\/)?ps(?=\\s)[^;&|)]*\\s(?:[a-zA-Z]*e[a-zA-Z]*|-[a-zA-Z]*E[a-zA-Z]*)(?=\\s|$|[;&|)])`), "ps with environments (e, -E): other processes' secrets"],
   ["secrets", /\b(cat|less|more|head|tail|source|\.)(\s[^|;&]*)?[\s/]\.env(\.(?!example\b|sample\b|template\b|factory\b)[a-z]+)?(\s|$)/, "reading a .env file"],
   // Publishing and merging
   ["publish", /\b(npm|pnpm|yarn)\s+publish\b|\btwine\s+upload\b|\bcargo\s+publish\b|\bgem\s+push\b/, "publishing a package"],
