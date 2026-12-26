@@ -9,7 +9,7 @@
 //   timeline gives it (missions[].timeline[].dir).
 import { readFileSync, existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { parseRecord } from "./redact.mjs";
+import { GUARD_REFUSED, parseRecord } from "./redact.mjs";
 import { pathToFileURL } from "node:url";
 import { check } from "./guard-rules.mjs";
 import { cacheShare } from "./cache.mjs";
@@ -21,7 +21,7 @@ const read = (f) => { try { return readFileSync(f, "utf8"); } catch { return nul
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => (x && (x.text || x.content)) || "").join("") : "");
 const cut = (s, n = MAX_TEXT) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + "…" : s; };
 const when = (r, m) => { const t = r.timestamp ?? r.ts ?? m.timestamp; if (t === undefined) return ""; const d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t); return isNaN(d) ? "" : d.toISOString(); };
-const ERROR_TEXT = /^\s*(error\b|Error:|fatal:)|exited with code [1-9]|exit code [1-9]|blocked by the factory guard/i;
+const ERROR_TEXT = /^\s*(error\b|Error:|fatal:)|exited with code [1-9]|exit code [1-9]|(?:blocked|\[REDACTED\]) by the factory guard/i;
 
 // The guard's refusal, judged again by today's rules. guard.log keeps the
 // input cut at 300 characters (F10): a cut input can't be replayed faithfully.
@@ -53,7 +53,7 @@ export function events(transcript) {
       const text = r.text !== undefined ? String(r.text) : textOf(m.content);
       const error = !!(r.isError || m.isError || ERROR_TEXT.test(text.slice(0, 400)));
       const e = byId.get(r.toolCallId || m.toolCallId);
-      const refused = /blocked by the factory guard/i.test(text);
+      const refused = GUARD_REFUSED.test(text);
       if (e) { e.error = error; e.result = cut(text, 400); if (refused) e.kind = "refused"; }
       else out.push({ at: when(r, m), kind: refused ? "refused" : "result", tool: r.toolName || m.toolName || "", text: cut(text), error, result: "" });
     } else if (role === "assistant") {

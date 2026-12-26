@@ -41,6 +41,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { check } from "./guard-rules.mjs";
+import { GUARD_REFUSED } from "./redact.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ls0 = (d) => { try { return readdirSync(d); } catch { return []; } };
@@ -238,7 +239,7 @@ export function foreignWords(lesson, deny = []) {
 }
 
 // --- export ----------------------------------------------------------------------------
-const REFUSED = /blocked by the factory guard/;
+const REFUSED = GUARD_REFUSED;
 const CAUSE_CLASSES = new Set(["factory_bug", "factory_gap", "ticket_shape", "contract_shape", "model_weakness", "genuine_decision", "lead_deviation", "environment", "flake"]);
 const sh = (cmd, args, cwd) => { try { return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
 const ls = (d) => (existsSync(d) ? readdirSync(d) : []);

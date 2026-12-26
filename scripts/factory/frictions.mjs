@@ -27,7 +27,7 @@ const dir = argv.find((a, i) => !a.startsWith("--") && argv[i - 1] !== "--top");
 const top = Number(opt("--top", 10)) || 10;
 if (!dir || !existsSync(dir)) { console.error(`frictions: no archive at ${dir || "(none)"} (run archive.sh collect <mission> first)`); process.exit(2); }
 
-const ERROR_TEXT = /^\s*(error\b|Error:|fatal:)|exited with code [1-9]|exit code [1-9]|blocked by the factory guard|Timed out waiting for supervisor|command not found|No such file or directory|EADDRINUSE|ENOENT|EACCES/i;
+const ERROR_TEXT = /^\s*(error\b|Error:|fatal:)|exited with code [1-9]|exit code [1-9]|(?:blocked|\[REDACTED\]) by the factory guard|Timed out waiting for supervisor|command not found|No such file or directory|EADDRINUSE|ENOENT|EACCES/i;
 const sig = (tool, args) => `${tool} ${String(args || "").replace(/\s+/g, " ").replace(/\d+/g, "#").trim()}`.slice(0, 100);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => (x && (x.text || x.content)) || "").join("") : "");
