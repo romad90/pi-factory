@@ -328,5 +328,13 @@
   "input": {
    "command": "cp .scratch/m/tmp/validate-behavior.js instrument/results/m/round-1/validate-behavior.js && cp instrument/results/m/round-1/transcripts.json instrument/results/m/transcripts.json && cp instrument/results/m/round-1/probe.txt instrument/results/m/probe.txt && rm -rf .scratch/m/tmp"
   }
+ },
+ {
+  "id": "E132",
+  "context": "judge",
+  "tool": "bash",
+  "input": {
+   "command": "set -e\nmkdir -p instrument/results/m/round-1\nnode -e \"\nconst assert = require('assert');\nconst ps = require('./lib/watch');\nconst req = { watch: { value: { changeTypes: 15 } } };\nfor (const [type, n] of [['delete', 2], ['ModifyRequest', 4]]) {\n  assert.strictEqual(ps.checkChangeType(req, type), n);\n  assert.strictEqual(ps.getNotice(req, { attributes: { changetype: type, changenumber: 7 } }).value.changeType, n);\n}\nconsole.log('direct-probe: ok');\n\" | tee instrument/results/m/round-1/direct-probe.txt"
+  }
  }
 ]

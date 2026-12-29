@@ -117,3 +117,43 @@ test("a run carries only the commit that names it; without a name it is unknown,
   assert.equal(runResult({ agent: "factory-reviewer", outcome: { integrated: last } }), "");
   assert.equal(runResult({ agent: "factory-reviewer", outcome: { result: "PASS", integrated: last } }), "PASS");
 });
+
+// node-ldapjs-style validator run, archive …_factory-validator (paths anonymized,
+// learning loop 2026-12-26): the guard's reason "…other processes' secrets:
+// blocked by the factory guard" was archived as "secrets: [REDACTED] by the
+// factory guard", because "secrets: blocked" reads as a name and its value. The
+// extractor looks for "blocked by the factory guard", so three refusals in the
+// archive never reached the learning loop or its replay.
+import { check as guardCheck } from "../scripts/factory/guard-rules.mjs";
+test("a guard refusal survives redaction: its words reach the archive whole", () => {
+  for (const command of ["ps e", "env | grep -i factory", "printenv", "cat ~/.ssh/id_rsa", "git credential fill", "cat .env"]) {
+    const r = guardCheck({ tool: "bash", input: { command }, cwd: process.cwd() });
+    assert.ok(r, `should block: ${command}`);
+    assert.equal(redact(r.reason), r.reason, `redaction changed the refusal of ${command}`);
+  }
+  // The rule that kept the refusal does not keep a real secret.
+  assert.equal(redact("secret: blocked42"), "secret: [REDACTED]");
+});
+
+test("a refusal archived before the fix is still read as a refusal by the learning loop", () => {
+  const p = mkdtempSync(join(tmpdir(), "learn-redacted-"));
+  const run = join(p, ".git", "pi-factory", "archive", "m1", "aa11_factory-validator");
+  mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, "transcript.jsonl"), [
+    JSON.stringify({ recordType: "tool_start", timestamp: "2026-12-24T10:15:34.010Z", toolCallId: "c1", toolName: "bash", argsPayload: JSON.stringify({ command: "env | grep -i factory" }) }),
+    JSON.stringify({ recordType: "message", timestamp: "2026-12-24T10:15:34.057Z", role: "toolResult", toolCallId: "c1", isError: true,
+      message: { role: "toolResult", toolCallId: "c1", isError: true, content: [{ type: "text", text: "dumping environment or keychain secrets: [REDACTED] by the factory guard. If this is really needed, stop and ask the human." }] } }),
+    JSON.stringify({ recordType: "tool_start", timestamp: "2026-12-24T10:15:35.010Z", toolCallId: "c2", toolName: "bash",
+      argsPayload: JSON.stringify({ command: "mkdir -p instrument/results/m/round-1\nnode -e \"const ps = require('./lib/watch'); assert.strictEqual(ps.checkChangeType(req, type), 2)\" | tee instrument/results/m/round-1/probe.txt" }) }),
+    JSON.stringify({ recordType: "message", timestamp: "2026-12-24T10:15:35.057Z", role: "toolResult", toolCallId: "c2", isError: true,
+      message: { role: "toolResult", toolCallId: "c2", isError: true, content: [{ type: "text", text: "ps with environments (e, -E): other processes' secrets: [REDACTED] by the factory guard. If this is really needed, stop and ask the human." }] } }),
+  ].join("\n") + "\n");
+  const out = join(p, "out");
+  const ev = execFileSync(process.execPath, [new URL("../scripts/factory/learn-records.mjs", import.meta.url).pathname, "events", p, out], { encoding: "utf8" });
+  assert.match(ev, /2 guard refusals/);
+  const rp = execFileSync(process.execPath, [new URL("../scripts/factory/learn-records.mjs", import.meta.url).pathname, "replay", out], { encoding: "utf8" });
+  // The validator's write to instrument/results replays where it ran: the
+  // project root, which has the instrument (a worker's worktree has none).
+  assert.match(rp, /replay: 1 of 2 recorded refusals now pass; 1 still refused/);
+  assert.match(rp, /still refused \(secrets\).*env \| grep/);
+});

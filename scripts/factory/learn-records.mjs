@@ -20,13 +20,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { check } from "./guard-rules.mjs";
-import { parseRecord } from "./redact.mjs";
+import { GUARD_REFUSED, parseRecord } from "./redact.mjs";
 
 const ls = (d) => (existsSync(d) ? readdirSync(d) : []);
 const records = (f) => readFileSync(f, "utf8").split("\n").filter(Boolean)
   .map(parseRecord).filter(Boolean);
 const text = (c) => (Array.isArray(c) ? c.map((x) => x?.text ?? "").join(" ") : String(c ?? ""));
-const REFUSED = /blocked by the factory guard/;
+const REFUSED = GUARD_REFUSED;
 
 function calls(project) {
   const pf = join(project, ".git", "pi-factory");
@@ -110,6 +110,7 @@ if (cmd === "events") {
   const all = JSON.parse(readFileSync(join(a, "calls.json"), "utf8")).filter((x) => REFUSED.test(x.result ?? ""));
   // The contexts calls ran in: a project root, and a worker's worktree.
   const project = mkdtempSync(join(tmpdir(), "replay-project-")); mkdirSync(join(project, ".git")); mkdirSync(join(project, ".factory"));
+  mkdirSync(join(project, "instrument"));   // a project root has it; a worktree with none is a worker's (D21)
   const gitdir = mkdtempSync(join(tmpdir(), "replay-gitdir-"));
   writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/pi-subagents/00-replay-0-s0-t0\n");
   const worker = mkdtempSync(join(tmpdir(), "replay-worker-")); writeFileSync(join(worker, ".git"), `gitdir: ${gitdir}\n`);

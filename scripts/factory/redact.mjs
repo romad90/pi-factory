@@ -35,7 +35,8 @@ const URL_CRED = /\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@"'\\]+):[^@\s/"'\\]+@/gi;
 // name = value, name: value, "name": "value", \"name\": \"value\".
 // The name contains a telling word; the value is what follows, quoted or not.
 // A value starting with $, < or { is a reference or placeholder, not a secret.
-const ASSIGN = /\b([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_?key|apikey)[A-Za-z0-9_]*)((?:\\*["'])?\s*[:=]\s*(?:\\*["'])?)(?![$<{\s]|\[REDACTED\])([^\s"'\\,;}&)]+)/gi;
+// Nor is the guard's own word: "…secrets: blocked by the factory guard" (D244).
+const ASSIGN = /\b([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_?key|apikey)[A-Za-z0-9_]*)((?:\\*["'])?\s*[:=]\s*(?:\\*["'])?)(?![$<{\s]|\[REDACTED\]|blocked by the factory guard)([^\s"'\\,;}&)]+)/gi;
 
 export function redact(text) {
   if (typeof text !== "string" || !text) return text;
@@ -46,6 +47,11 @@ export function redact(text) {
     .replace(ASSIGN, (m, name, sep, value) => (value === REDACTED || COUNT.test(name) && /^\d+(\.\d+)?$/.test(value) ? m : `${name}${sep}${REDACTED}`));
 }
 const COUNT = /tokens$/i;
+
+// A tool result the guard refused. Before D244 the redaction took "blocked"
+// after a reason ending in "secrets" for a secret, so an archived refusal may
+// read "…secrets: [REDACTED] by the factory guard".
+export const GUARD_REFUSED = /(?:blocked|\[REDACTED\]) by the factory guard/;
 
 // One transcript or log line as JSON, or null. A line archived before D150 may
 // hold a bare [REDACTED] where a number was ("totalTokens":[REDACTED]): it
