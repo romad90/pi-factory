@@ -89,6 +89,10 @@ if [ -z "$body_file" ] && [ -n "$draft" ] && [ -f "$dir/spec.md" ]; then
   if [ "$n" -gt 0 ]; then steps="after $n step(s) by a person, listed below"; else steps="with no person's step"; fi
   { printf 'Draft opened by the factory %s (D141): every gate passed, and each approval the factory gave itself is in `%s/decisions.tsv` as `factory (auto)`. A person writes the description with /pr (then `scripts/factory/mr.sh %s` updates this PR) and decides the merge.\n\n## Validation contract\n\n' "$steps" "$dir" "$feature"
     sed -n 's/^### \(VAL-[A-Z0-9]*-[0-9]*\): */- \1: /p' "$dir/spec.md"
+    # D245: the level at the end, with the files the mission changed.
+    shopt -s nullglob; said=("$dir"/design.md "$dir"/issues/*.md); shopt -u nullglob
+    criticality "$dir/spec.md" ${said[@]+"${said[@]}"} <(git diff --relative --name-only "$(mission_base "$feature")" HEAD -- . ":(exclude)${FACTORY_DIR}" | sed 's/.*/`&`/') \
+      | awk -F'\t' '{ printf "\nCriticality: %s (%s).\n", $1, $2 }'
     if grep -q $'\tfactory (auto)\t' "$dir/decisions.tsv" 2>/dev/null; then
       printf '\n## Approved by the factory\n\n'
       awk -F'\t' 'NR > 1 && $7 == "factory (auto)" { printf "- %s %s: %s\n", $1, $3, $5 }' "$dir/decisions.tsv"

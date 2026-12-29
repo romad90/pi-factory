@@ -692,6 +692,53 @@ grep -q $'\tapprove-design\t.*names every contract ID\tdesign\tfactory (auto)\t'
   && t "the auto G1b is logged by factory (auto), with why (D243)" || fail "auto design record" "$(cat $a/decisions.tsv $a/design.md)"
 git reset -q --hard "$auto0"; rm -rf $a
 
+# D245: what a flagged mission still asks depends on how critical it is.
+a=.scratch/crit
+crit_spec() {  # <intent> <lines before the contract>
+  git reset -q --hard "$auto0"; rm -rf $a; mkdir -p $a/issues
+  printf '# Crit\n**Intent:** %s\n**Auto-approve:** yes\n**Design:** no\n%b\n\n## Validation contract\n\n### VAL-AUTO-001: one\nGiven a, then b.\n' "$1" "$2" > $a/spec.md
+  echo "No findings." > $a/contract-critique.md; git add $a; git commit -qm "test: a mission to weigh"
+}
+ec() { local o; o="$(bash scripts/factory/next.sh crit 2>&1)"; [ "$(head -1 <<<"$o")" = "STEP: $1" ] && grep -q -- "$3" <<<"$o" && t "$2" || fail "$2" "$o"; }
+used_rounds() { mkdir -p $a/workflows; touch -t 202601010000 $a/workflows/20260101-000{1,2}00-contract.js; printf -- '- [blocking] VAL-AUTO-001: a hole.\n' > $a/contract-critique.md; }
+crit_spec bugfix ''; used_rounds
+ec tickets "a low mission goes on with a blocking finding left once the critic's rounds are used (D140, D245)" ''
+crit_spec feature ''; used_rounds
+ec approve "a feature with a blocking finding left waits for a person (D245)" 'normal'
+crit_spec feature '**Criticality:** low'; used_rounds
+ec tickets "a person's **Criticality:** low in the spec they gave lowers it (D245)" ''
+crit_spec feature ''; used_rounds; perl -pi -e 's/^(\*\*Intent.*)/$1\n**Criticality:** low/' $a/spec.md; touch $a/contract-critique.md
+ec approve "a low written after the mission started lowers nothing (D245)" 'normal'
+crit_spec bugfix ''; perl -pi -e 's/^(\*\*Intent.*)/$1\n**Criticality:** high/' $a/spec.md; touch $a/contract-critique.md
+ec approve "an agent can raise the level: high waits for a person on a clean critique (D245)" 'the spec says high'
+crit_spec bugfix '**Criticality:** high'; perl -ni -e 'print unless /Criticality/' $a/spec.md; touch $a/contract-critique.md
+ec approve "taking a person's high out of the spec lowers nothing (D245)" 'the spec says high'
+crit_spec feature '\n## Breaking\nCalling it without new throws.'
+ec tickets "a break the person wrote in the spec is accepted: nobody is asked again (D245)" ''
+crit_spec feature '\n## Breaking\nCalling it without new throws.'; perl -pi -e 's/^(Calling it.*)/$1\nThe `timeout` option is gone./' $a/spec.md; touch $a/contract-critique.md
+ec approve "a break the spec didn't have when it was given waits for a person, and is named (D245)" 'option is gone'
+crit_spec bugfix '\nThe fault is in `src/auth/token.js`.'
+ec approve "a spec that names a critical path waits for a person, and says which (D245)" 'src/auth/token.js'
+crit_spec bugfix '\nSee https://x.test/security/1. An author wrote `src/authors.js`.\n\n## Frozen paths\n- `src/auth/`'
+ec tickets "a link, a longer word or a frozen path is no critical path (D245)" ''
+crit_spec bugfix '\nThe fault is in `src/tariffs/rate.js`.'; printf "FACTORY_CRITICAL_PATHS='^src/tariffs/'\n" >> .factory/commands.env
+ec approve "FACTORY_CRITICAL_PATHS in the project names its own critical paths (D245)" 'src/tariffs/rate.js'
+# The level rises mid-run: the tickets name a critical path the spec didn't.
+crit_spec bugfix ''; bash scripts/factory/next.sh crit >/dev/null 2>&1; bash scripts/factory/workflow.sh tickets crit all >/dev/null
+printf '# 01\n**Size:** S\n## What\nEdit `src/auth/token.js`.\n## Covers\nVAL-AUTO-001\n' > $a/issues/01-one.md
+ec approve-tickets "tickets that name a critical path the spec didn't wait for a person (D245)" 'src/auth/token.js'
+FACTORY_MR_TARGET=production bash scripts/factory/mr.sh crit --draft --dry-run >/dev/null 2>&1
+grep -q '^Criticality: high (.*src/auth/token.js' $a/pr.md && t "the draft's description gives the level and why (D245)" || fail "draft criticality" "$(cat $a/pr.md 2>&1)"
+# High keeps the design with a person as well.
+crit_spec feature '**Criticality:** high'; perl -pi -e 's/^\*\*Design:\*\* no\n//' $a/spec.md; git commit -qam "test: with a design"
+bash scripts/factory/human.sh approve crit >/dev/null; printf '# Design: crit\n\n## Slices\n1. one, VAL-AUTO-001\n' > $a/design.md
+ec approve-design "a high mission's design waits for a person even when it names every ID (D245)" 'the spec says high'
+git reset -q --hard "$auto0"; rm -rf $a
+cb() { printf '%b\n' "$1" > "$work/cb.md"; bash -c '. scripts/factory/lib.sh; critique_blocking "$1"' _ "$work/cb.md"; }
+[ "$(cb 'No [blocking] or [non-blocking] findings.')" = 0 ] && [ "$(cb 'Round 3 found 0 [blocking] findings and 0 [non-blocking] findings.')" = 0 ] \
+  && [ "$(cb '### 1. [blocking] No test covers it\n### F2 — [blocking] x\n- [blocking] VAL-1: 10 [blocking]')" = 3 ] \
+  && t "a sentence that says there is no [blocking] finding is not counted as one (url-query-parts, server-size-limit)" || fail "critique_blocking" "$(cb 'No [blocking] findings.')"
+
 echo "Mission: build and review"
 # B7 (deps-node-22, get-port-7 retro finding 1): a dirty main checkout broke the
 # build wave only after it started, when Pi's worktree admission refused it.

@@ -254,6 +254,9 @@ if ! has_contract "$spec" || ! critique_written "$critique" || [ ${#open_amendme
   [ -n "$unsent" ] && STATUS="Amendment not in the contract yet: $unsent. spec.md hasn't changed since it was sent; the author runs again with it."$'\n'
   step contract "scripts/factory/workflow.sh contract $feature (author, then critic, fresh, other families)"
 fi
+# D245: what a flagged mission still asks a person depends on how critical it is.
+level=""; level_why=""
+if auto_approve_on "$spec"; then IFS=$'\t' read -r level level_why < <(criticality "$spec"); fi
 if ! contract_approved "$spec"; then
   # D141: G1 approves itself when the critic's last round blocks nothing, or
   # the critic used its rounds (D140); an open question stopped us above.
@@ -261,9 +264,9 @@ if ! contract_approved "$spec"; then
   # D229: only run.sh approves. A look (status.sh, the runner's heartbeat) that
   # approved mid-wave made the contract newer than its critique, and B6 stopped
   # a mission whose critic had passed it (request-queue-class, batch 2026-12-15).
-  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && critique_current "$dir" "$critique"; then
+  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ -n "$level" ] && [ "$level" != high ] && critique_current "$dir" "$critique"; then
     nb="$(critique_blocking "$critique")"; cr="$(contract_rounds "$dir")"
-    if [ "${nb:-0}" -eq 0 ] || [ "$cr" -ge "$FACTORY_CONTRACT_ROUNDS" ]; then
+    if [ "${nb:-0}" -eq 0 ] || { [ "$cr" -ge "$FACTORY_CONTRACT_ROUNDS" ] && [ "$level" = low ]; }; then
       why="critic round $cr: no [blocking] finding"
       [ "${nb:-0}" -eq 0 ] || why="critic rounds used ($cr of $FACTORY_CONTRACT_ROUNDS), $nb [blocking] finding(s) left open in contract-critique.md"
       FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" "$why" >/dev/null
@@ -271,7 +274,8 @@ if ! contract_approved "$spec"; then
     fi
   fi
   hint=""
-  [ "$(critique_blocking "$critique")" -gt 0 ] && hint=" The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /factory-amend $feature \"<change>\" for another round."
+  case "$level" in high|normal) hint=" Criticality $level: $level_why." ;; esac
+  [ "$(critique_blocking "$critique")" -gt 0 ] && hint="$hint The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /factory-amend $feature \"<change>\" for another round."
   # D126: from the third round on, say which blocking findings name a wrong
   # change that would pass (deps-node-22: 6 critiques, 5 amendments, 63 min).
   shopt -s nullglob; am=("$(dirname "$spec")"/amendments/*.md); shopt -u nullglob
@@ -289,12 +293,14 @@ if design_needed "$spec"; then
   design="$dir/design.md"
   [ -f "$design" ] || step design "scripts/factory/workflow.sh design $feature (designer, fresh: call stacks, files, types and slices, per docs/agents/design-format.md)"
   if ! design_approved "$design"; then
-    if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && design_covers "$design" "$spec"; then
+    [ -z "$level" ] || IFS=$'\t' read -r level level_why < <(criticality "$spec" "$design")
+    if [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ -n "$level" ] && [ "$level" != high ] && design_covers "$design" "$spec"; then
       FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" design "it names every contract ID" >/dev/null
       exec bash "$0" "$feature"
     fi
     who="$(verdict_field "$spec" Reviewer)"; hint=""
-    approval_unrecorded "$design" Design approve-design && hint=" $UNRECORDED"
+    [ "$level" != high ] || hint=" Criticality high: $level_why."
+    approval_unrecorded "$design" Design approve-design && hint="$hint $UNRECORDED"
     step approve-design "G1b, human${who:+ (and $who, who will review the MR)}: read $design, then /factory-approve $feature design. To change it, edit it or delete it and run next.sh (the designer writes it again).$hint"
   fi
 fi
@@ -303,14 +309,17 @@ tickets=("$dir"/issues/*.md)
 # D52: tickets come from the ticket writer (or by hand), and wait for a human.
 if [ -f "$dir/state/tickets.pending" ]; then
   # D141: the tickets approve themselves when the writer wrote some and their
-  # ## Covers together are exactly the contract's assertion IDs.
-  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && auto_approve_on "$spec" && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
+  # ## Covers together are exactly the contract's assertion IDs, and they name
+  # no critical path that the spec and the design didn't (D245).
+  shown=("$spec"); [ ! -f "$dir/design.md" ] || shown+=("$dir/design.md")
+  rise=""; [ -z "$level" ] || rise="$(comm -23 <(critical_paths "$spec" ${tickets[@]+"${tickets[@]}"}) <(critical_paths "${shown[@]}") | paste -sd, - | sed 's/,/, /g')"
+  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ -n "$level" ] && [ -z "$rise" ] && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
      && [ "$(for t in "${tickets[@]}"; do ticket_covers "$t"; done | grep '^VAL-' | sort -u)" = "$(contract_ids "$spec" | sort -u)" ]; then
     FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" tickets >/dev/null
     exec bash "$0" "$feature"
   fi
   STATUS="$(cat "$dir/state/tickets.pending")"$'\n'"Tickets now: $(ls "$dir/issues" 2>/dev/null | tr '\n' ' ')"$'\n'
-  step approve-tickets "human: review .scratch/$feature/issues/ (edit, split or delete freely), then /factory-approve $feature tickets"
+  step approve-tickets "human: review .scratch/$feature/issues/ (edit, split or delete freely), then /factory-approve $feature tickets${rise:+. Criticality high: they name $rise, new since the contract}"
 fi
 # D99: an investigation's reproduction ticket alone doesn't replace the ticket writer.
 only_repro=1; for t in "${tickets[@]}"; do [[ "$(basename "$t")" == *-reproduce-* ]] || only_repro=0; done

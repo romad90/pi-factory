@@ -423,9 +423,11 @@ done_commands() {                      # <spec>
 # The critique's [blocking] findings, counted. A critic's own summary line
 # ("**Findings:** 2 [blocking], 1 [non-blocking]", request-after-unbind-961)
 # is not a finding: it made 2 findings 3, and "0 [blocking]" would read as one.
+# A sentence that says there is none ("No [blocking] findings", "found 0
+# [blocking] findings") is no finding (url-query-parts, server-size-limit).
 critique_blocking() {                  # <contract-critique.md>
   [ -f "$1" ] || { echo 0; return 0; }
-  grep -v '^\*\*Findings:\*\*' "$1" | grep -c '\[blocking\]' || true
+  grep -v '^\*\*Findings:\*\*' "$1" | grep -viE '(^|[^a-z0-9])(no|0) [*`]*\[blocking\]' | grep -c '\[blocking\]' || true
 }
 
 # An agent's question, from its final answer on stdin: the text after
@@ -1148,6 +1150,47 @@ auto_approve_on() {         # auto_approve_on <spec>
     off) return 1 ;;
     *) [ "$(verdict_field "$1" Auto-approve | tr '[:upper:]' '[:lower:]')" = yes ] ;;
   esac
+}
+
+# D245: how critical a flagged mission is, from facts a script reads. low goes
+# on alone; normal also waits when [blocking] findings are left after the
+# critic's rounds; high waits at the contract and the design. The merge is a
+# person's at every level. FACTORY_CRITICAL_PATHS in .factory/commands.env
+# (else the environment) replaces the default list of critical paths.
+CRITICAL_PATHS_RE='(^|/)(auth|security|crypto|payments?|billing|migrations?|secrets?)([/._-]|$)'
+# The spec as the person gave it: the first commit that holds it. The contract
+# wave commits it before the author runs, so what an agent wrote is not in it.
+spec_given() {              # spec_given <spec>
+  local c; c="$(git log --diff-filter=A --format=%h -- "$1" | head -1)"
+  if [ -n "$c" ]; then git show "$c:./$1"; else cat "$1"; fi
+}
+spec_level() { sed -n 's/^\*\*Criticality:\*\* *\([A-Za-z]*\).*/\1/p' | head -1 | tr '[:upper:]' '[:lower:]'; }   # stdin: a spec
+# The critical paths named in backticks in the spec or the files after it.
+# Not the spec's frozen paths (the guard refuses changes there) nor tests.
+# None when the person gave the spec as low.
+# ponytail: a path named only to say "leave it" counts too; freeze it, or give the spec as low.
+critical_paths() {          # critical_paths <spec> [file...]
+  local re frozen p
+  [ "$(spec_given "$1" | spec_level)" != low ] || return 0
+  re="$(load_commands; printf '%s' "${FACTORY_CRITICAL_PATHS:-$CRITICAL_PATHS_RE}")"
+  frozen="$(frozen_paths "$1")"
+  { cat "$@" | grep -oE '`[^`]+`' | sed -E 's#[a-z]+://[^ `]*##g' | grep -oE '[A-Za-z0-9_.@/-]+' \
+      | grep -E '/|\.[a-z0-9]+$' | sed 's#^\./##' | grep -iE -- "$re" | sort -u || true; } \
+    | while IFS= read -r p; do is_frozen "$p" "$frozen" || is_test_file "$p" || echo "$p"; done
+}
+criticality() {             # criticality <spec> [file...] → level \t why
+  local given asked now added paths intent why=""
+  given="$(spec_given "$1")"; asked="$(spec_level <<<"$given")"; now="$(spec_level < "$1")"
+  breaking() { awk '/^## / { on = ($0 ~ /^## Breaking[[:space:]]*$/); next } on && NF'; }
+  added="$(breaking < "$1" | grep -vxF -f <(breaking <<<"$given") | head -1 || true)"
+  paths="$(critical_paths "$@" | paste -sd, - | sed 's/,/, /g')"
+  if [ "$asked" = high ] || [ "$now" = high ]; then why="the spec says high"; fi
+  if [ -n "$added" ]; then why="${why:+$why; }it breaks something for callers that the spec you gave didn't say: $added"; fi
+  if [ -n "$paths" ]; then why="${why:+$why; }it names $paths"; fi
+  if [ -n "$why" ]; then printf 'high\t%s\n' "$why"; return; fi
+  case "$asked" in low|normal) printf '%s\tthe spec you gave says so\n' "$asked"; return ;; esac
+  intent="$(verdict_field "$1" Intent)"
+  case "$intent" in bugfix|maintenance) printf 'low\ta %s\n' "$intent" ;; *) printf 'normal\ta %s\n' "${intent:-mission with no intent}" ;; esac
 }
 amendment_open() {          # amendment_open <amendment.md> <spec.md>
   grep -q '^\*\*Status:\*\* pending' "$1" && return 0

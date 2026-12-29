@@ -8,7 +8,18 @@ The spec itself starts with an intent line, used by `metrics.sh` (D26):
 **Intent:** feature | maintenance | refactor | bugfix | exploration
 **Reviewer:** <GitLab username of the person who will review the MR>   (optional, D95)
 **Design:** yes | no                                                   (optional; default yes for feature and refactor, D94)
+**Criticality:** low | normal | high                                   (optional, D245)
 ```
+
+`next.sh` works out the criticality of a mission with auto-approval on, and it decides what still waits for a person:
+
+| Level | When | Waits for a person |
+|---|---|---|
+| low | bugfix, maintenance | when the factory is stuck |
+| normal | any other intent | also at the contract, if `[blocking]` findings are left after the critic's rounds |
+| high | the spec says so, it names a critical path in backticks (`FACTORY_CRITICAL_PATHS`), or `## Breaking` gained a line since the person gave the spec | at the contract and the design; at the tickets when they name a new critical path |
+
+An agent may raise the level by writing `**Criticality:** high`. `low` and `normal` count only in the spec as the person gave it.
 
 The reviewer approves the contract and the design with you, so the MR review confirms what was agreed instead of discovering it; `mr.sh` asks them to review the MR.
 
@@ -38,7 +49,7 @@ In every mission, a test that was there before the mission is a reference too (D
 
 Name exact files: a folder or a glob unlocks nothing. Without the section, no existing test may change. Adding a file later is a contract amendment.
 
-A mission that breaks something for its callers says it in a section of its own. No assertion covers it; `mr.sh` copies it into the MR's description (D243):
+A mission that breaks something for its callers says it in a section of its own. No assertion covers it; `mr.sh` copies it into the MR's description (D243). The factory takes what the person wrote there as accepted. A line added later makes the mission high (D245):
 
 ```markdown
 ## Breaking
