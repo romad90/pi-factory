@@ -196,7 +196,7 @@ Each mission's `spec.md` is written from it; `/factory tidy-api` runs them in or
 
 Keep specs to roughly 12 stories or fewer; split anything bigger into two missions.
 
-**Hands off until the draft PR (D140, D141).** Set `FACTORY_AUTO_APPROVE` in `.factory/commands.env`: `on` for every mission, `off` for none, `flag` (the default) for missions whose spec has the line `**Auto-approve:** yes`. Each approval it makes is a `decisions.tsv` row by `factory (auto)`, so `metrics.sh` and the retro show it. A spec that lists `npm i <name>@<version>` commands in backticks under `## Dependencies` gets them installed (install scripts off) and committed before the contract, logged as a `deps` row by `factory (auto)`.
+**Hands off until the draft PR (D140, D141).** Set `FACTORY_AUTO_APPROVE` in `.factory/commands.env`: `on` for every mission, `off` for none, `flag` (the default) for missions whose spec has the line `**Auto-approve:** yes`. Each approval it makes is a `decisions.tsv` row by `factory (auto)`, so `metrics.sh` and the retro show it. A critical mission still waits for you at the contract and the design; the levels are in `docs/agents/contract-format.md` (D245). A spec that lists `npm i <name>@<version>` commands in backticks under `## Dependencies` gets them installed (install scripts off) and committed before the contract, logged as a `deps` row by `factory (auto)`.
 
 ## 7. STEP codes
 
