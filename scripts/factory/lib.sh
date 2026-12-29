@@ -423,9 +423,11 @@ done_commands() {                      # <spec>
 # The critique's [blocking] findings, counted. A critic's own summary line
 # ("**Findings:** 2 [blocking], 1 [non-blocking]", request-after-unbind-961)
 # is not a finding: it made 2 findings 3, and "0 [blocking]" would read as one.
+# A sentence that says there is none ("No [blocking] findings", "found 0
+# [blocking] findings") is no finding (url-query-parts, server-size-limit).
 critique_blocking() {                  # <contract-critique.md>
   [ -f "$1" ] || { echo 0; return 0; }
-  grep -v '^\*\*Findings:\*\*' "$1" | grep -c '\[blocking\]' || true
+  grep -v '^\*\*Findings:\*\*' "$1" | grep -viE '(^|[^a-z0-9])(no|0) [*`]*\[blocking\]' | grep -c '\[blocking\]' || true
 }
 
 # An agent's question, from its final answer on stdin: the text after

@@ -692,6 +692,11 @@ grep -q $'\tapprove-design\t.*names every contract ID\tdesign\tfactory (auto)\t'
   && t "the auto G1b is logged by factory (auto), with why (D243)" || fail "auto design record" "$(cat $a/decisions.tsv $a/design.md)"
 git reset -q --hard "$auto0"; rm -rf $a
 
+cb() { printf '%b\n' "$1" > "$work/cb.md"; bash -c '. scripts/factory/lib.sh; critique_blocking "$1"' _ "$work/cb.md"; }
+[ "$(cb 'No [blocking] or [non-blocking] findings.')" = 0 ] && [ "$(cb 'Round 3 found 0 [blocking] findings and 0 [non-blocking] findings.')" = 0 ] \
+  && [ "$(cb '### 1. [blocking] No test covers it\n### F2 — [blocking] x\n- [blocking] VAL-1: 10 [blocking]')" = 3 ] \
+  && t "a sentence that says there is no [blocking] finding is not counted as one (url-query-parts, server-size-limit)" || fail "critique_blocking" "$(cb 'No [blocking] findings.')"
+
 echo "Mission: build and review"
 # B7 (deps-node-22, get-port-7 retro finding 1): a dirty main checkout broke the
 # build wave only after it started, when Pi's worktree admission refused it.
