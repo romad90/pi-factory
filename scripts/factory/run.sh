@@ -307,6 +307,29 @@ critique_check() {
   say "contract critique rewritten at $when: ${nb:-0} [blocking] finding(s)$sum"
 }
 
+# ci_wait (D247): the mission's PR is open, and its CI is the only check that did
+# not run on this machine. A run that ends before it does calls a red PR done
+# (starttls-holds-requests). Reads next.sh again until no check is running, at
+# most FACTORY_MERGE_WAIT minutes; a red check is then its ci-failed step.
+# A push's checks take a moment to appear: up to a minute, when this run pushed.
+pushed=""
+ci_wait() {
+  local limit="${FACTORY_MERGE_WAIT:-30}" t0=$SECONDS told="" waited
+  [[ "$limit" =~ ^[0-9]+$ ]] || limit=30
+  while [ "$step" = mr-open ]; do
+    waited=$((SECONDS - t0)); [ "$waited" -lt $((limit * 60)) ] || return 0
+    if ! grep -q '^Project CI on the MR: .* still running' <<<"$nxt"; then
+      { [ -n "$pushed" ] && [ "$waited" -lt 60 ] && grep -q '^Project CI on the MR: not read' <<<"$nxt" \
+        && grep -q '^https://github.com/' "$(mission_dir "$feature")/mr.url" && [ -d "$(git rev-parse --show-toplevel)/.github/workflows" ]; } || return 0
+    fi
+    [ -n "$told" ] || { told=1; say "waiting for the project's CI on the open PR (up to $limit min; stopping here loses nothing)"; }
+    sleep "${FACTORY_MERGE_POLL:-15}"
+    rm -f "$(git rev-parse --git-path "pi-factory-ci-$feature")"      # mr_checks keeps an answer for a minute
+    nxt="$(bash "$here/next.sh" "$feature")" || stop 2 "next.sh failed: $nxt"
+    step="$(sed -n '1s/^STEP: //p' <<<"$nxt")"
+  done
+}
+
 # --- the loop -----------------------------------------------------------------
 if [ "$preflight" = 1 ]; then must doctor.sh --quick "$feature"; fi
 steps=0; last=""
@@ -327,6 +350,7 @@ $(sd="$(mission_dir "$feature")/state"; find "$sd" -type f 2>/dev/null | sort; c
 $nxt"
   last="$now"
   say "step $steps: $step"
+  [ "$step" != mr-open ] || ci_wait
   case "$step" in
     paused)
       if [ "$steps" = 1 ]; then must pause.sh resume "$feature"; continue; fi
@@ -368,11 +392,12 @@ $nxt"
       must metrics.sh "$feature"
       printf '%s\n' "$nxt"; echo "WAITING: human (pr)"; exit 0 ;;
     pr-draft)
-      must metrics.sh "$feature"; must mr.sh "$feature" --draft ;;
+      must metrics.sh "$feature"; must mr.sh "$feature" --draft; pushed=1 ;;
     mr-update)
       # D222: the same MR, the new commits. Its body from pr.md when a person wrote one, else from the record.
       must metrics.sh "$feature"
-      if [ -s "$(mission_dir "$feature")/pr.md" ]; then must mr.sh "$feature"; else must mr.sh "$feature" --draft; fi ;;
+      if [ -s "$(mission_dir "$feature")/pr.md" ]; then must mr.sh "$feature"; else must mr.sh "$feature" --draft; fi
+      pushed=1; rm -f "$(git rev-parse --git-path "pi-factory-ci-$feature")" ;;
     mr-open|closed)
       printf '%s\n' "$nxt"; exit 0 ;;
     *)

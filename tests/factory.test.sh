@@ -2785,6 +2785,26 @@ out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/
 grep -q 'could not push refs/factory/runner' <<<"$out" && grep -q 'WAITING: human (pr)' <<<"$out" \
   && t "run.sh: an origin that does not answer never stops a mission; the run says so once (D202)" || fail "remote checkpoint, origin gone" "$out"
 git remote remove origin
+# D247: a run ended on "MR open" while the project's CI was still running, and it was red.
+# The stand-in gh answers a line of FAKE_CI per call, then its last one again.
+mkdir -p "$work/cigh"; cat > "$work/cigh/gh" <<'GH'
+#!/usr/bin/env bash
+n=$(( $(cat "$FAKE_CI.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE_CI.n"
+all="$(grep -c '' "$FAKE_CI")"; [ "$n" -le "$all" ] || n="$all"
+printf '%b' "$(sed -n "${n}p" "$FAKE_CI")"
+GH
+chmod +x "$work/cigh/gh"; echo "https://github.com/o/r/pull/9" > $r/mr.url
+ciw() { printf '%s\n' "$@" > "$work/ci.seq"; rm -f "$work/ci.seq.n" "$(git rev-parse --git-path pi-factory-ci-runner)"
+  FAKE_CI="$work/ci.seq" PATH="$work/cigh:$PATH" FACTORY_MERGE_POLL=0 FACTORY_REMOTE_CHECKPOINT=0 FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=/bin/false bash scripts/factory/run.sh runner --no-preflight 2>&1; }
+out="$(ciw 'pending\tUnit\npass\tLint\n' 'pending\tUnit\npass\tLint\n' 'fail\tUnit\npass\tLint\n')" || fail "run.sh ci red" "$out"
+grep -q "waiting for the project's CI" <<<"$out" && grep -q '^STEP: ci-failed' <<<"$out" && grep -q 'WAITING: human (ci-failed)' <<<"$out" \
+  && t "run.sh: waits for the project's CI on the open PR, and a red check is what the run ends on (D247)" || fail "run.sh ci red" "$out"
+out="$(ciw 'pending\tUnit\n' 'pass\tUnit\n')" || fail "run.sh ci green" "$out"
+grep -q '^STEP: mr-open' <<<"$out" && grep -q 'all 1 checks pass' <<<"$out" && t "run.sh: ends on the open PR once its CI is green (D247)" || fail "run.sh ci green" "$out"
+out="$(FACTORY_MERGE_WAIT=0 ciw 'pending\tUnit\n')" || fail "run.sh ci slow" "$out"
+grep -q '^STEP: mr-open' <<<"$out" && grep -q '1 of 1 checks still running' <<<"$out" && [ "$(cat "$work/ci.seq.n")" = 1 ] \
+  && t "run.sh: stops waiting after FACTORY_MERGE_WAIT minutes, and says the CI still runs (D247)" || fail "run.sh ci slow" "$out"
+rm -f $r/mr.url "$(git rev-parse --git-path pi-factory-ci-runner)"
 unset FAKE_LOG FAKE_STATE FAKE_PATCH
 
 # D98: the benchmark replays a real ticket with another model setup, scored by the gates.
