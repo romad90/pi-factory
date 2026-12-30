@@ -2702,6 +2702,7 @@ case "$wf" in
     echo '{"output":"PASS"}' ;;
   *) echo "unexpected wave $wf"; exit 1 ;;
 esac
+for w in ${FAKE_TOUCH:-}; do case "$wf" in *-"$w"*.js) echo "fixed by the judge" >> tests/run.test.js ;; esac; done
 FAKE
 chmod +x "$work/bin/fakerun"
 export FAKE_LOG="$work/fake.log" FAKE_STATE="$work/fake" FAKE_PATCH="$work/run.test.js.patch"
@@ -2717,6 +2718,25 @@ rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash sc
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
 [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ ! -f $r/verdicts/01-run-code.md ] && echo "$out" | grep -q 'provider error' \
   && t "run.sh: a 429 from a worker pauses the mission, no round, exit 3 (D58)" || fail "run.sh provider" "rc=$rc $out"
+# D246: a reviewer, a validator or a steward that fixes the code passes code the PR does not carry.
+# In a copy of the repo, so the run below still starts from here.
+cp -R "$(git rev-parse --show-toplevel)" "$work/judge"
+( cd "$work/judge/$(git rev-parse --show-prefix)"; export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/judge.log" FAKE_STATE="$work/judge-fake"
+  touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"; n=0
+  for w in review-wave validate steward; do
+    case "$w" in review-wave) v=01-run-code ;; validate) v=behavior ;; steward) v=health ;; esac
+    rc=0; out="$(FAKE_TOUCH=$w bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+    waves="$(grep -c . "$FAKE_LOG")"
+    rc2=0; again="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc2=$?
+    if [ "$rc" = 2 ] && grep -q 'STOP .*changes no ticket made: .*tests/run.test.js' <<<"$out" && [ ! -f $r/verdicts/$v.md ] && grep -q 'Result:\*\* PASS' $r/state/$v.dirty-tree-verdict.md \
+      && [ "$rc2" = 2 ] && grep -q 'changes no ticket made' <<<"$again" && [ "$(grep -c . "$FAKE_LOG")" = "$waves" ] && grep -q 'fixed by the judge' tests/run.test.js
+    then n=$((n + 1)); else printf '%s: rc=%s\n%s\n--- again rc=%s\n%s\n' "$w" "$rc" "$out" "$rc2" "$again"; fi
+    git checkout -q -- tests/run.test.js
+  done
+  out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || true
+  grep -q 'WAITING: human (pr)' <<<"$out" || { n=0; printf '%s\n' "$out"; }
+  [ "$n" = 3 ] ) >"$work/judge.out" 2>&1 \
+  && t "run.sh: a review, validation or steward run that changed the code stops the mission; its PASS is set aside, no wave runs until the tree is clean, then the mission reaches the MR (D246)" || fail "run.sh judge edits the code" "$(cat "$work/judge.out")"
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh to pr" "$out"
 echo "$out" | grep -q '^STEP: pr' && echo "$out" | grep -q 'WAITING: human (pr)' && [ -f tests/run.test.js ] \
   && grep -q 'review-wave' "$FAKE_LOG" && grep -q 'validate' "$FAKE_LOG" && grep -q 'steward' "$FAKE_LOG" \

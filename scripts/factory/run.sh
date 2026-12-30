@@ -157,9 +157,29 @@ failed() {
   stop 2 "the $1 wave failed: $RESULT"
 }
 
+# judged_tree (D246): reviewers, validators and the steward run in the mission's
+# own checkout, and the guard can't see every way to write a file (sed -i, a
+# script). A verdict reached on code no ticket integrated says nothing about the
+# MR: each verdict not recorded yet is set aside, and a person looks. Nothing is
+# reverted: the change may be theirs. Before a build wave, next.sh checks (B7).
+judged_tree() {
+  local d dirty v n s aside=""
+  d="$(mission_dir "$feature")"; dirty="$(worktree_dirty "$d")"
+  [ -n "$dirty" ] || return 0
+  for v in "$d"/verdicts/*-code.md "$d"/verdicts/behavior.md "$d"/verdicts/health.md; do
+    [ -f "$v" ] || continue
+    n="$(verdict_history_count "$v")"
+    if [ "$n" -gt 0 ] && cmp -s "$v" "${v%.md}.r$n.md"; then continue; fi
+    s="$d/state/$(basename "$v" .md).dirty-tree-verdict.md"; mkdir -p "$d/state"; mv "$v" "$s"; aside+=" $s"
+    if [ "$n" -gt 0 ]; then cp "${v%.md}.r$n.md" "$v"; fi
+  done
+  stop 2 "the checkout has changes no ticket made: $(dirty_names "$dirty"). A verdict on them would not be about the code in the MR.${aside:+ Set aside, not a round:$aside.} Look at them (git status, git diff), commit or remove them, then run again"
+}
+
 # wave <workflow.sh args...>: generates the wave, runs it; result in $RESULT.
 wave() {
-  local out wf
+  local out wf judges=""
+  case "$1" in review-wave|validate|steward) judges=1; judged_tree ;; esac
   out="$(bash "$here/workflow.sh" "$@")" || stop 2 "workflow.sh $* failed: $out"
   wf="$(sed -n 's/^WORKFLOW_FILE: //p' <<<"$out")"
   [ -n "$wf" ] || stop 2 "workflow.sh $* printed no WORKFLOW_FILE"
@@ -173,6 +193,7 @@ wave() {
   # mission that waits for a person before any build (a contract, an investigation,
   # a triage) showed $0 until then, and the day's cap (D207) did not count it.
   bash "$here/usage.sh" "$feature" >/dev/null 2>&1 || true
+  [ -z "$judges" ] || judged_tree
 }
 # spin <wave>: a wave runs for minutes with no output; on a terminal only,
 # show that it is alive and for how long (stderr: RESULT captures stdout).
@@ -341,6 +362,7 @@ $nxt"
     # request-after-unbind-961: the run died between a review wave and its
     # collect. The next run met STEP: collect and stopped on "unknown step".
     collect)
+      judged_tree
       must collect.sh "$feature" ;;
     pr)
       must metrics.sh "$feature"
