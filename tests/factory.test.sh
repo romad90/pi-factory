@@ -3415,6 +3415,48 @@ out="$(FACTORY_USAGE_DIRS="$work/usage" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=
 grep -q 'WAITING: human (approve-conclusion)' <<<"$out" && grep -q t1tri .scratch/trirun/usage.tsv 2>/dev/null \
   && t "run.sh takes a triage to its class in one wave, and the wave's cost is in the record before any build (D85)" || fail "triage run and its cost" "$out"$'\n'"$(cat .scratch/trirun/usage.tsv 2>&1)"
 rm -rf .scratch/trirun; git add -A .scratch; git commit -qm "test: triage run done" >/dev/null 2>&1 || true
+# P41 (D248): a cost cap per mission, checked before each wave. The fake runner
+# leaves a mark, so "no wave started" is seen and not inferred.
+capm=.scratch/capped; mkdir -p $capm "$work/usage/cap"
+printf '# Capped\n**Intent:** exploration\n\nDoes the issue in issue.md happen on this code?\n' > $capm/spec.md
+printf '# Issue 9\n\n````\nit breaks\n````\n' > $capm/issue.md
+git add $capm; git commit -qm "test: capped mission"
+cat > "$work/bin/fakecap" <<EOF
+#!/usr/bin/env bash
+m=$capm; echo ran >> "$work/cap.ran"; mkdir -p \$m/probes; echo 'process.exit(0)' > \$m/probes/p.js
+printf '# Investigation: capped\n\n## Conclusion\n**Cause:** fixed since.\n**Class:** already-fixed\n**Probe:** .scratch/capped/probes/p.js\n' > \$m/investigation.md
+printf '{"model":"gw/maker-1","usage":{"input":1000,"output":100,"cost":0.50,"turns":3},"durationMs":30000,"cwd":"%s"}' "\$(git rev-parse --show-toplevel)" > "$work/usage/cap/c1_factory-investigator_meta.json"
+echo '{}'
+EOF
+chmod +x "$work/bin/fakecap"
+caprow() { printf 'date\trun\tagent\tmodel\tinput\toutput\tcache_read\tcache_write\tcost\tturns\tduration_ms\n2026-12-30 10:00\tseed\tfactory-investigator\tm\t1000\t100\t0\t0\t%s\t3\t1000\n' "$1" > $capm/usage.tsv; }
+caprun() { rm -f "$work/cap.ran" $capm/investigation.md; rm -rf $capm/probes $capm/state $capm/workflows "$work/usage/cap"; mkdir -p "$work/usage/cap"
+  FACTORY_USAGE_DIRS="$work/usage/cap" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakecap" bash scripts/factory/run.sh capped --no-preflight 2>&1; }
+caprow 3.00; rc=0; out="$(FACTORY_MAX_COST=3 caprun)" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$work/cap.ran" ] && [ ! -e $capm/state/PAUSED.md ] && grep -qF "runs cost \$3.00, FACTORY_MAX_COST is \$3." <<<"$out" \
+  && t "run.sh: at FACTORY_MAX_COST no wave starts; exit 2 and not paused, so the scheduler does not retry it (D248)" || fail "cost cap reached" "rc=$rc $out"
+caprow 2.90; rc=0; out="$(FACTORY_MAX_COST=3 caprun)" || rc=$?
+[ "$rc" = 0 ] && [ "$(wc -l < "$work/cap.ran" | tr -d ' ')" = 1 ] && grep -q 'WAITING: human' <<<"$out" \
+  && t "run.sh: under the cap the wave runs, and may pass the cap by that one wave (D248)" || fail "cost cap not reached" "rc=$rc $out"
+rm -f $capm/investigation.md; rc=0; rm -f "$work/cap.ran"
+out="$(FACTORY_MAX_COST=3 FACTORY_USAGE_DIRS="$work/usage/cap" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakecap" bash scripts/factory/run.sh capped --no-preflight 2>&1)" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$work/cap.ran" ] && grep -qF 'cost $3.40' <<<"$out" \
+  && t "run.sh: the wave after the one that passed the cap does not start (D248)" || fail "cost cap, next wave" "rc=$rc $out"
+cp .factory/commands.env "$work/commands.env.cap"; printf 'FACTORY_MAX_COST="2.5"  # dollars\n' >> .factory/commands.env
+caprow 2.60; rc=0; out="$(caprun)" || rc=$?
+rc2=0; out2="$(FACTORY_MAX_COST=9 caprun)" || rc2=$?
+cp "$work/commands.env.cap" .factory/commands.env
+[ "$rc" = 2 ] && grep -qF 'FACTORY_MAX_COST is $2.5.' <<<"$out" && [ "$rc2" = 0 ] && [ -e "$work/cap.ran" ] \
+  && t "run.sh: reads the cap from commands.env, and the environment wins (D248)" || fail "cost cap, commands.env" "rc=$rc $out"$'\n'"rc2=$rc2 $out2"
+caprow 99; rc=0; out="$(caprun)" || rc=$?; [ -e "$work/cap.ran" ] || rc="no wave"
+rc2=0; out2="$(FACTORY_MAX_COST=0 caprun)" || rc2=$?
+[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ -e "$work/cap.ran" ] && t "run.sh: no cap when FACTORY_MAX_COST is unset or 0 (D248)" || fail "cost cap off" "rc=$rc $out"$'\n'"rc2=$rc2 $out2"
+rc=0; out="$(FACTORY_MAX_COST='3 dollars' caprun)" || rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/cap.ran" ] && grep -q 'not a number of dollars' <<<"$out" \
+  && t "run.sh: a cap that is not a number is refused, never read as no cap (D248)" || fail "cost cap, bad value" "rc=$rc $out"
+caprow 0; out="$(FACTORY_MAX_COST=3 caprun)" || true
+grep -q "the cost cap can't see 1 of 1 runs" <<<"$out" && t "run.sh: says when runs report tokens and no cost, which the cap can't count (D248)" || fail "cost cap, no price" "$out"
+rm -rf $capm; git add -A .scratch; git commit -qm "test: capped mission done" >/dev/null 2>&1 || true
 # ponytail: the loop itself is not run here (a poll needs the forge and 60 seconds); only what it refuses.
 bad=0; for v in "" 5 59 abc "60 extra"; do
   # shellcheck disable=SC2086

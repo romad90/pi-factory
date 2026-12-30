@@ -96,6 +96,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 | Irreversible choices never default (D47) | A worker timed out on a question and picked the option the spec had ruled out. Deletes, secrets, production behavior and the contract now stop the mission until you answer. |
 | Notifications on every human step, pause and resume (D45) | Long waves were watched by hand; a VPN cut or a full context forced restarts from memory. |
 | The reviewer judges the mission's diff from the mission base; a FAIL the reviewer marks `**Cause:** process` is not a build round and goes back to review (D142) | A reviewer failed a file a later round had edited, and a review that couldn't finish cost a ticket one of its three rounds (6 of 8 retros). |
+| A mission stops for you at its cost cap, between waves (`FACTORY_MAX_COST`, D248) | Nothing stopped one mission for its cost: the step limit counts steps, and the day's cap (D207) holds back only new queued runs. |
 | Pre-flight and automatic checkpoints (D46) | A dropped VPN produced seven errors instead of one message; checkpoints were typed about ten times per mission. |
 
 The full table of what is manual, what is automatic and why is in [the cheat sheet §1](../CHEATSHEET.md#1-who-does-what-manual-automatic-and-why).

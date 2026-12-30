@@ -26,6 +26,9 @@
 # as a provider hang (D151).
 #       2 a script or the runner failed, or an unknown step: read the output
 #
+# FACTORY_MAX_COST (environment or .factory/commands.env, default none, 0 off):
+# dollars one mission may cost. At or above it no new wave starts, exit 2 (D248).
+#
 # FACTORY_REMOTE_CHECKPOINT (environment or .factory/commands.env, default 1,
 # 0 off): after each step the mission's commits go to refs/factory/<feature>
 # on origin, so the mission outlives this disk (D202, restore.sh).
@@ -146,6 +149,31 @@ if [ -z "$idle_limit" ] && [ -f .factory/commands.env ]; then
 fi
 idle_limit="${idle_limit:-600}"
 
+# FACTORY_MAX_COST: environment first, then .factory/commands.env, else no cap.
+max_cost="${FACTORY_MAX_COST:-}"
+if [ -z "$max_cost" ] && [ -f .factory/commands.env ]; then
+  max_cost="$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}FACTORY_MAX_COST=//p' .factory/commands.env | tail -1 | sed "s/[[:space:]]*#.*//; s/[\"']//g; s/[[:space:]]*\$//")"
+fi
+max_cost="${max_cost:-0}"
+[[ "$max_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "FACTORY_MAX_COST is not a number of dollars: $max_cost (0 for no cap)"
+
+# cost_cap <wave> (P41, D248): checked before each wave, never during one, so a
+# mission can pass its cap by one wave. Exit 2, not 3: a paused job is retried
+# by the scheduler, and a mission at its cap would only stop again.
+cap_told=""
+cost_cap() {
+  local f runs free spent
+  awk -v c="$max_cost" 'BEGIN { exit !(c > 0) }' || return 0
+  bash "$here/usage.sh" "$feature" >/dev/null 2>&1 || true      # a run that died may not have recorded its last wave
+  f="$(mission_dir "$feature")/usage.tsv"; [ -f "$f" ] || return 0
+  read -r runs free spent < <(awk -F'\t' 'NR > 1 && NF { n++; s += $9; if ($9 + 0 == 0 && $5 + $6 + $7 + $8 > 0) z++ } END { printf "%d %d %.4f\n", n, z, s }' "$f")
+  if [ "$free" -gt 0 ] && [ -z "$cap_told" ]; then
+    cap_told=1; say "the cost cap can't see $free of $runs runs: they used tokens and report no cost"
+  fi
+  awk -v s="$spent" -v c="$max_cost" 'BEGIN { exit !(s >= c) }' || return 0
+  stop 2 "the mission's cost cap is reached: $runs runs cost \$$(printf '%.2f' "$spent"), FACTORY_MAX_COST is \$$max_cost. The $1 wave did not start and nothing is lost. To go on, raise the cap and run again"
+}
+
 # failed <wave>: a wave that failed. A provider error or hang pauses the
 # mission (no round, exit 3, D58); anything else stops for a person (exit 2).
 failed() {
@@ -179,6 +207,7 @@ judged_tree() {
 # wave <workflow.sh args...>: generates the wave, runs it; result in $RESULT.
 wave() {
   local out wf judges=""
+  cost_cap "$1"
   case "$1" in review-wave|validate|steward) judges=1; judged_tree ;; esac
   out="$(bash "$here/workflow.sh" "$@")" || stop 2 "workflow.sh $* failed: $out"
   wf="$(sed -n 's/^WORKFLOW_FILE: //p' <<<"$out")"

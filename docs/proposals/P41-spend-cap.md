@@ -1,6 +1,6 @@
 # P41. A spend cap per mission, checked between waves
 
-**Status:** draft, later (with P40; before any trigger runs unattended) · **Effort:** S · **Depends on:** `usage.tsv` (D168), `run.sh` (D91)
+**Status:** step 1 built (D248: exit 2, not 3); steps 2 and 3 draft · **Effort:** S · **Depends on:** `usage.tsv` (D168), `run.sh` (D91)
 
 ## Problem
 
