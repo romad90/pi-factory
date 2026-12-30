@@ -3723,6 +3723,16 @@ grep -q 'gw/judge-latest is a floating alias (factory-reviewer)' <<<"$out" && gr
   && grep -q 'NODE_TLS_REJECT_UNAUTHORIZED=0' <<<"$out" && t "env-check: floating aliases, roles on a production-looking route, TLS checks off" || fail "env-check" "$out"
 out="$(FACTORY_GATEWAY_PROD_RE='nothing-matches' node "$root/scripts/factory/env-check.mjs" 2>&1 || true)"
 grep -q 'no factory agent on a production route' <<<"$out" && t "env-check: FACTORY_GATEWAY_PROD_RE makes the route check exact" || fail "env-check prod re" "$out"
+# D247: the tests here run on another Node than the project's CI.
+here_node="$(node -p 'process.versions.node.split(".")[0]')"; mkdir -p .github/workflows
+printf 'on: [pull_request]\njobs:\n  t:\n    steps:\n      - with:\n          node-version: 4\n' > .github/workflows/nv.yml
+out="$(node "$root/scripts/factory/env-check.mjs" 2>&1 || true)"
+printf 'on: [pull_request]\njobs:\n  t:\n    steps:\n      - with:\n          node-version: %s\n' "$here_node" > .github/workflows/nv.yml
+out2="$(node "$root/scripts/factory/env-check.mjs" 2>&1 || true)"; rm -f .github/workflows/nv.yml
+grep -q "! this machine runs Node $here_node; the project's CI tests pull requests on Node 4" <<<"$out" && ! grep -q "CI tests pull requests" <<<"$out2" \
+  && t "env-check: warns before a mission when the project's CI runs on another Node (D247)" || fail "env-check ci node" "$out
+---
+$out2"
 printf 'FACTORY_TEST_CMD="node_modules/.bin/jest"\nFACTORY_EXTRA_CMD="curl -H \\"Authorization: Bearer abcdefghijklmnop1234\\" https://x"\n' > .factory/commands.env
 out="$(node "$root/scripts/factory/report.mjs" --full 2>&1)"
 grep -q '^factory report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"$out" && grep -q 'floating alias' <<<"$out" && grep -q '^Commands' <<<"$out" \
