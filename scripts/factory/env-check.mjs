@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { effectiveAgents, PACKAGE_ROOT } from "./effective-models.mjs";
 import { gatewayOf } from "./models-probe.mjs";
+import { ciNodes } from "./node-version.mjs";
 
 const strict = process.argv.includes("--strict");
 const asJson = process.argv.includes("--json");
@@ -97,6 +98,15 @@ try {
 } catch {}
 if (existsSync(".factory/package-dir"))
   add("ok", "factory", `the factory is the folder ${readFileSync(".factory/package-dir", "utf8").trim()}/ of its repository; CI links that folder`);
+
+// 6. The Node here and the Node of the project's CI (D247). A warning: the
+// mission can run, and run.sh waits for the CI's own answer at the end.
+try {
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const ci = ciNodes(root), mine = Number(process.versions.node.split(".")[0]);
+  if (ci.length && !ci.includes(mine))
+    add("warn", "node", `this machine runs Node ${mine}; the project's CI tests pull requests on Node ${ci.join(" and ")}: a test can pass in every gate here and fail there. Run the mission on one of those (nvm use ${ci.at(-1)}, or install it)`);
+} catch {}
 
 if (asJson) console.log(JSON.stringify(out));
 else for (const f of out) console.log(`  ${{ ok: "✓", warn: "!", bad: "✗" }[f.level]} ${f.text}`);

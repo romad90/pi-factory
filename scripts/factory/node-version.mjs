@@ -6,7 +6,7 @@
 //
 // Usage: node node-version.mjs [<project dir>]
 // Prints "ok|mismatch|unknown<TAB><sentence>". Exit 0, or 1 on a mismatch.
-import { readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -53,6 +53,42 @@ export function check(dir, version = process.version) {
   if (ok === null) return ["unknown", `Node ${version}; ${from} is "${range}", which this check can't read`];
   return ok ? ["ok", `Node ${version} matches ${from} "${range}"`]
     : ["mismatch", `Node ${version} doesn't match ${from} "${range}": tests run here prove nothing about the Node the project runs on. Use a matching Node (nvm use, or install one).`];
+}
+
+// ciNodes(<repository root>) → the major Node versions the project's CI tests a
+// pull request on, sorted (D247): setup-node's node-version in the GitHub
+// workflows that run on pull_request, read through a matrix, and node:<major>
+// images in .gitlab-ci.yml. An alias (lts/*) names no version and says nothing.
+// ponytail: read line by line, not as YAML; a version set by a script, a
+// reusable workflow or a node-version-file is not seen.
+export function ciNodes(root) {
+  const read = (f) => { try { return readFileSync(join(root, f), "utf8"); } catch { return ""; } };
+  const clean = (v) => v.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+  // Every value the text gives a key: "key: v", "key: [a, b]", or a list under it.
+  const values = (text, key) => {
+    const lines = text.split("\n"), out = [];
+    lines.forEach((l, i) => {
+      const m = l.match(/^\s*(?:-\s+)?["']?([\w-]+)["']?:\s*(.*)$/);
+      if (!m || m[1] !== key) return;
+      const v = clean(m[2]);
+      if (v.startsWith("[")) out.push(...v.replace(/^\[|\]$/g, "").split(",").map(clean));
+      else if (v) out.push(v);
+      else for (let j = i + 1, d; (d = lines[j]?.match(/^\s*-\s+(.*)$/)); j++) out.push(clean(d[1]));
+    });
+    return out;
+  };
+  const found = new Set(), add = (v) => { const m = v.match(/^v?(\d+)(\.|$)/); if (m) found.add(Number(m[1])); };
+  let files = []; try { files = readdirSync(join(root, ".github/workflows")).filter((f) => /\.ya?ml$/.test(f)); } catch {}
+  for (const f of files) {
+    const text = read(join(".github/workflows", f));
+    if (!/\bpull_request\b/.test(text)) continue;
+    for (const v of values(text, "node-version")) {
+      const m = v.match(/^\$\{\{\s*matrix\.([\w-]+)\s*\}\}$/);
+      if (m) values(text, m[1]).forEach(add); else add(v);
+    }
+  }
+  for (const m of read(".gitlab-ci.yml").matchAll(/\bnode:(\d+)/g)) found.add(Number(m[1]));
+  return [...found].sort((a, b) => a - b);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
