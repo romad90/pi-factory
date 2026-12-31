@@ -270,7 +270,7 @@ An agent reads text that others wrote: code, issues, test output. One injected l
 | Wall | How it works | What gets past it |
 |---|---|---|
 | **Command guard** | reads each command before it runs, and refuses the dangerous ones | a command hidden in a script the agent wrote |
-| **Sandbox** (new, `FACTORY_SANDBOX=srt`, macOS) | the operating system refuses, whatever the command looks like | what it leaves open: see below |
+| **Sandbox** (new, `FACTORY_SANDBOX=srt`, macOS and Linux) | the operating system refuses, whatever the command looks like | what it leaves open: see below |
 | **Patch guard, then your review** | checks each change before it lands | a harmful change that looks right |
 
 With the sandbox on, a mission has two closed rooms. The second matters as much as the first: the factory runs tests that an agent wrote.
@@ -283,15 +283,17 @@ With the sandbox on, a mission has two closed rooms. The second matters as much 
 | Can write in | the project and its worktrees | the project, but not `.git` |
 | The factory's settings, git's config and hooks | read-only | read-only |
 
-To turn it on, install the sandbox once per Mac:
+To turn it on, install the sandbox once per machine:
 
 ```bash
 npm install -g @anthropic-ai/sandbox-runtime@0.0.84
 ```
 
-Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. `tests/sandbox-macos.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
+Linux also needs `bubblewrap`, `socat` and `ripgrep` from its packages, and the right to make user namespaces. Ubuntu 24.04 and later refuse it until an administrator allows it. So does a container: with Docker, `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` is enough, without `--privileged` or root (D255).
 
-**Still open:** agents can read the model key and reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
+Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. `tests/sandbox.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
+
+**Still open:** agents can read the model key and, on macOS, reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
 
 ## What it guarantees, and what it doesn't
 

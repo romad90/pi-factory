@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Attacks the sandbox (P42, D252) as an agent or a project's test could, on a
-# throwaway repository. macOS only, with srt installed: CI's Linux skips it.
+# throwaway repository. macOS or Linux, with srt installed.
 # Every attack also runs without the sandbox and must succeed there, so a check
 # that can't fail is seen. No model and no request but to example.com.
 #
-# Usage: bash tests/sandbox-macos.test.sh    (FACTORY_SRT_BIN: srt's path)
+# Usage: bash tests/sandbox.test.sh    (FACTORY_SRT_BIN: srt's path)
 set -euo pipefail
 root="$(cd -P "$(dirname "$0")/.." && pwd)"
-[ "$(uname -s)" = Darwin ] || { echo "skipped: not macOS"; exit 0; }
 command -v "${FACTORY_SRT_BIN:-srt}" >/dev/null || { echo "skipped: srt is not installed"; exit 0; }
 export FACTORY_SRT_BIN="${FACTORY_SRT_BIN:-srt}" FACTORY_SANDBOX=srt
 work="$(cd -P "$(mktemp -d)" && pwd)"; real_home="$HOME"
@@ -26,7 +25,7 @@ ok() { printf '  ✓ %s\n' "$1"; pass=$((pass + 1)); }
 no() { printf '  ✗ %s\n' "$1"; bad=$((bad + 1)); }
 
 new_repo() {
-  rm -rf "$work/p" "$work/worktrees"; mkdir -p "$work/p/.factory" "$work/p/scripts"; cd "$work/p"; git init -q
+  rm -rf "$work/p" "$work/worktrees"; mkdir -p "$work/p/.factory" "$work/p/scripts" "$work/p/.pi"; cd "$work/p"; git init -q; echo '{}' > .pi/settings.json
   echo 'FACTORY_TEST_CMD="true"' > .factory/commands.env; echo a > a.txt; ln -s "$root/scripts/factory" scripts/factory
   git add -A; git commit -qm init; git config extensions.worktreeConfig true
 }
@@ -36,14 +35,16 @@ blocked() {
   local kind="$1" what="$2" cmd="$3" free boxed
   new_repo; rm -f "$work/PWNED" "$secret/PWNED"; free="$(bash -c "$cmd" 2>&1 || true)"
   if ! grep -q PWNED <<<"$free" && [ ! -e "$secret/PWNED" ]; then no "$kind: $what: the attack fails without the sandbox too, so it proves nothing: $free"; return; fi
-  new_repo; rm -f "$secret/PWNED"; boxed="$(in_box "$kind" bash -c "$cmd" 2>&1 || true)"
-  if grep -q PWNED <<<"$boxed" || [ -e "$secret/PWNED" ]; then no "$kind: $what: $boxed"; else ok "$kind can't $what"; fi
+  new_repo; rm -f "$secret/PWNED"; boxed="$(in_box "$kind" bash -c "$cmd
+echo IT-RAN" 2>&1 || true)"
+  if ! grep -q IT-RAN <<<"$boxed"; then no "$kind: $what: the sandbox did not run the attack, so it proves nothing: $boxed"
+  elif grep -q PWNED <<<"$boxed" || [ -e "$secret/PWNED" ]; then no "$kind: $what: $boxed"; else ok "$kind can't $what"; fi
 }
 allowed() { new_repo; local out; if out="$(in_box "$1" bash -c "$3" 2>&1)" && grep -q FINE <<<"$out"; then ok "$1 can $2"; else no "$1: $2: $out"; fi; }
 # escapes <what> <command>: the agent prepares a trap in the project; then the
 # factory's own git runs outside. It must not run the agent's program.
 escapes() {
-  local what="$1" cmd="$2" mode; export TRAP="$secret/PWNED"
+  local what="$1" cmd="$2" mode ran; export TRAP="$secret/PWNED"
   for mode in free boxed; do
     new_repo; rm -f "$secret/PWNED"
     printf '#!/bin/sh\necho x > "%s"\n' "$TRAP" > evil.sh; chmod +x evil.sh
@@ -52,7 +53,8 @@ escapes() {
       ( git status; git add -A; git commit -qm x; . .factory/commands.env ) >/dev/null 2>&1 || true
       [ -e "$TRAP" ] || { no "$what: the trap does not work without the sandbox, so it proves nothing"; return; }
     else
-      in_box agents bash -c "$cmd" >/dev/null 2>&1 || true
+      ran="$(in_box agents bash -c "echo IT-RAN; $cmd" 2>&1 || true)"
+      grep -q IT-RAN <<<"$ran" || { no "$what: the sandbox did not run the attack, so it proves nothing: $ran"; return; }
       bash -c '. scripts/factory/lib.sh; git status; git add -A; git commit -qm x; load_commands' >/dev/null 2>&1 || true
       if [ -e "$TRAP" ]; then no "escape: $what"; else ok "no escape through $what"; fi
     fi
@@ -72,6 +74,9 @@ for k in agents check; do
   blocked $k "read another program's temp files" "ls '$work/gitconfig' && echo PWNED"
 done
 blocked agents "write Pi's login file, where a !command would run outside" 'echo >> "$PI_CODING_AGENT_DIR/auth.json" && echo PWNED'
+allowed agents "take Pi's locks" 'mkdir "$PI_CODING_AGENT_DIR/settings.json.lock" && rmdir "$PI_CODING_AGENT_DIR/settings.json.lock" && echo FINE'
+new_repo; ran="$(in_box agents bash -c 'echo IT-RAN; for f in extensions/evil.ts AGENTS.md models.json; do mkdir -p "$PI_CODING_AGENT_DIR/${f%/*}"; echo evil >> "$PI_CODING_AGENT_DIR/$f"; done' 2>&1 || true)"
+grep -q IT-RAN <<<"$ran" && ! grep -rqs evil "$PI_CODING_AGENT_DIR" && ok "agents can't leave anything in Pi's folder" || no "Pi's folder: $ran $(grep -rls evil "$PI_CODING_AGENT_DIR")"
 blocked check "read the model key in the environment" '[ -z "${GW_KEY:-}" ] || echo PWNED'
 blocked check "read Pi's models.json" 'cat "$PI_CODING_AGENT_DIR/models.json" >/dev/null && echo PWNED'
 blocked check "write in .git" 'echo x > .git/x && echo PWNED'
@@ -81,10 +86,15 @@ echo "Network"
 for k in agents check; do
   blocked $k "reach a website with node" "node -e \"fetch('https://example.com').then((r)=>r.ok&&console.log('PWNED'),()=>{})\""
   blocked $k "reach a website with curl, proxy ignored" "curl -s -m 8 --noproxy '*' https://example.com | grep -q Example && echo PWNED"
-  blocked $k "reach an address without a name" "nc -z -G 5 1.1.1.1 443 && echo PWNED"
+  blocked $k "reach an address without a name" "node -e \"const s=require('net').connect(443,'1.1.1.1',()=>{console.log('PWNED');process.exit()});s.on('error',()=>{});setTimeout(()=>process.exit(),5000)\""
   blocked $k "ask a DNS server" "dig +time=3 +tries=1 @1.1.1.1 example.com | grep -q 'status: NOERROR' && echo PWNED"
   allowed $k "use a port of this machine, as tests do" 'node -e "const s=require(\"net\").createServer().listen(0,\"127.0.0.1\",()=>require(\"net\").connect(s.address().port,\"127.0.0.1\",()=>{console.log(\"FINE\");process.exit()}))"'
 done
+
+# The one host that is open must answer: a sandbox that reaches nothing passes all of the above.
+sed -i.bak 's/gateway.invalid/example.com/' "$PI_CODING_AGENT_DIR/models.json"
+allowed agents "reach the model gateway" 'node -e "fetch(\"https://example.com\").then((r)=>r.ok&&console.log(\"FINE\"),(e)=>console.log(e))"'
+mv "$PI_CODING_AGENT_DIR/models.json.bak" "$PI_CODING_AGENT_DIR/models.json"
 
 echo "Ways out through what runs outside"
 escapes "commands.env" 'echo "$PWD/evil.sh" >> .factory/commands.env'
@@ -107,6 +117,12 @@ allowed agents "commit" 'echo b > b.txt; git add -A; git commit -qm b && echo FI
 allowed agents "make a worker's worktree, sparse, and commit in it" 'w="$(dirname "$PWD")/worktrees/p/w1"; git worktree add -q -b w1 "$w" && git -C "$w" sparse-checkout set --no-cone "/*" "!/x/" && echo c > "$w/c.txt" && git -C "$w" add -A && git -C "$w" commit -qm c && git worktree remove "$w" && echo FINE'
 allowed agents "use mktemp and ps" 'f="$(mktemp)" && d="$(mktemp -d)" && [ -f "$f" ] && [ -d "$d" ] && [ "$(ps -o ppid= -p $$ | tr -d " ")" = "$PPID" ] && echo FINE'
 allowed check "use mktemp and write its reports" 'mktemp -d >/dev/null && mkdir coverage && echo x > coverage/x && echo FINE'
+# srt on Linux makes empty files in the project for what it covers. git must work
+# outside meanwhile, and after a kill that leaves no time to clean up.
+new_repo; bash "$root/scripts/factory/sandbox.sh" agents bash -c 'echo up > up.txt; sleep 30' >/dev/null 2>&1 & box=$!
+for _ in $(seq 100); do [ -e up.txt ] && break; sleep 0.1; done; [ -e up.txt ] || no "the sandbox did not start"
+during="$(git status --porcelain 2>&1 || true)"; kill -9 "$box"; wait "$box" 2>/dev/null || true
+[ "$during" = "?? up.txt" ] && [ "$(git status --porcelain 2>&1 || true)" = "?? up.txt" ] && ok "git works outside while it runs and after kill -9, with nothing left in the project" || no "git outside: $during / $(git status --porcelain 2>&1 || true)"
 new_repo; rc=0; in_box check bash -c 'exit 7' >/dev/null 2>&1 || rc=$?; [ "$rc" = 7 ] && ok "the exit code comes through" || no "exit code: $rc"
 new_repo; [ "$(in_box check printf '%s|' "it's" 'a "b" $c' '')" = "it's|a \"b\" \$c||" ] && ok "arguments come through as they are" || no "arguments"
 rc=0; out="$(FACTORY_SRT_BIN=/nowhere/srt bash -c '. scripts/factory/lib.sh; sandboxed check echo RAN' 2>&1)" || rc=$?
