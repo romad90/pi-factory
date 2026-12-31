@@ -369,6 +369,23 @@ ticket_blockers() {
     }' "$1" | sort -u
 }
 
+# ticket_blocker_reason <ticket file> <NN>: true when the list item that names
+# the blocker says why ("- 01: needs its parser", D249).
+ticket_blocker_reason() {
+  awk -v want="$2" '
+    /^## Blocked by/ { in_b = 1; next }
+    in_b && /^## /   { exit }
+    in_b && NF {
+      line = $0; gsub(/[`*]/, "", line)
+      sub(/^[ \t]*([-+*]|[0-9]+[.)])[ \t]+/, "", line)
+      n = split(line, w, /[ \t]+/); r = w[1]
+      sub(/^#/, "", r); sub(/[-.:;,].*/, "", r)
+      if (r !~ /^[0-9]+$/ || r + 0 != want + 0) next
+      for (i = 2; i <= n; i++) if (w[i] ~ /[A-Za-z]/ && w[i] != "and" && w[i] !~ /^#?[0-9]/) { ok = 1; exit }
+    }
+    END { exit !ok }' "$1"
+}
+
 # owner/name of origin when it is on github.com, else nothing. gh guesses the
 # repository from the remotes: with origin and an archived upstream it opened
 # the PR on upstream (get-port-7), so every gh call passes --repo with this.

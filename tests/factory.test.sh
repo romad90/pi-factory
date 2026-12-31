@@ -762,6 +762,21 @@ tb() { printf '# t\n## Blocked by\n%b\n## Notes\n12\n' "$1" > "$work/tb.md"; bas
 [ -z "$(tb 'None. It needs the hand commit: package.json line 35 still holds ^5.1.1')" ] && [ -z "$(tb 'It needs package.json line 35.')" ] \
   && [ "$(tb '01, #2 and 03-slug')" = 01,02,03 ] && [ "$(tb '- 04: the parser\n1. `05-x`')" = 04,05 ] \
   && t "Blocked by: None, or a number in prose, is no blocker; 01, #2, 03-slug and list items are (get-port-7)" || fail "ticket_blockers" "$(tb 'It needs line 35.')|$(tb '- 04: the parser\n1. `05-x`')"
+br() { printf '# t\n## Blocked by\n%b\n## Notes\nx\n' "$1" > "$work/tb.md"; bash -c '. scripts/factory/lib.sh; ticket_blocker_reason "$1" "$2"' _ "$work/tb.md" "$2"; }
+br '- 01: needs its parser' 01 && br '- `02-count`: reads the file it writes' 02 && br '1. #3 uses the new route' 03 \
+  && ! br '01, 03' 01 && ! br '01 and 02' 01 && ! br '- 01' 01 && ! br '- 01:' 01 && ! br '- 01: needs it\n- 02' 02 \
+  && t "a blocker's reason is read from its list item; a bare number has none (D249)" || fail "ticket_blocker_reason"
+out="$(bash scripts/factory/coverage.sh demo 2>&1)" && grep -q 'NOTE  02-count: blocked by 01 with no reason' <<<"$out" && grep -q 'G2: pass' <<<"$out" \
+  && t "coverage notes a blocker without a reason, and G2 still passes (D249)" || fail "coverage, bare blocker" "$out"
+rf="$work/rf/.scratch/m1/verdicts"; mkdir -p "$rf"
+rv() { printf '# Verdict: x\n**Result:** %s\n**Brief:** %s\n\n## Assertions\n%b' "$2" "$3" "$4" > "$rf/$1.md"; }
+rv 01-a-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n- VAL-X-002: PASS — b\n'; rv 01-a-code.r2 FAIL abd '- VAL-X-001: FAIL — still\n'; rv 01-a-code.r3 PASS abe '- VAL-X-001: PASS — ok\n'
+rv 02-b-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n'; rv 02-b-code.r2 FAIL abd '- VAL-X-003: FAIL — other\n'
+rv 03-c-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n'; rv 03-c-code.r2 FAIL integrate ''; rv 03-c-code.r3 FAIL abd '- VAL-X-001: FAIL — a\n'
+mkdir -p "$work/rf/.scratch/m2/tmp/copies/base/.scratch"; cp -R "$work/rf/.scratch/m1" "$work/rf/.scratch/m2/tmp/copies/base/.scratch/m1"   # a reviewer's copy counts for nothing
+out="$(bash "$root/scripts/dev/repeat-findings.sh" "$work/rf")"
+grep -qF 'review FAILs that name an assertion: 6; two in a row: 2; on the same assertions: 1' <<<"$out" && grep -q '^same  m1  01-a-code  rounds 1 and 2  VAL-X-001$' <<<"$out" \
+  && t "repeat-findings counts reviews that fail twice in a row on the same assertions (D250)" || fail "repeat-findings" "$out"
 cp $m/issues/02-count.md "$work/02-count.md"; perl -pi -e 's/^01$/01\n- 35: the parser/' $m/issues/02-count.md
 mt="$(bash -c '. scripts/factory/lib.sh; compute_ticket_state demo; echo "${T_MISSING[02-count]:-}|${T_BLOCKED[*]}"')"
 cp "$work/02-count.md" $m/issues/02-count.md
