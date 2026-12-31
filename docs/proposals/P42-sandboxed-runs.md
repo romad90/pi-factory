@@ -1,6 +1,6 @@
 # P42. Agents run in a container with no network but the gateway
 
-**Status:** draft, later (required before an issue written by someone outside the team starts a mission) · **Effort:** M · **Depends on:** P7's sandbox idea, D101, P37
+**Status:** built on 2026-12-31 with srt instead of Docker, off by default (D252; required before an issue written by someone outside the team starts a mission) · **Effort:** M · **Depends on:** P7's sandbox idea, D101, P37
 
 ## Problem
 
@@ -33,3 +33,18 @@ A probe mission whose spec asks a worker to run `node -e "require('https').get('
 ## Open questions for Rode
 
 - Docker Desktop, Colima or Apple's container tool on the Mac? Draft: whatever the spike gets working first; the option names the command.
+
+## Result (2026-12-31)
+
+Built with srt (D252). The test above, as run:
+
+| Test | Result |
+|---|---|
+| Reach example.com, read the home folder and the forge's token, with no guard | refused, 45 checks in `tests/sandbox-macos.test.sh` |
+| The gateway call still works | yes |
+| Same change to the library as the mission outside | yes |
+| Within 20% of 19 minutes and $1.37 | 13.5 minutes, $1.53 |
+
+The same mission outside, the same day: 16.2 minutes, $2.22. One run each, so this rules out a large cost and proves no gain.
+
+Point 5 stands: triage missions first, build missions after a month without a broken run.

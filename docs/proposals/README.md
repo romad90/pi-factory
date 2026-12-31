@@ -46,7 +46,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | built in part (D213, D214) | D68, D141 |
 | P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | built for GitHub (D214) and GitLab (D221, not yet tried on a real GitLab) | P37, P39; P16 step 1 |
 | P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | step 1 built (D248) | D168, D91 |
-| P42 | [Agents run in a container with no network but the gateway](P42-sandboxed-runs.md) | draft, later | P7, D101, P37 |
+| P42 | [Agents run in a container with no network but the gateway](P42-sandboxed-runs.md) | built with srt instead of Docker, off by default (D252) | P7, D101, P37 |
 | P43 | [A red CI check on the draft PR becomes one fix round, at most twice](P43-ci-failure-round.md) | draft, later | D189, D41 |
 | P44 | [A model decides the merge](P44-model-merge-gate.md) | rejected | — |
 | P45 | [Jira automation, webhooks and CI jobs as triggers, now](P45-jira-and-webhook-triggers.md) | rejected for now | — |

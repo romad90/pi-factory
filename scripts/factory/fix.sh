@@ -77,7 +77,7 @@ case "$cmd" in
       label="${pair%%|*}"; c="${pair#*|}"
       [ -n "$c" ] || { echo "  - $label: not configured"; continue; }
       if [ "$label" = lint ]; then ok() { run_lint "$dir/lint.log" 2>/dev/null; }   # D62: new errors only
-      else ok() { bash -c "$c" > "$dir/$label.log" 2>&1; }; fi
+      else ok() { sandboxed check bash -c "$c" > "$dir/$label.log" 2>&1; }; fi
       if ok; then echo "  ✓ $label"
       else echo "  ✗ $label (log: $dir/$label.log)"; bash "$here/checkpoint.sh" --light "$slug" >/dev/null; exit 1; fi
     done

@@ -65,6 +65,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
+! sandbox_on || echo "bench: FACTORY_SANDBOX does not cover bench runs: these agents run as you" >&2
 
 BENCH="${FACTORY_BENCH_DIR:-.factory/bench}"
 CASES="$BENCH/cases.tsv"

@@ -31,7 +31,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 rc=-1; secs=0
 if [ -n "${FACTORY_TEST_CMD:-}" ]; then
   start="$(date +%s)"
-  bash -c "$FACTORY_TEST_CMD" > "$tmp/tests.log" 2>&1 && rc=0 || rc=$?
+  sandboxed check bash -c "$FACTORY_TEST_CMD" > "$tmp/tests.log" 2>&1 && rc=0 || rc=$?
   secs=$(( $(date +%s) - start ))
 fi
 bash "$here/health.sh" details > "$tmp/health.txt" 2>/dev/null || true

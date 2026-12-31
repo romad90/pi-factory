@@ -130,7 +130,7 @@ log="$dir/logs/$ticket-integrate.log"
 run_check() {                # <label> <command>
   [ -n "$2" ] || { echo "  - $1: not configured (.factory/commands.env)" | tee -a "$log"; return 0; }
   echo "  - $1: $2" | tee -a "$log"
-  bash -c "$2" >>"$log" 2>&1
+  sandboxed check bash -c "$2" >>"$log" 2>&1
 }
 
 lint_fail=""

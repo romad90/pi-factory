@@ -3514,6 +3514,51 @@ bad=0; for v in "" 5 59 abc "60 extra"; do
 done
 [ "$bad" = 0 ] && t "factory intake --every refuses no number, a number under 60, and a word after it (D216)" || fail "intake --every" "$out"
 
+echo "Sandbox (P42, D252)"
+# srt and uname are stand-ins here, so this runs on Linux too. What the real
+# sandbox stops is tests/sandbox-macos.test.sh's work, on a Mac.
+mkdir -p "$work/mac" "$PI_CODING_AGENT_DIR"; printf '#!/bin/sh\necho Darwin\n' > "$work/mac/uname"
+cat > "$work/mac/srt" <<'SRT'
+#!/usr/bin/env bash
+[ "$1" != --version ] || { echo 0.0.84; exit 0; }
+[ "$1" = -s ] && [ "$3" = -- ] || exit 97
+policy="$2"; shift 3; kind="$(basename "$policy")"
+printf '%s|%s|%s|%s\n' "${kind%%-*}" "${GW_KEY:-none}" "${GITHUB_TOKEN:-none}" "$*" >> "$SRT_LOG"
+exec "$@"
+SRT
+chmod +x "$work/mac/uname" "$work/mac/srt"; export SRT_LOG="$work/srt.log"; : > "$SRT_LOG"
+models_keep=""; [ ! -f "$PI_CODING_AGENT_DIR/models.json" ] || models_keep="$(cat "$PI_CODING_AGENT_DIR/models.json")"
+printf '{"providers":{"gw":{"baseUrl":"https://gateway.invalid/v1","apiKey":"$GW_KEY"}}}' > "$PI_CODING_AGENT_DIR/models.json"
+boxed() { PATH="$work/mac:$PATH" FACTORY_SANDBOX=srt GW_KEY=k GITHUB_TOKEN=t "$@"; }
+boxed bash -c '. scripts/factory/lib.sh; sandboxed agents true; sandboxed check true'
+[ "$(cat "$SRT_LOG")" = $'agents|k|none|true\ncheck|none|none|true' ] \
+  && t "sandboxed: agents keep the model key, the project's commands get no key at all (D252)" || fail "sandbox keys" "$(cat "$SRT_LOG")"
+pol="$(git rev-parse --git-common-dir)/pi-factory/sandbox"
+node -e 'const fs=require("fs"),d=process.argv[1],r=(k)=>JSON.parse(fs.readFileSync(d+"/"+fs.readdirSync(d).find((f)=>f.startsWith(k+"-")),"utf8"));
+  const a=r("agents"),c=r("check"),is=(x,m)=>{if(!x){console.log(m);process.exit(1)}};
+  is(a.network.allowedDomains.join()==="gateway.invalid","agents reach "+a.network.allowedDomains);is(!c.network.allowedDomains.length,"a check has network");
+  for(const p of [a,c]){is(p.filesystem.denyWrite.some((f)=>f.endsWith("/.factory")),".factory is writable");is(p.filesystem.denyWrite.some((f)=>f.endsWith("/.git/config")),".git/config is writable")}
+  is(!c.filesystem.allowRead.some((f)=>f.includes("pi-agent")),"a check reads Pi'"'"'s folder")' "$pol" > "$work/pol.out" 2>&1 \
+  && t "sandbox policy: the gateway only for agents, no network for a check, .factory and git's config closed to both (D252)" || fail "sandbox policy" "$(cat "$work/pol.out")"
+rc=0; out="$(boxed env FACTORY_SRT_BIN="$work/none" bash -c '. scripts/factory/lib.sh; sandboxed check echo RAN' 2>&1)" || rc=$?
+[ "$rc" = 2 ] && ! grep -q RAN <<<"$out" && grep -q 'npm install -g @anthropic-ai/sandbox-runtime@0' <<<"$out" \
+  && t "sandboxed: without srt nothing runs, and it says how to install it (D252)" || fail "sandbox without srt" "rc=$rc $out"
+rc=0; out="$(FACTORY_SANDBOX=yes bash scripts/factory/next.sh demo 2>&1)" || rc=$?
+[ "$rc" = 2 ] && grep -q "FACTORY_SANDBOX is 'yes'" <<<"$out" && t "FACTORY_SANDBOX: an unknown value stops, never read as off (D252)" || fail "sandbox bad value" "rc=$rc $out"
+cp .factory/commands.env "$work/commands.env.sbx"; echo 'FACTORY_SANDBOX=srt   # on' >> .factory/commands.env
+[ "$(FACTORY_SANDBOX=off bash -c '. scripts/factory/lib.sh; echo "$FACTORY_SANDBOX"')" = srt ] \
+  && t "FACTORY_SANDBOX: a project that asks for the sandbox gets it, whatever the environment says (D252)" || fail "sandbox commands.env"
+cp "$work/commands.env.sbx" .factory/commands.env
+: > "$SRT_LOG"; bash scripts/factory/pause.sh resume runner >/dev/null 2>&1 || true
+boxed env PI_ARGS_LOG="$work/pi.args" FACTORY_PI_BIN="$work/pi dir/pi bin" CRIT_MODE=none bash -c '. scripts/factory/lib.sh; sandboxed agents "$FACTORY_PI_BIN" -p x' >/dev/null 2>&1 || true
+grep -q '^agents|.*pi dir/pi bin -p x$' "$SRT_LOG" && grep -q 'sandboxed agents "\${pi_cmd\[@\]}" -p --mode json' scripts/factory/run.sh \
+  && t "run.sh starts Pi in the sandbox, a path with spaces included (D252)" || fail "sandbox pi" "$(cat "$SRT_LOG")"
+# setup.mjs rehearses a person's own commands before any agent; bench.sh says it isn't covered.
+naked="$(grep -nE 'bash -c "\$(FACTORY_(TEST|LINT|EXTRA|HEALTH)_CMD|cmd|c|2)"' scripts/factory/*.sh | grep -vE 'sandboxed check bash -c|/bench\.sh:' || true)"
+[ -z "$naked" ] && t "every script runs the project's commands through the sandbox (D252)" || fail "commands outside the sandbox" "$naked"
+if [ -n "$models_keep" ]; then printf '%s' "$models_keep" > "$PI_CODING_AGENT_DIR/models.json"; else rm -f "$PI_CODING_AGENT_DIR/models.json"; fi
+git config --unset extensions.worktreeConfig || true
+
 echo "Install once (D92)"
 mkdir -p "$PI_CODING_AGENT_DIR"
 printf '{"subagents":{"agentOverrides":{"factory-worker":{"model":"gw/maker-2","thinking":"low"}}}}' > "$PI_CODING_AGENT_DIR/settings.json"

@@ -112,7 +112,7 @@ fi
 for check in tests extra; do
   cmd="$FACTORY_TEST_CMD"; [ "$check" = extra ] && cmd="$FACTORY_EXTRA_CMD"
   [ -n "$cmd" ] || continue
-  bash -c "$cmd" > "$tmp/$check.out" 2>&1 || fail "$check" "$tmp/$check.out"
+  sandboxed check bash -c "$cmd" > "$tmp/$check.out" 2>&1 || fail "$check" "$tmp/$check.out"
 done
 
 # 5. The requirement map (B17, D210): each requirement the ticket lists has a

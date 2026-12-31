@@ -27,7 +27,7 @@ The principles, borrowed from Factory's *Missions* and hardened over six mission
 - **Judges from another model family.** Critic ≠ author, strategy critic ≠ architect; reviewers, validator and steward ≠ workers, linted in CI.
 - **Scripts decide what code can decide.** Rounds, models, staleness, guards and gates are computed, never self-reported. A model judges only what is left.
 - **The intent sets the reference.** Feature and bugfix: the contract; refactor: frozen tests that don't change by a line; maintenance: today's code.
-- **Agents can't do harm.** A command guard blocks dangerous tool calls live and scrubs secrets from their environment; a patch guard rejects unsafe changes deterministically.
+- **Agents can't do harm.** A command guard blocks dangerous tool calls live and scrubs secrets from their environment; a patch guard rejects unsafe changes deterministically. On macOS an optional [sandbox](#security-three-walls) refuses what the guards can't see.
 - **Agnostic machinery, owned content.** No language or framework baked in; practices arrive as content the roles read.
 - **A change is a claim until it is measured.** The same cases, one variable, the noise known, an interval on the result. The next section is the method.
 
@@ -38,7 +38,7 @@ A useful way to read this repository: each level exists because the one below it
 | Level | What it adds | Here | Still open |
 |---|---|---|---|
 | 1. Hands | the agent acts | Pi agents with few tools, the command guard | |
-| 2. Memory and walls | it can stop, resume and do no harm | state in git, recovery after a crash (D251), `journal.sh`, worktrees, patch guard, `FACTORY_MAX_COST` (D248) | agents run as your user, with no sandbox: [P42](docs/proposals/P42-sandboxed-runs.md) |
+| 2. Memory and walls | it can stop, resume and do no harm | state in git, recovery after a crash (D251), `journal.sh`, worktrees, patch guard, `FACTORY_MAX_COST` (D248) | the sandbox (`FACTORY_SANDBOX=srt`, D252) is off by default and on macOS only: [P42](docs/proposals/P42-sandboxed-runs.md) |
 | 3. A check that can fail | "done" is proven | a contract before the code, new tests that must fail on the old code, `verify.sh` | each gate's recall is not measured: [P23](docs/proposals/P23-gates-that-cannot-be-fooled.md) |
 | 4. Feedback | a retry learns from the last one | the verdict and the journal reach the next round, an integration that fails twice the same way stops | a review that fails twice on the same assertions goes on, by choice: 3 cases on the gym, all passed later (D250) |
 | 5. Shape | work runs in parallel where it can | tickets with `Covers` and `Blocked by`, up to four workers at once | a blocker without a reason is noted, not refused (D249) |
@@ -262,6 +262,36 @@ A pack is a shape (how the software runs and fails), not a label: a batch bot is
 
 `install-into.sh <repo> --pack api`. Each pack is a checklist for the contract critic (G1) and `QB-` items for the code steward (G5); both are yours to edit once installed. **On a blank page, install the pack:** conventions are cheapest before the first line. **On existing code, prune it first:** consistency with what's there beats any ideal. Details: [packs/README.md](packs/README.md).
 
+## Security: three walls
+
+An agent reads text that others wrote: code, issues, test output. One injected line can steer it. So the question is what it can reach, not whether it behaves.
+
+| Wall | How it works | What gets past it |
+|---|---|---|
+| **Command guard** | reads each command before it runs, and refuses the dangerous ones | a command hidden in a script the agent wrote |
+| **Sandbox** (new, `FACTORY_SANDBOX=srt`, macOS) | the operating system refuses, whatever the command looks like | what it leaves open: see below |
+| **Patch guard, then your review** | checks each change before it lands | a harmful change that looks right |
+
+With the sandbox on, a mission has two closed rooms. The second matters as much as the first: the factory runs tests that an agent wrote.
+
+| | Agents | The project's lint and tests |
+|---|---|---|
+| Network | the model gateway only | none |
+| Your home folder: SSH keys, forge login | closed | closed |
+| Model key | readable | removed |
+| Can write in | the project and its worktrees | the project, but not `.git` |
+| The factory's settings, git's config and hooks | read-only | read-only |
+
+To turn it on, install the sandbox once per Mac:
+
+```bash
+npm install -g @anthropic-ai/sandbox-runtime@0.0.84
+```
+
+Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. `tests/sandbox-macos.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
+
+**Still open:** agents can read the model key and reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
+
 ## What it guarantees, and what it doesn't
 
 **Guaranteed by scripts and CI** (not by a model's goodwill):
@@ -284,7 +314,7 @@ A pack is a shape (how the software runs and fails), not a label: a batch bot is
 - **A green gate judged by a model can still be wrong.** In mission 6, four model judges passed "the public surface is unchanged" while an inferred return type had changed it; a mechanical diff of the declarations caught it after validation. A mission's done condition is now a command `verify.sh` runs; put the API report check and the mutation threshold there (the architect does).
 - **The wall is firmer, not absolute.** Workers' worktrees don't contain `instrument/`, and the command guard blocks routes to it (git show, git log, reads). A separate repo is the hard version.
 - **Behavior evidence needs a harness.** Without one, G4 passes only on human acceptance, and the MR shows it under Known limits.
-- **The command guard is a deny-list, and it loads only in a trusted project.** It stops the known dangerous commands, not every possible one; the patch guard and CI stand behind it. An OS sandbox for agent commands is studied in the [sandboxing study](docs/research/agent-sandboxing.md).
+- **The command guard is a deny-list, and it loads only in a trusted project.** It stops the known dangerous commands, not every possible one; the patch guard and CI stand behind it. The [sandbox](#security-three-walls) closes most of that gap, but it is off by default and on macOS only.
 - **The steward is a model.** The ratchet and the "explain every file" check are mechanical; the judgement on clarity is not. Two families and evidence per item limit the risk; your review of the MR stays.
 - **The lead is the most expensive agent.** Its conversation grows for the whole mission and is resent every turn; a fresh session per step is planned (P23, section 7).
 - **It is built for one person, on a laptop or a cloud workspace, under a shared request quota.** Concurrency defaults are conservative.

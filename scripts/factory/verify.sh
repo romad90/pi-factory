@@ -33,7 +33,7 @@ for c in "${cmds[@]}"; do
     result=FAIL; rows+="- \`$c\`: REFUSED by the command guard ($why)"$'\n'; continue
   fi
   start="$(date +%s)"; rc=0
-  bash -c "$c" > "$tmp" 2>&1 </dev/null || rc=$?
+  sandboxed check bash -c "$c" > "$tmp" 2>&1 </dev/null || rc=$?
   secs=$(( $(date +%s) - start ))
   [ "$rc" -eq 0 ] || result=FAIL
   # The end of its output, redacted (a test log can print a secret).
