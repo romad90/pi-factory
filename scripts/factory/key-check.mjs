@@ -4,11 +4,13 @@
 // changes every day fails here, before a mission starts, and tells a refused
 // key from a worker's mistake when one dies during a wave.
 //
-// Usage: node scripts/factory/key-check.mjs
+// Usage: node scripts/factory/key-check.mjs [--prove]
+//   --prove  a gateway that accepts the key is asked again with a made-up one.
+//            If it takes that too, its answer proves nothing: exit 2.
 // Exit 0: every key is accepted (or its gateway has no /models to ask).
 //      1: a gateway refuses the key (401, 403), or there is no key.
 //      3: a gateway does not answer: this says nothing about the key.
-//      2: no provider to ask.
+//      2: no provider to ask, or an answer that proves nothing (--prove).
 // Limit: a gateway that lists its models to anyone accepts every key here.
 // Keys are never printed, nor what a key command prints.
 import { execFileSync } from "node:child_process";
@@ -28,13 +30,16 @@ for (const { model } of agentModels()) {
   if (gw.skip) skipped.add(gw.skip); else seen.set(`${gw.name}@${gw.base}`, gw);
 }
 if (!seen.size) { console.log(`key: nothing to ask: ${[...skipped].join("; ") || "no agent model"}`); process.exit(2); }
-let refused = 0, silent = 0;
+const ask = async (gw, key) => {
+  try { return (await fetch(`${gw.base}/models`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) })).status; } catch { return 0; }
+};
+let refused = 0, silent = 0, open = 0;
 for (const gw of seen.values()) {
   if (!gw.key) { console.log(`key: ${gw.name}: no key`); refused++; continue; }
-  let status = 0;
-  try { status = (await fetch(`${gw.base}/models`, { headers: { authorization: `Bearer ${gw.key}` }, signal: AbortSignal.timeout(15000) })).status; } catch {}
+  const status = await ask(gw, gw.key);
   if (status === 401 || status === 403) { console.log(`key: ${gw.name}: refused (${status})`); refused++; }
   else if (!status || status >= 500) { console.log(`key: ${gw.name}: no answer${status ? ` (${status})` : ""}`); silent++; }
+  else if (process.argv.includes("--prove") && ![401, 403].includes(await ask(gw, "made-up-key"))) { console.log(`key: ${gw.name}: takes any key`); open++; }
   else console.log(`key: ${gw.name}: ok`);
 }
-process.exitCode = refused ? 1 : silent ? 3 : 0;
+process.exitCode = refused ? 1 : silent ? 3 : open ? 2 : 0;

@@ -1517,16 +1517,20 @@ provider_error_line() {             # <text>: the line that shows a provider err
 
 # --- the key (D253) -------------------------------------------------------------
 # key_error_line <text>: the line of a run that shows its key was refused, or
-# nothing. "401" alone proves nothing, a project's own tests print it: either
-# the words are a gateway's about an API key, or the gateway refuses the key now.
+# nothing. A project's own tests print such lines too, so the gateway decides:
+# a key it takes, when it refuses a made-up one, was not refused. When it can't
+# tell, words about an API key count, and a 401 alone does not.
 key_error_line() {
-  local l
+  local l rc=0
   l="$(grep -Eio '(invalid|incorrect|expired|revoked|missing)[ _-](proxy server token|api[ _-]?key|virtual key).*|\b(api[ _-]?key|virtual key)( provided)?( is| has)? (invalid|expired|revoked|disabled).*' <<<"$1" | head -1 || true)"
   if [ -z "$l" ]; then
     l="$(grep -Ei '\b(401|403)\b|unauthori[sz]ed|authentication[ _]?error|expired.{0,20}(token|key)|(token|key).{0,20}expired' <<<"$1" | head -1 || true)"
     [ -n "$l" ] || return 0
-    local rc=0; node "$FACTORY_LIB_DIR/key-check.mjs" >/dev/null 2>&1 || rc=$?
+    node "$FACTORY_LIB_DIR/key-check.mjs" >/dev/null 2>&1 || rc=$?
     [ "$rc" = 1 ] || return 0
+  else
+    node "$FACTORY_LIB_DIR/key-check.mjs" --prove >/dev/null 2>&1 || rc=$?
+    [ "$rc" != 0 ] || return 0
   fi
   printf '%s\n' "${l:0:300}"
 }

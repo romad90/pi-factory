@@ -16,9 +16,9 @@ export HOME="$work/home"; mkdir -p "$HOME"; unset PI_CODING_AGENT_DIR PI_FACTORY
 # --- the gateway: /models answers the key in $work/key, 401 to any other
 printf 'monday' > "$work/key"
 cat > "$work/gw.mjs" <<'E'
-import http from "node:http"; import fs from "node:fs";
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 const [keyFile, portFile] = process.argv.slice(2);
-const s = http.createServer((q, r) => { const ok = q.headers.authorization === "Bearer " + fs.readFileSync(keyFile, "utf8"); r.statusCode = ok ? 200 : 401; r.end(ok ? '{"data":[]}' : '{"error":"no"}'); });
+const s = http.createServer((q, r) => { const ok = fs.existsSync(path.join(path.dirname(keyFile), "open")) || q.headers.authorization === "Bearer " + fs.readFileSync(keyFile, "utf8"); r.statusCode = ok ? 200 : 401; r.end(ok ? '{"data":[]}' : '{"error":"no"}'); });
 s.listen(0, "127.0.0.1", () => fs.writeFileSync(portFile, String(s.address().port)));
 E
 node "$work/gw.mjs" "$work/key" "$work/port" & gw=$!
@@ -125,7 +125,7 @@ cat > "$work/agent" <<E
 #!/usr/bin/env bash
 echo ran >> "$work/ran"; m=$m
 [ "\$(cat ~/.pi/agent/day-key)" = "\$(cat "$work/key")" ] || { echo "Error: 401 status code (no body)"; exit 1; }
-[ ! -e "$work/own-401" ] || { echo "the project's test printed 401 Unauthorized"; exit 1; }
+[ ! -e "$work/own-401" ] || { cat "$work/own-401"; exit 1; }
 mkdir -p \$m/probes; echo 'process.exit(0)' > \$m/probes/p.js
 printf '# Investigation: k\n\n## Conclusion\n**Cause:** fixed.\n**Class:** already-fixed\n**Probe:** .scratch/k/probes/p.js\n' > \$m/investigation.md; echo '{}'
 E
@@ -137,7 +137,12 @@ printf thursday > "$work/key"; mission
   && t "run.sh: the key changed during the mission: renewed, the wave runs again, the mission goes on (D253)" || fail "key rotated" "rc=$rc ran=$(ran) $out"
 printf friday > "$work/key"; touch "$work/no-renew"; mission
 [ "$rc" = 3 ] && [ "$(ran)" = 1 ] && [ -e $m/state/PAUSED.md ] && has 'the key was refused' && t "run.sh: it can't be renewed: paused, exit 3, one wave paid" || fail "key dead" "rc=$rc ran=$(ran) $out"
-rm "$work/no-renew"; start; touch "$work/own-401"; mission
+rm "$work/no-renew"; start; printf "the project's test printed 401 Unauthorized" > "$work/own-401"; mission
 [ "$rc" = 2 ] && [ "$(ran)" = 1 ] && ! has 'key was refused' && t "run.sh: a 401 the project's own code prints, with a good key, is not a key problem" || fail "own 401" "rc=$rc $out"
+printf 'the project'"'"'s test printed Invalid API key' > "$work/own-401"; mission
+[ "$rc" = 2 ] && [ "$(ran)" = 1 ] && ! has 'key was refused' && t "run.sh: nor is its own \"Invalid API key\", when the gateway takes our key and refuses a made-up one" || fail "own invalid key" "rc=$rc ran=$(ran) $out"
+touch "$work/open"; mission
+[ "$(ran)" -gt 1 ] && has 'the key was refused' && t "run.sh: a gateway that takes any key proves nothing: the words count" || fail "open gateway" "rc=$rc ran=$(ran) $out"
+rm "$work/open" "$work/own-401"
 [ -z "$(ls "$HOME/.pi-factory/running")" ] && t "run.sh leaves no mark when it ends" || fail "marks" "$(ls "$HOME/.pi-factory/running")"
 echo; if [ "$bad" = 0 ]; then echo "ALL $n CHECKS PASSED"; else echo "$bad CHECK(S) FAILED, $n passed"; exit 1; fi
