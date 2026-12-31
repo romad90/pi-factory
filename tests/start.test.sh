@@ -13,12 +13,14 @@ export GIT_CONFIG_GLOBAL="$work/gitconfig" GIT_CONFIG_NOSYSTEM=1 FACTORY_NOTIFY=
 printf '[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
 export HOME="$work/home"; mkdir -p "$HOME"; unset PI_CODING_AGENT_DIR PI_FACTORY_HOME FACTORY_MODE FACTORY_STABLE_REF FACTORY_TEAM_DIR
 
-# --- the gateway: /models answers the key in $work/key, 401 to any other
+# --- the gateway: takes the key in $work/key, 401 to any other. $work/open: it
+# takes any key. $work/open-list: it lists its models to anyone, and only a call
+# to a model needs the key.
 printf 'monday' > "$work/key"
 cat > "$work/gw.mjs" <<'E'
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 const [keyFile, portFile] = process.argv.slice(2);
-const s = http.createServer((q, r) => { const ok = fs.existsSync(path.join(path.dirname(keyFile), "open")) || q.headers.authorization === "Bearer " + fs.readFileSync(keyFile, "utf8"); r.statusCode = ok ? 200 : 401; r.end(ok ? '{"data":[]}' : '{"error":"no"}'); });
+const s = http.createServer((q, r) => { const on = (f) => fs.existsSync(path.join(path.dirname(keyFile), f)), ok = on("open") || (on("open-list") && q.url === "/models") || q.headers.authorization === "Bearer " + fs.readFileSync(keyFile, "utf8"); r.statusCode = !ok ? 401 : q.method === "POST" ? 400 : 200; r.end(ok ? '{"data":[]}' : '{"error":"no"}'); });
 s.listen(0, "127.0.0.1", () => fs.writeFileSync(portFile, String(s.address().port)));
 E
 node "$work/gw.mjs" "$work/key" "$work/port" & gw=$!
@@ -141,7 +143,14 @@ rm "$work/no-renew"; start; printf "the project's test printed 401 Unauthorized"
 [ "$rc" = 2 ] && [ "$(ran)" = 1 ] && ! has 'key was refused' && t "run.sh: a 401 the project's own code prints, with a good key, is not a key problem" || fail "own 401" "rc=$rc $out"
 printf 'the project'"'"'s test printed Invalid API key' > "$work/own-401"; mission
 [ "$rc" = 2 ] && [ "$(ran)" = 1 ] && ! has 'key was refused' && t "run.sh: nor is its own \"Invalid API key\", when the gateway takes our key and refuses a made-up one" || fail "own invalid key" "rc=$rc ran=$(ran) $out"
-touch "$work/open"; mission
+touch "$work/open-list"; mission
+[ "$rc" = 2 ] && [ "$(ran)" = 1 ] && ! has 'key was refused' && t "run.sh: the same with a gateway that lists its models to anyone" || fail "own invalid key, open list" "rc=$rc ran=$(ran) $out"
+rm "$work/own-401"; printf saturday > "$work/key"; mission
+[ "$rc" = 0 ] && [ "$(ran)" = 2 ] && has 'is renewed: going on' && t "run.sh: that gateway refuses our old key: renewed, the mission goes on" || fail "key rotated, open list" "rc=$rc ran=$(ran) $out"
+printf sunday > "$work/key"; touch "$work/no-renew"; start --login; rm "$work/no-renew"
+[ "$rc" = 1 ] && has 'the key is refused' && t "start: and it says so before a mission" || fail "start, open list" "rc=$rc $out"
+start --login; rm "$work/open-list"
+printf 'the project'"'"'s test printed Invalid API key' > "$work/own-401"; touch "$work/open"; mission
 [ "$(ran)" -gt 1 ] && has 'the key was refused' && t "run.sh: a gateway that takes any key proves nothing: the words count" || fail "open gateway" "rc=$rc ran=$(ran) $out"
 rm "$work/open" "$work/own-401"
 [ -z "$(ls "$HOME/.pi-factory/running")" ] && t "run.sh leaves no mark when it ends" || fail "marks" "$(ls "$HOME/.pi-factory/running")"
