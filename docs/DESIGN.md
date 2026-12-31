@@ -143,6 +143,8 @@ The factory builds and maintains bots, APIs, front ends and batch jobs, in any l
 | The worktree is the patch of last resort (D60) | A run that changed files must never count as "no patch". When the wave returns no path, `integrate.sh` rebuilds the patch from the worker's worktree instead of trusting the lead to look for it. |
 | A contract can freeze paths (D61) | A maintenance mission must not change the code it describes. Prose didn't stop a worker; the patch guard does, before anything is applied. Tests next to the code stay allowed. |
 | Lint fails only on new errors (D62) | Legacy code fails the team lint, and a worker that can't pass it ends up silencing checks. A baseline of today's errors keeps the bar where it is without asking anyone to fix what the mission must not touch. |
+| A refused key pauses, is renewed, and is no round (D253) | A key that changes every day ended runs mid-mission, and each counted as a worker's failure. |
+| One command from login to a project ready to work (D254) | A new person had about ten steps to do in order, and each project had its own. |
 | A run killed during an integration is recovered by the next one (D251) | The commit and its record are two steps. A crash between them made the factory build the same ticket again and stop. |
 | A ticket is reset by a script (D63) | A ticket's state lives in three places; a reset that misses one rebuilds at the wrong round. |
 | AGENTS.md stays yours (D64) | It is in every agent's context, so each line is paid on every call; the factory's rules live in `docs/agents/factory.md` and the briefs name it. |

@@ -38,7 +38,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/lib.sh"
 
 feature="${1:?usage: run.sh <feature> [--no-preflight] [--max-steps N]}"; shift
-preflight=1; max_steps=60
+args=("$@"); preflight=1; max_steps=60
 while [ $# -gt 0 ]; do case "$1" in
   --no-preflight) preflight=0 ;;
   --max-steps) max_steps="${2:?}"; shift ;;
@@ -81,7 +81,10 @@ keep_remote() {
   if GIT_TERMINAL_PROMPT=0 git push -q origin "HEAD:refs/factory/$feature" >/dev/null 2>&1; then kept="$head"
   elif [ -z "$keep_warned" ]; then keep_warned=1; say "could not push refs/factory/$feature to origin: the mission goes on, on this disk only"; fi
 }
-trap keep_remote EXIT
+# D254: while a mission runs here, factory start does not change the scripts it runs.
+mark="${PI_FACTORY_HOME:-$HOME/.pi-factory}/running/$$"
+{ mkdir -p "${mark%/*}" && : > "$mark"; } 2>/dev/null || true
+trap 'rm -f "$mark"; keep_remote' EXIT
 
 # --- running one workflow file -----------------------------------------------
 # run_workflow <file>: prints the workflow's return value as JSON; non-zero
@@ -175,9 +178,25 @@ cost_cap() {
   stop 2 "the mission's cost cap is reached: $runs runs cost \$$(LC_ALL=C printf '%.2f' "$spent"), FACTORY_MAX_COST is \$$max_cost. The $1 wave did not start and nothing is lost. To go on, raise the cap and run again"
 }
 
+# key_refused <text> <where> (D253): a run died because its key was refused, as
+# one that changes every day does. No agent did bad work, so it is no round. The
+# mission pauses, the key is renewed, and once a gateway accepts it the mission
+# goes on by itself; after three renewals, or with no way to renew, exit 3.
+key_refused() {
+  local line n="${FACTORY_KEY_RENEWED:-0}"; line="$(key_error_line "$1")"
+  [ -n "$line" ] || return 0
+  bash "$here/pause.sh" "$feature" "the key was refused in $2, no round recorded: $line" >/dev/null
+  if [ "$n" -lt 3 ] && renew_key && node "$here/key-check.mjs" >/dev/null 2>&1; then
+    say "the key was refused in $2 and is renewed: going on, no round recorded"
+    FACTORY_KEY_RENEWED=$((n + 1)) exec bash "$here/run.sh" "$feature" ${args[@]+"${args[@]}"}
+  fi
+  stop 3 "the key was refused in $2, mission paused (no round). Renew it (factory start), then run again: $line"
+}
+
 # failed <wave>: a wave that failed. A provider error or hang pauses the
 # mission (no round, exit 3, D58); anything else stops for a person (exit 2).
 failed() {
+  key_refused "$RESULT" "the $1 wave"
   local line; line="$(provider_error_line "$RESULT")"
   if [ -n "$line" ]; then
     bash "$here/pause.sh" "$feature" "provider error in the $1 wave, no round recorded: $line" >/dev/null
@@ -255,6 +274,7 @@ build() {
     for (const it of JSON.parse(m[1])) console.log(it.key);' "$WAVE_FILE")" || stop 2 "cannot read the tickets of $WAVE_FILE"
   [ -n "$tickets" ] || stop 2 "no ticket in $WAVE_FILE"
   if [ "$WAVE_OK" = 0 ]; then
+    key_refused "$RESULT" "the build wave"
     line="$(provider_error_line "$RESULT")"
     if [ -n "$line" ]; then
       # A hang stops the wave after the other workers are done: their patches
@@ -282,10 +302,13 @@ build() {
       const text = String(r.output || "") + "\n" + String(r.error || "");
       console.log([t, r.patch || "-", r.ok === false ? "no" : "yes", Buffer.from(text).toString("base64")].join(" "));
     }' "$RESULT" $tickets)" || stop 2 "cannot read the build wave's result: $RESULT"
+  local dead=""
   while read -r t patch ok out; do
     [ "$patch" != - ] || patch=""
     out="$(printf '%s' "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(Buffer.from(s,"base64").toString()))')"
     if [ "$ok" = no ]; then
+      # The other tickets of the wave may be done: they integrate first.
+      if [ -n "$(key_error_line "$out")" ]; then dead="$out"; continue; fi
       line="$(provider_error_line "$out")"
       if [ -n "$line" ]; then
         must record-no-patch.sh "$feature" "$t" --provider "$line"
@@ -316,6 +339,7 @@ Files that make the tree dirty: $(dirty_names "$(worktree_dirty)")"
       must record-no-patch.sh "$feature" "$t"
     fi
   done <<<"$rows"
+  [ -z "$dead" ] || key_refused "$dead" "the build wave"
 }
 
 # B6: the contract wave's critic must have written contract-critique.md in this

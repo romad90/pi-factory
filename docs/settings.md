@@ -30,6 +30,8 @@ The headings follow the cheat sheet's sections.
 ## A mission
 
 - `FACTORY_ROUND_LIMIT` is the number of fix rounds a ticket gets before it escalates to you. It defaults to `3`. Set it in the environment.
+- `FACTORY_MODE`, `FACTORY_STABLE_REF`: read by `factory start` (D254) from the environment, `~/.pi-factory/start.env`, then the team's `start.env`. The first is the mode of a person who never chose one. The second is the branch or tag on origin that this machine follows; unset, the factory never updates itself.
+- `FACTORY_TEAM_DIR` is the team's folder, by default `pi-factory-team` next to the factory. `PI_FACTORY_HOME` is the person's, by default `~/.pi-factory`.
 - `FACTORY_MAX_COST` is how many dollars one mission may cost (D248). At the cap, `factory run` starts no new wave and stops for you. A wave that is running finishes, so a mission can pass the cap by one wave. It has no default; `0` is no cap. It counts only runs that report a cost.
 - `FACTORY_SANDBOX` set to `srt` runs the agents and the project's own commands in a sandbox (D252, macOS). In `.factory/commands.env` it wins over the environment. It is off by default. The cheat sheet says what it closes.
 - `FACTORY_MISSION_BRANCHES` set to `0` keeps a mission on the branch you started it from. It defaults to `1`, which gives each mission its own `mission/<f>` branch.

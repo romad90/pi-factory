@@ -44,12 +44,17 @@ export function modelsHash(list = agentModels()) {
 const bareId = (m) => m.replace(/^[^/]+\//, "");          // "provider/id" → "id" as the gateway knows it
 
 // D79: Pi's providers, so two gateways (two keys, two model lists) are each probed.
-function piProviders() {
+export function piProviders() {
   const f = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "models.json");
   try { return JSON.parse(readFileSync(f, "utf8")).providers || {}; } catch { return {}; }
 }
 // Pi's apiKey is an environment variable name or the key itself; "!cmd" can't be resolved here.
-const resolveKey = (k) => !k ? "" : k.startsWith("!") ? null : /^[A-Z_][A-Z0-9_]*$/.test(k) ? (process.env[k] || "") : k;
+// The name is written NAME, $NAME or ${NAME}.
+const resolveKey = (k) => {
+  if (!k) return ""; if (k.startsWith("!")) return null;
+  const n = /^\$\{?([A-Za-z_]\w*)\}?$|^([A-Z_][A-Z0-9_]*)$/.exec(k);
+  return n ? process.env[n[1] || n[2]] || "" : k;
+};
 export function gatewayOf(model, providers = piProviders()) {
   const name = model.includes("/") ? model.split("/")[0] : "";
   const p = name && providers[name];

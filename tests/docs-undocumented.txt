@@ -5,6 +5,10 @@
 # Set by one factory script for another. An outside value is ignored or has no use.
 # FACTORY_AUTO: next.sh turns each factory approval into an auto one
 FACTORY_AUTO
+# FACTORY_KEY_RENEWED: run.sh counts its own restarts after a renewed key (D253)
+FACTORY_KEY_RENEWED
+# FACTORY_START_UPDATED: start.sh tells the new version's start.sh that the update is done (D254)
+FACTORY_START_UPDATED
 # FACTORY_BENCH: bench sets it for each bench agent so the guard knows there is no supervisor
 FACTORY_BENCH
 # FACTORY_DRIVE_WORKFLOW: run.sh and bench.sh give the driver its workflow file
