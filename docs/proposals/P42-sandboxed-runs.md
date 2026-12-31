@@ -40,11 +40,13 @@ Built with srt (D252). The test above, as run:
 
 | Test | Result |
 |---|---|
-| Reach example.com, read the home folder and the forge's token, with no guard | refused, 45 checks in `tests/sandbox-macos.test.sh` |
+| Reach example.com, read the home folder and the forge's token, with no guard | refused, 45 checks in `tests/sandbox.test.sh` |
 | The gateway call still works | yes |
 | Same change to the library as the mission outside | yes |
 | Within 20% of 19 minutes and $1.37 | 13.5 minutes, $1.53 |
 
 The same mission outside, the same day: 16.2 minutes, $2.22. One run each, so this rules out a large cost and proves no gain.
+
+Linux runs it too since D255.
 
 Point 5 stands: triage missions first, build missions after a month without a broken run.

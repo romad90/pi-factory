@@ -3537,7 +3537,7 @@ done
 
 echo "Sandbox (P42, D252)"
 # srt and uname are stand-ins here, so this runs on Linux too. What the real
-# sandbox stops is tests/sandbox-macos.test.sh's work, on a Mac.
+# sandbox stops is tests/sandbox.test.sh's work, with srt.
 mkdir -p "$work/mac" "$PI_CODING_AGENT_DIR"; printf '#!/bin/sh\necho Darwin\n' > "$work/mac/uname"
 cat > "$work/mac/srt" <<'SRT'
 #!/usr/bin/env bash

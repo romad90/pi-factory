@@ -8,8 +8,8 @@
 #       when": no network, no model key, and .git can't be written
 #
 # Never falls back to running the command as it is: without srt it stops.
-# srt (@anthropic-ai/sandbox-runtime) uses macOS's own sandbox. It also has a
-# Linux mode, which the factory has not tried: refused until someone does.
+# srt (@anthropic-ai/sandbox-runtime) uses macOS's own sandbox, and bubblewrap
+# on Linux (D255), which needs user namespaces: a container refuses them.
 set -euo pipefail
 here="$(cd -P "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -17,7 +17,7 @@ here="$(cd -P "$(dirname "$0")" && pwd)"
 kind="${1:?usage: sandbox.sh agents|check <command...>}"; shift
 case "$kind" in agents|check) ;; *) die "sandbox.sh: unknown kind '$kind' (agents or check)" ;; esac
 [ $# -gt 0 ] || die "sandbox.sh: no command"
-[ "$(uname -s)" = Darwin ] || die "FACTORY_SANDBOX=srt is only supported on macOS so far"
+os="$(uname -s)"; case "$os" in Darwin|Linux) ;; *) die "FACTORY_SANDBOX=srt runs on macOS and Linux only" ;; esac
 srt="$(command -v "${FACTORY_SRT_BIN:-srt}")" || die "FACTORY_SANDBOX=srt, and srt is not installed: npm install -g @anthropic-ai/sandbox-runtime@$SRT_VERSION (nothing was run)"
 load_commands
 
@@ -54,6 +54,16 @@ if [ "$kind" = agents ]; then
   [ "$(git config extensions.worktreeConfig || true)" = true ] || git config extensions.worktreeConfig true
 fi
 
+# On Linux srt covers a file that is not there yet with an empty one, made in the
+# real project: with an empty .git/commondir no git works there, and a killed run
+# leaves it. So what git and Pi look for exists, and says what git assumes anyway.
+if [ "$os" = Linux ]; then
+  [ "$kind" = check ] || [ -e "$top/.pi/settings.json" ] || [ -e "$PWD/.pi/settings.json" ] || die "no .pi/settings.json here: run onboard.sh first"
+  mkdir -p "$common/hooks" "$common/info" "$top/.pi/"{extensions,agents,prompts,skills,npm,git}
+  [ -e "$common/config.worktree" ] || : > "$common/config.worktree"
+  [ -e "$common/commondir" ] || echo . > "$common/commondir"
+fi
+
 policy="$state/$kind-$(printf '%s' "$top" | cksum | cut -d' ' -f1).json"
 model_keys="$(node "$here/sandbox-policy.mjs" "$kind" "$policy" "$top" "$gitdir" "$common" "$worktrees" "$base" "$FACTORY_PACKAGE_ROOT" "$PWD")" || die "no sandbox policy: ${model_keys:-sandbox-policy.mjs failed}"
 
@@ -63,5 +73,11 @@ while IFS= read -r v; do
   elif [[ "$v" =~ (TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY)|^SSH_AUTH_SOCK$ ]]; then unset "$v"; fi
 done < <(compgen -e)
 [ "$kind" = check ] || export NODE_USE_ENV_PROXY=1     # node's fetch goes through srt's proxy
-export factory_in_sandbox=1 CLAUDE_CODE_TMPDIR="$base/$kind" GIT_CONFIG_GLOBAL="$state/gitconfig" PATH="$here/sandbox-bin:$PATH"
+export factory_in_sandbox=1 CLAUDE_CODE_TMPDIR="$base/$kind" GIT_CONFIG_GLOBAL="$state/gitconfig"
+[ "$os" = Linux ] || export PATH="$here/sandbox-bin:$PATH"     # Linux's own ps and mktemp work inside
+# srt keeps the socket of its proxy in $TMPDIR: /tmp is closed inside.
+# It covers a list of its own (.bashrc, .vscode...) in the folder it starts from,
+# in the same way. Started from a folder no run can write, it makes none.
+# shellcheck disable=SC2016  # expanded inside
+if [ "$os" = Linux ]; then mkdir -p "$base/srt"; export TMPDIR="$base/srt"; set -- bash -c 'cd "$1" && shift && exec "$@"' sandbox "$PWD" "$@"; cd "$here/sandbox-bin"; fi
 exec "$srt" -s "$policy" -- "$@"

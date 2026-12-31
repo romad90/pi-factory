@@ -97,7 +97,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 | Notifications on every human step, pause and resume (D45) | Long waves were watched by hand; a VPN cut or a full context forced restarts from memory. |
 | The reviewer judges the mission's diff from the mission base; a FAIL the reviewer marks `**Cause:** process` is not a build round and goes back to review (D142) | A reviewer failed a file a later round had edited, and a review that couldn't finish cost a ticket one of its three rounds (6 of 8 retros). |
 | A mission stops for you at its cost cap, between waves (`FACTORY_MAX_COST`, D248) | Nothing stopped one mission for its cost: the step limit counts steps, and the day's cap (D207) holds back only new queued runs. |
-| Agents and the project's commands can run in a sandbox (`FACTORY_SANDBOX=srt`, D252) | The guard reads command lines, and a script an agent writes gets past it (D101). The operating system does not read: it refuses. |
+| Agents and the project's commands can run in a sandbox (`FACTORY_SANDBOX=srt`, D252, D255) | The guard reads command lines, and a script an agent writes gets past it (D101). The operating system does not read: it refuses. |
 | Pre-flight and automatic checkpoints (D46) | A dropped VPN produced seven errors instead of one message; checkpoints were typed about ten times per mission. |
 
 The full table of what is manual, what is automatic and why is in [the cheat sheet §1](../CHEATSHEET.md#1-who-does-what-manual-automatic-and-why).
@@ -108,7 +108,7 @@ Agents have bash on your laptop, with your identity. "Please don't" in a prompt 
 
 - **Command guard** (live): a Pi extension blocks dangerous tool calls by the lead and every agent: pushes and history rewrites, `--no-verify`, `sudo`, recursive deletes of `/ ~ .. .git`, cluster/cloud/secret-store changes, uploads and remote shells, credential reads (home folder, `.env`, secrets mounted in a container), publishing, merging, writes to the factory/CI/hooks, routes to the instrument. A blocked agent stops and asks; it never looks for another way.
 - **Patch guard** (deterministic): every worker patch is checked before integration. No changes to the instrument, the factory, CI or hooks; no deleted, skipped or focused tests; no silenced checks; no secrets. A block is a recorded round.
-- **Sandbox** (`FACTORY_SANDBOX=srt`, macOS, off by default): the operating system refuses the network, the home folder and writes to the factory's own files, whatever the command looks like. It holds the agents, and also the tests they wrote, which the factory runs itself.
+- **Sandbox** (`FACTORY_SANDBOX=srt`, macOS and Linux, off by default): the operating system refuses the network, the home folder and writes to the factory's own files, whatever the command looks like. It holds the agents, and also the tests they wrote, which the factory runs itself.
 
 **Why two:** the live guard prevents harm before it happens but depends on Pi loading the extension. The patch guard can't be skipped and holds even if the extension doesn't load. **What they are not:** a sandbox. A deny-list stops known dangerous commands, not every possible one, which is why the sandbox exists. Step 3 also needs it on Linux, short-lived credentials and a kill switch; the options and the plan are in the [sandboxing study](research/agent-sandboxing.md), refreshed quarterly.
 

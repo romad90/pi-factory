@@ -284,7 +284,7 @@ The codebase is the fuel that brings value to customers, so every mission must l
 | **No secrets in the hands** (D100, D101, in the guard) | Every bash call in a factory project | the command runs with credential variables unset: the gateway key (`FACTORY_GATEWAY_KEY_ENV`), the variables Pi's `models.json` names as `apiKey`, `*_TOKEN`, `*_KEY`, `*_SECRET`, `*PASSWORD*`, `*JWT*`, `*_AUTH*`, `*CREDENTIAL*`, `*COOKIE*`, `SSH_AUTH_SOCK`, `GIT_ASKPASS`, `SSH_ASKPASS`, and any variable holding a URL with credentials. A test that needs one keeps it with `FACTORY_TOOL_ENV_KEEP` in the environment that starts Pi (never `commands.env`); the gateway and models.json keys are never kept. No agent reads `auth.json` or `models.json` in Pi's agent folder, `/proc` (beyond cpuinfo, meminfo, loadavg, version, stat) or `ps e` |
 | **Approvals** (D101) | next.sh, gate.sh, workflow.sh, the cockpit | an approval line counts only with its `decisions.tsv` row from `/factory-approve`; agents can't write approval lines or `decisions.tsv` |
 | **Worker off the network** (D100) | Every tool call from a worker worktree | `curl`, `wget`, package installs, `git fetch/clone/pull`, network code in `python -c`/`node -e`; writes into the shared `node_modules`/`.venv` (the main checkout's, linked in) |
-| **Sandbox** (`FACTORY_SANDBOX=srt`, D252, macOS, off by default) | Pi with every agent it starts; the project's lint, tests and "Done when" | macOS refuses, whatever the command looks like: the network (agents: the model gateway only; tests: none), the home folder, other programs' temp files, other projects' sessions, the forge's token, writes to `.factory/`, Pi's settings and login file, git's config and hooks. Tests also lose the model key and can't write in `.git`. Without srt nothing runs |
+| **Sandbox** (`FACTORY_SANDBOX=srt`, D252, macOS and Linux, off by default) | Pi with every agent it starts; the project's lint, tests and "Done when" | the operating system refuses, whatever the command looks like: the network (agents: the model gateway only; tests: none), the home folder, other programs' temp files, other projects' sessions, the forge's token, writes to `.factory/`, Pi's settings and login file, git's config and hooks. Tests also lose the model key and can't write in `.git`. Without srt nothing runs |
 | **CI gate** | Every MR | all of G1–G5, lanes, instrument rule |
 
 **Security model.** Assume anything inside a worker's tools is controlled by an attacker: an agent reads untrusted text all the time (repo files, issues, test output), and one injected line can steer it. So the question is what it can reach, not whether it behaves.
@@ -300,7 +300,7 @@ What holds (each rule has a test, D101):
 
 What the sandbox leaves open:
 - Agents can read the model key, and Pi's login file.
-- The ports of this machine are open to agents and tests, the control plane's included.
+- On macOS, the ports of this machine are open to agents and tests, the control plane's included.
 - `node_modules` can be written: run `npm ci` before you run a mission's code yourself.
 - Your commit and push hooks don't run in a sandboxed mission, because an agent could have changed them.
 - `bench.sh`, `install.sh` and the scheduler's own git calls run outside it.
@@ -432,6 +432,8 @@ Every factory agent gets its role's skills, plus one it may load when its task c
 | `run: STOP — provider hang` | no run wrote anything for 10 minutes: a model call never answered | `factory run` paused the mission; run it again later. Change the wait with `FACTORY_RUN_IDLE_SECONDS` in `.factory/commands.env` (0: off) |
 | `run: STOP — the mission's cost cap is reached` | the mission's runs cost `FACTORY_MAX_COST` or more | read why it cost that much (`factory tokens <f>`), then raise the cap in `.factory/commands.env` and run it again, or stop there |
 | `FACTORY_SANDBOX=srt, and srt is not installed` | the project asks for the sandbox | `npm install -g @anthropic-ai/sandbox-runtime@0.0.84` |
+| `bwrap: No permissions to create a new namespace` or `Can't mount proc` | Linux, or a container, refuses user namespaces, which the sandbox needs (D255) | Docker: `--security-opt seccomp=unconfined --security-opt systempaths=unconfined`. Ubuntu 24.04 and later: an administrator allows them for `bwrap`. Nothing ran meanwhile |
+| `the model gateway is on this machine` | on Linux the sandbox has a localhost of its own | give the gateway another host, or run without the sandbox |
 | A test fails only with `FACTORY_SANDBOX=srt` (`EPERM`, `ENOTFOUND`) | it uses the network, or an address such as `127.0.0.2` | use `127.0.0.1` or a local server in the test. Nothing in the sandbox can be opened for one test |
 | `not a git repo` from install | unquoted path with spaces or `&` | `cd` into it, pass `"$PWD"` |
 | Lead context above 70% | long mission | it pauses itself; `/factory <f>` in a new session |
