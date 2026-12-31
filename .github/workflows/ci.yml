@@ -46,6 +46,8 @@ jobs:
           npm i --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
           node --test tests/cockpit-ui.test.mjs tests/scheduler-cockpit-ui.test.mjs
+      - name: factory start on a new person's machine
+        run: bash tests/start.test.sh
       - name: end-to-end mission without models
         run: bash tests/factory.test.sh
       - name: the same mission as one project of a monorepo

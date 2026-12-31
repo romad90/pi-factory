@@ -2752,6 +2752,27 @@ cp -R "$(git rev-parse --show-toplevel)" "$work/judge"
   grep -q 'WAITING: human (pr)' <<<"$out" || { n=0; printf '%s\n' "$out"; }
   [ "$n" = 3 ] ) >"$work/judge.out" 2>&1 \
   && t "run.sh: a review, validation or steward run that changed the code stops the mission; its PASS is set aside, no wave runs until the tree is clean, then the mission reaches the MR (D246)" || fail "run.sh judge edits the code" "$(cat "$work/judge.out")"
+# D253: the worker's run ends on a refused key. In a copy; the gateway takes the new key.
+cp -R "$(git rev-parse --show-toplevel)" "$work/key"
+( cd "$work/key/$(git rev-parse --show-prefix)"
+  node -e 'const s = require("http").createServer((q, r) => r.end("{}")); s.listen(0, "127.0.0.1", () => require("fs").writeFileSync(process.argv[1], String(s.address().port)))' "$work/key.port" & srv=$!
+  trap 'kill $srv 2>/dev/null' EXIT; for _ in $(seq 100); do [ -s "$work/key.port" ] && break; sleep 0.05; done
+  cat > "$work/bin/keyrun" <<'KEY'
+#!/usr/bin/env bash
+case "$1" in *-build-wave*.js) echo build >> "$KEY_LOG"; [ -e "$KEY_LOG.renewed" ] || { echo '[{"ticket":"01-run","patch":null,"ok":false,"error":"401 {\"error\":{\"message\":\"Authentication Error, Invalid proxy server token passed\"}}"}]'; exit 0; } ;; esac
+exec "$FAKERUN" "$1"
+KEY
+  chmod +x "$work/bin/keyrun"
+  key_port="$(cat "$work/key.port")"
+  export FAKERUN="$work/bin/fakerun" KEY_LOG="$work/key.log" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/keyrun" FAKE_LOG="$work/key-fake.log" FAKE_STATE="$work/key-fake" \
+    PI_FACTORY_HOME="$work/key-home" FACTORY_GATEWAY_URL="http://127.0.0.1:$key_port" OPENAI_API_KEY=new
+  touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"; mkdir -p "$PI_FACTORY_HOME"
+  rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+  { [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ -z "$(ls $r/verdicts/01-run-code* 2>/dev/null)" ] && [ "$(grep -c . "$KEY_LOG")" = 1 ]; } || { echo "no renewal: rc=$rc $out"; exit 1; }
+  printf 'touch "%s"\n' "$KEY_LOG.renewed" > "$work/renew"; echo "$work/renew" > "$PI_FACTORY_HOME/key-command"
+  rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+  { [ "$rc" = 0 ] && grep -q 'WAITING: human (pr)' <<<"$out" && [ "$(grep -c . "$KEY_LOG")" = 3 ] && [ ! -f $r/verdicts/01-run-code.r2.md ]; } || { echo "renewed: rc=$rc $out"; ls $r/verdicts; exit 1; }
+) >"$work/key.out" 2>&1 && t "run.sh: a worker stopped by a refused key is no round; paused without a way to renew it, else renewed and built (D253)" || fail "run.sh key refused in a build" "$(cat "$work/key.out")"
 perl -e '$p = fork; exit 0 if defined $p && !$p; $| = 1; print "$p\n"; sleep 30' > "$work/zombie.pid" & zp=$!
 for _ in $(seq 50); do [ -s "$work/zombie.pid" ] && break; sleep 0.1; done; sleep 0.3
 z="$(cat "$work/zombie.pid")"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One entry point to the factory (P11, D92), run from a project folder.
 #
+#   factory start [<mode>] [--login]              up to date, this mode's models, a working key, this project onboarded (D254)
 #   factory onboard [--ci mr|child] [--migrate]   onboard this project on the installed factory
 #   factory link [--check]                        (re)create this machine's links to the package
 #   factory models apply --user [profile]         this machine's models, for every project

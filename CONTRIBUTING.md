@@ -28,6 +28,7 @@ This repo ships the command guard (`.pi/extensions/factory-guard.ts`), which blo
 shellcheck -S warning scripts/factory/*.sh scripts/dev/*.sh tests/*.sh
 bash scripts/factory/skills-pin.sh verify
 node --test tests/guard.test.mjs
+bash tests/start.test.sh
 bash tests/factory.test.sh
 bash tests/sandbox-macos.test.sh   # a Mac with srt: attacks the sandbox
 ```

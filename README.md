@@ -232,6 +232,7 @@ In Pi, from the project: trust it once (that loads the command guard), then `/su
 
 | You want to | Type |
 |---|---|
+| Start, on any machine or project | `factory start`: the version, the models, the key and the project, in one command (D254) |
 | Give the factory a job in one line | `/factory-job <name> "<what you want>"`, then `/factory-approve <name> strategy` once; each mission gets its own stacked branch and MR |
 | Start or continue a mission (or a job) | `/factory <mission>` |
 | Approve the contract (G1) | `/factory-approve <mission>` |

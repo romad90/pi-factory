@@ -1514,3 +1514,31 @@ compute_ticket_state() {
 provider_error_line() {             # <text>: the line that shows a provider error, or nothing
   grep -Eio '(HTTP|status|error|code)[^0-9a-z]{0,3}(402|429|5[0-9][0-9])\b.*|\b(402|429|5[0-9][0-9]) (Payment Required|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout).*|provider hang: .*|rate.?limit(ed| exceeded| reached).*|(quota|insufficient_quota) (exceeded|reached).*|(exceed your available|insufficient) credits.*|Connection error\.?: (getaddrinfo|connect|read|write|socket hang up|fetch failed)\b.*|\boverloaded(_error)?\b.*' <<<"$1" | head -1 || true
 }
+
+# --- the key (D253) -------------------------------------------------------------
+# key_error_line <text>: the line of a run that shows its key was refused, or
+# nothing. A project's own tests print such lines too, so the gateway decides:
+# a key it takes, when it refuses a made-up one, was not refused. When it can't
+# tell, words about an API key count, and a 401 alone does not.
+key_error_line() {
+  local l rc=0
+  l="$(grep -Eio '(invalid|incorrect|expired|revoked|missing)[ _-](proxy server token|api[ _-]?key|virtual key).*|\b(api[ _-]?key|virtual key)( provided)?( is| has)? (invalid|expired|revoked|disabled).*' <<<"$1" | head -1 || true)"
+  if [ -z "$l" ]; then
+    l="$(grep -Ei '\b(401|403)\b|unauthori[sz]ed|authentication[ _]?error|expired.{0,20}(token|key)|(token|key).{0,20}expired' <<<"$1" | head -1 || true)"
+    [ -n "$l" ] || return 0
+    node "$FACTORY_LIB_DIR/key-check.mjs" >/dev/null 2>&1 || rc=$?
+    [ "$rc" = 1 ] || return 0
+  else
+    node "$FACTORY_LIB_DIR/key-check.mjs" --prove >/dev/null 2>&1 || rc=$?
+    [ "$rc" != 0 ] || return 0
+  fi
+  printf '%s\n' "${l:0:300}"
+}
+# renew_key: runs the mode's key script (start.sh keeps its path). False when
+# there is none or it fails. Its output may hold the key: never shown or kept.
+renew_key() {
+  local f="${PI_FACTORY_HOME:-$HOME/.pi-factory}/key-command" k
+  [ -f "$f" ] || return 1
+  k="$(cat "$f")"; [ -f "$k" ] || return 1
+  bash "$k" >/dev/null 2>&1 </dev/null
+}

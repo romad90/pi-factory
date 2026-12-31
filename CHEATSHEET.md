@@ -146,6 +146,25 @@ factory models apply --user                                  # your models, from
 scripts/factory/install-pi-config.sh                         # worktree hook (once)
 ```
 
+**For a team: `factory start` (D254).** One command does the steps above and the ones below, and can be run again at any time. Put a folder `pi-factory-team` next to the factory in your internal repo:
+
+| File | Holds |
+|---|---|
+| `start.env` | `FACTORY_MODE=localuser` (the mode a new person starts in) and `FACTORY_STABLE_REF=stable` (the branch the team runs) |
+| `modes/<mode>.json` | the mode's models, for every factory agent (a models profile) |
+| `modes/<mode>.renew.sh` | optional: a script that renews the person's own key and returns once Pi can read it. Never the key itself |
+
+A teammate clones that repo and adds two lines to their shell profile:
+
+```bash
+alias factory="$HOME/<internal repo>/pi-factory/scripts/factory/factory.sh"
+factory start --login        # the machine: version, models, key
+```
+
+In a project, `factory start` also sets the project up the first time, on a branch of its own, and the first mission's merge request brings those files to the team. `factory start <mode>` changes the mode. You move `stable` when a version has worked for you; moving it back rolls everyone back at their next start.
+
+Pi must read the key again for each run. In its `models.json`, use `"apiKey": "!<command that prints the key>"` or the key your script writes there. A variable the script exports is lost when it ends, and a mission that runs already never sees a new one. With `FACTORY_SANDBOX=srt`, that command runs inside too: keep what it reads in `~/.pi/agent`.
+
 Then, in each project folder (a monorepo project: its folder), on its own branch:
 
 ```bash
@@ -422,6 +441,7 @@ Every factory agent gets its role's skills, plus one it may load when its task c
 | An `auto` answer in `decisions.tsv` is wrong | a rule matched a question it shouldn't have | change the row's answer, or `/factory-decide` when the worker asks again (a repeat always reaches you) |
 | "factory agents start only from a generated workflow file" | the lead tried to call an agent directly (D71) | Esc, then: `Use only subagent({ workflow: "<the WORKFLOW_FILE path>", options: { context: "fresh" }, async: false }).` |
 | 429 on the lead's model in a burst | the lead's quota is per minute (5 on some gateways) | Pi waits and retries; ask for more requests per minute for the lead model |
+| `run: STOP — the key was refused` | the key expired and could not be renewed (D253); no round was recorded | `factory start`, then run the mission again |
 | "Workflow script timed out after 1800000ms" | pi-subagents' 30-minute default for a wave | `bash scripts/factory/install-pi-config.sh` once (raises it to 2 h); salvage the work: `scripts/factory/integrate.sh <f> <ticket> null` |
 | "sent back to review" in `collect.sh` | the reviewer's verdict had no `**Result:**` line | nothing: reviewed again once, not counted as a round |
 
