@@ -171,7 +171,7 @@ cost_cap() {
     cap_told=1; say "the cost cap can't see $free of $runs runs: they used tokens and report no cost"
   fi
   awk -v s="$spent" -v c="$max_cost" 'BEGIN { exit !(s >= c) }' || return 0
-  stop 2 "the mission's cost cap is reached: $runs runs cost \$$(printf '%.2f' "$spent"), FACTORY_MAX_COST is \$$max_cost. The $1 wave did not start and nothing is lost. To go on, raise the cap and run again"
+  stop 2 "the mission's cost cap is reached: $runs runs cost \$$(LC_ALL=C printf '%.2f' "$spent"), FACTORY_MAX_COST is \$$max_cost. The $1 wave did not start and nothing is lost. To go on, raise the cap and run again"
 }
 
 # failed <wave>: a wave that failed. A provider error or hang pauses the
