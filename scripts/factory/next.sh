@@ -54,7 +54,7 @@ he="$(hand_edits_open "$feature")"
 # get-port-7: run beside integrate.sh, next.sh read the state before its
 # commit and said build again. Wait for it (a dead process's lock is ignored).
 lock="$(integrate_lock "$feature")"; waited=""
-while [ -f "$lock" ] && kill -0 "$(cut -d' ' -f1 "$lock" 2>/dev/null)" 2>/dev/null; do
+while [ -f "$lock" ] && running "$(cut -d' ' -f1 "$lock" 2>/dev/null)"; do
   [ -n "$waited" ] || { echo "waiting for integrate.sh ($(cut -d' ' -f2- "$lock" 2>/dev/null)) to finish" >&2; waited=1; }
   sleep 1
 done

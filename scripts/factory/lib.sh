@@ -403,6 +403,29 @@ mission_since() {                      # <mission dir>
     console.log(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`)' "$1" "${first:-0}"
 }
 integrate_lock() { printf '%s/pi-factory/integrating-%s' "$(git rev-parse --path-format=absolute --git-common-dir)" "$1"; }
+# running <pid>: kill -0 also says yes to a zombie, a killed process its parent
+# has not collected yet. In a container whose first process collects nothing,
+# that is for ever (D251).
+running() {
+  local st; kill -0 "$1" 2>/dev/null || return 1
+  st="$(ps -o stat= -p "$1" 2>/dev/null || true)"; [[ "$st" != *Z* ]]
+}
+
+# record_integrated <feature> <ticket> <commit>: what the mission keeps about a
+# ticket once its code is committed. integrate.sh calls it after the commit;
+# run.sh calls it when a crash came between the two (D251).
+record_integrated() {
+  local feature="$1" ticket="$2" sha="$3" dir draft
+  dir="$(mission_dir "$feature")"; draft="$(draft_patch "$feature" "$ticket")"; mkdir -p "$dir/state"
+  printf '%s\n' "$sha" > "$dir/state/$ticket.integrated"
+  # D210: the worker's requirement map goes to the reviewer with the mission.
+  if [ -s "$draft.map" ]; then mkdir -p "$dir/maps"; mv "$draft.map" "$dir/maps/$ticket.tsv"; fi
+  bash "$FACTORY_LIB_DIR/checkpoint.sh" "$feature" >/dev/null
+  journal_collect "$feature" "$ticket" "integrated ${sha:0:7}"   # D84; HEAD is the checkpoint by now (D239)
+  rm -f "$draft" "$draft.status" "$draft.run"   # D73: the draft is spent
+  bash "$FACTORY_LIB_DIR/usage.sh" "$feature" >/dev/null 2>&1 || true   # D85
+  bash "$FACTORY_LIB_DIR/archive.sh" collect "$feature" >/dev/null 2>&1 || true   # D97
+}
 
 # The repository's name, the same from every worktree of it: the folder that
 # holds the shared git folder. A worktree's own folder name (api-next, say)

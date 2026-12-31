@@ -2225,7 +2225,7 @@ i1="$(cat $m/state/01-hello.integrated)"; ln="$(git show --numstat --format= "$i
 grep -q '^## Read it ticket by ticket' "$work/glab.log" && grep -qE "^\| 01-hello \| ([0-9a-f]{8}, )*${i1:0:8} \| [0-9]+ \| [0-9]+ \|$" "$work/glab.log" && [ "$ln" -gt 0 ] \
   && [ "$(grep -n '^## Read it' "$work/glab.log" | cut -d: -f1)" -lt "$(grep -n '^## Also in' "$work/glab.log" | cut -d: -f1)" ] \
   && t "mr.sh lists each ticket with its commits and their size, before what else rides in the MR (D240)" || fail "mr by ticket" "$i1 $ln $(cat "$work/glab.log")"
-ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
+ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep 'demo/metrics.json' >/dev/null \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
 git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
   && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D192)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
@@ -2737,6 +2737,41 @@ cp -R "$(git rev-parse --show-toplevel)" "$work/judge"
   grep -q 'WAITING: human (pr)' <<<"$out" || { n=0; printf '%s\n' "$out"; }
   [ "$n" = 3 ] ) >"$work/judge.out" 2>&1 \
   && t "run.sh: a review, validation or steward run that changed the code stops the mission; its PASS is set aside, no wave runs until the tree is clean, then the mission reaches the MR (D246)" || fail "run.sh judge edits the code" "$(cat "$work/judge.out")"
+perl -e '$p = fork; exit 0 if defined $p && !$p; $| = 1; print "$p\n"; sleep 30' > "$work/zombie.pid" & zp=$!
+for _ in $(seq 50); do [ -s "$work/zombie.pid" ] && break; sleep 0.1; done; sleep 0.3
+z="$(cat "$work/zombie.pid")"
+kill -0 "$z" 2>/dev/null && ! bash -c '. scripts/factory/lib.sh; running "$1"' _ "$z" && bash -c '. scripts/factory/lib.sh; running "$1"' _ "$zp" \
+  && t "a killed process nobody collected (a zombie) is not running (D251)" || fail "running, zombie" "$z $(ps -o stat= -p "$z")"
+kill "$zp" 2>/dev/null; wait "$zp" 2>/dev/null || true
+# D251: kill -9 on the lead and integrate.sh, with the patch applied but not
+# committed, and with the commit made but not recorded. The killer runs inside
+# the test command and the post-commit hook, so each window is hit every time.
+cat > "$work/bin/killer" <<'KILL'
+#!/usr/bin/env bash
+[ -e "$KILL_FLAG" ] || exit 0
+read -r p _ < "$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/integrating-runner" || exit 0
+rm -f "$KILL_FLAG"; kill -9 "$(ps -o ppid= -p "$p" | tr -d ' ')" "$p"
+KILL
+chmod +x "$work/bin/killer"
+for at in before after; do
+  cp -R "$(git rev-parse --show-toplevel)" "$work/kill-$at"
+  ( cd "$work/kill-$at/$(git rev-parse --show-prefix)"
+    export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/kill-$at.log" FAKE_STATE="$work/kill-$at-fake" KILL_FLAG="$work/kill-$at.flag"
+    touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"
+    if [ "$at" = before ]; then printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="%s"\nFACTORY_TEST_ON_BASE=0\n' "$work/bin/killer" > .factory/commands.env; git add -A; git commit -qm "test: a test command that can kill"
+    else hk="$(git rev-parse --path-format=absolute --git-path hooks)"; mkdir -p "$hk"
+      printf '#!/usr/bin/env bash\n! git log -1 --format=%%B | grep "^Factory-Script: integrate" >/dev/null || "%s"\n' "$work/bin/killer" > "$hk/post-commit"; chmod +x "$hk/post-commit"; fi
+    from="$(git rev-parse HEAD)"; touch "$KILL_FLAG"
+    rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?; sleep 1
+    [ "$rc" = 137 ] && [ ! -e "$KILL_FLAG" ] && [ ! -e $r/state/01-run.integrated ] || { echo "not killed where it should be: rc=$rc $out"; exit 1; }
+    rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+    [ "$rc" = 0 ] && grep -q 'WAITING: human (pr)' <<<"$out" && grep -q '^run: recovered 01-run' <<<"$out" \
+      && [ "$(git log --format=%H --grep='^Factory-Script: integrate' "$from..HEAD" | grep -c .)" = 1 ] \
+      && [ "$(grep -c build-wave "$FAKE_LOG")" = "$([ "$at" = before ] && echo 2 || echo 1)" ] \
+      && [ "$(git stash list | grep -c 'integration killed')" = "$([ "$at" = before ] && echo 1 || echo 0)" ] \
+      || { echo "rc=$rc $out"; git log --oneline -8; git stash list; cat "$FAKE_LOG"; exit 1; } ) >"$work/kill-$at.out" 2>&1 \
+    && t "run.sh: killed $at the integration commit, the next run reaches the MR alone, with one commit (D251)" || fail "run.sh killed $at the commit" "$(cat "$work/kill-$at.out")"
+done
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh to pr" "$out"
 echo "$out" | grep -q '^STEP: pr' && echo "$out" | grep -q 'WAITING: human (pr)' && [ -f tests/run.test.js ] \
   && grep -q 'review-wave' "$FAKE_LOG" && grep -q 'validate' "$FAKE_LOG" && grep -q 'steward' "$FAKE_LOG" \

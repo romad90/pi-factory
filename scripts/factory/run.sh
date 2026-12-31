@@ -359,7 +359,31 @@ ci_wait() {
   done
 }
 
+# recover_integration (D251): integrate.sh died between the patch and its record.
+# Its lock is still there and names a dead process, the ticket and the commit it
+# started from. If that ticket's commit exists, only the record is missing: write
+# it, or the ticket is built again and the mission stops on "no progress". If it
+# doesn't, the half-applied patch goes to git stash and the ticket is built again.
+recover_integration() {
+  local lock pid t from rest c sha=""
+  lock="$(integrate_lock "$feature")"; [ -f "$lock" ] || return 0
+  read -r pid t from rest < "$lock" || true
+  [ -n "${from:-}" ] || return 0
+  if running "$pid"; then return 0; fi
+  for c in $(git log --format=%H --grep='^Factory-Script: integrate' "$from..HEAD" 2>/dev/null || true); do
+    [[ "$(git log -1 --format=%s "$c")" != *"($feature): $t" ]] || { sha="$c"; break; }
+  done
+  if [ -n "$sha" ]; then
+    record_integrated "$feature" "$t" "$sha"; say "recovered $t: its commit ${sha:0:7} was made before the crash, and is now recorded"
+  elif ! git diff --quiet HEAD -- . ":(exclude)$FACTORY_DIR"; then
+    git stash push -q -m "factory: $feature/$t, integration killed" -- . ":(exclude)$FACTORY_DIR" || stop 2 "could not set aside the half-integrated patch of $t: look at git status, then run again"
+    say "recovered $t: its half-integrated patch is in git stash, and the ticket is built again"
+  fi
+  rm -f "$lock"
+}
+
 # --- the loop -----------------------------------------------------------------
+recover_integration
 if [ "$preflight" = 1 ]; then must doctor.sh --quick "$feature"; fi
 steps=0; last=""
 while :; do
