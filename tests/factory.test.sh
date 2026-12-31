@@ -762,6 +762,21 @@ tb() { printf '# t\n## Blocked by\n%b\n## Notes\n12\n' "$1" > "$work/tb.md"; bas
 [ -z "$(tb 'None. It needs the hand commit: package.json line 35 still holds ^5.1.1')" ] && [ -z "$(tb 'It needs package.json line 35.')" ] \
   && [ "$(tb '01, #2 and 03-slug')" = 01,02,03 ] && [ "$(tb '- 04: the parser\n1. `05-x`')" = 04,05 ] \
   && t "Blocked by: None, or a number in prose, is no blocker; 01, #2, 03-slug and list items are (get-port-7)" || fail "ticket_blockers" "$(tb 'It needs line 35.')|$(tb '- 04: the parser\n1. `05-x`')"
+br() { printf '# t\n## Blocked by\n%b\n## Notes\nx\n' "$1" > "$work/tb.md"; bash -c '. scripts/factory/lib.sh; ticket_blocker_reason "$1" "$2"' _ "$work/tb.md" "$2"; }
+br '- 01: needs its parser' 01 && br '- `02-count`: reads the file it writes' 02 && br '1. #3 uses the new route' 03 \
+  && ! br '01, 03' 01 && ! br '01 and 02' 01 && ! br '- 01' 01 && ! br '- 01:' 01 && ! br '- 01: needs it\n- 02' 02 \
+  && t "a blocker's reason is read from its list item; a bare number has none (D249)" || fail "ticket_blocker_reason"
+out="$(bash scripts/factory/coverage.sh demo 2>&1)" && grep -q 'NOTE  02-count: blocked by 01 with no reason' <<<"$out" && grep -q 'G2: pass' <<<"$out" \
+  && t "coverage notes a blocker without a reason, and G2 still passes (D249)" || fail "coverage, bare blocker" "$out"
+rf="$work/rf/.scratch/m1/verdicts"; mkdir -p "$rf"
+rv() { printf '# Verdict: x\n**Result:** %s\n**Brief:** %s\n\n## Assertions\n%b' "$2" "$3" "$4" > "$rf/$1.md"; }
+rv 01-a-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n- VAL-X-002: PASS — b\n'; rv 01-a-code.r2 FAIL abd '- VAL-X-001: FAIL — still\n'; rv 01-a-code.r3 PASS abe '- VAL-X-001: PASS — ok\n'
+rv 02-b-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n'; rv 02-b-code.r2 FAIL abd '- VAL-X-003: FAIL — other\n'
+rv 03-c-code.r1 FAIL abc '- VAL-X-001: FAIL — a\n'; rv 03-c-code.r2 FAIL integrate ''; rv 03-c-code.r3 FAIL abd '- VAL-X-001: FAIL — a\n'
+mkdir -p "$work/rf/.scratch/m2/tmp/copies/base/.scratch"; cp -R "$work/rf/.scratch/m1" "$work/rf/.scratch/m2/tmp/copies/base/.scratch/m1"   # a reviewer's copy counts for nothing
+out="$(bash "$root/scripts/dev/repeat-findings.sh" "$work/rf")"
+grep -qF 'review FAILs that name an assertion: 6; two in a row: 2; on the same assertions: 1' <<<"$out" && grep -q '^same  m1  01-a-code  rounds 1 and 2  VAL-X-001$' <<<"$out" \
+  && t "repeat-findings counts reviews that fail twice in a row on the same assertions (D250)" || fail "repeat-findings" "$out"
 cp $m/issues/02-count.md "$work/02-count.md"; perl -pi -e 's/^01$/01\n- 35: the parser/' $m/issues/02-count.md
 mt="$(bash -c '. scripts/factory/lib.sh; compute_ticket_state demo; echo "${T_MISSING[02-count]:-}|${T_BLOCKED[*]}"')"
 cp "$work/02-count.md" $m/issues/02-count.md
@@ -2225,7 +2240,7 @@ i1="$(cat $m/state/01-hello.integrated)"; ln="$(git show --numstat --format= "$i
 grep -q '^## Read it ticket by ticket' "$work/glab.log" && grep -qE "^\| 01-hello \| ([0-9a-f]{8}, )*${i1:0:8} \| [0-9]+ \| [0-9]+ \|$" "$work/glab.log" && [ "$ln" -gt 0 ] \
   && [ "$(grep -n '^## Read it' "$work/glab.log" | cut -d: -f1)" -lt "$(grep -n '^## Also in' "$work/glab.log" | cut -d: -f1)" ] \
   && t "mr.sh lists each ticket with its commits and their size, before what else rides in the MR (D240)" || fail "mr by ticket" "$i1 $ln $(cat "$work/glab.log")"
-ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep -q 'demo/metrics.json' \
+ls "$work/data"/*/demo-*.tar.gz >/dev/null 2>&1 && tar -tzf "$work/data"/*/demo-*.tar.gz | grep 'demo/metrics.json' >/dev/null \
   && t "mr.sh keeps the mission's data: metrics next to its runs, one export in the machine's data folder (D103)" || fail "mission data" "$(ls -R "$work/data" 2>&1; cat "$work/mr.log")"
 git cat-file -e "HEAD:./$m/committee.json" 2>/dev/null && git show "HEAD:./$m/committee.json" | grep -q '"reviewRuns"' && [ -z "$(git status --porcelain -- "$m/committee.json")" ] \
   && t "mr.sh commits the committee's numbers with the mission's state, so the MR carries them (D192)" || fail "committee.json" "$(git status --short | head; cat "$work/mr.log")"
@@ -2737,6 +2752,41 @@ cp -R "$(git rev-parse --show-toplevel)" "$work/judge"
   grep -q 'WAITING: human (pr)' <<<"$out" || { n=0; printf '%s\n' "$out"; }
   [ "$n" = 3 ] ) >"$work/judge.out" 2>&1 \
   && t "run.sh: a review, validation or steward run that changed the code stops the mission; its PASS is set aside, no wave runs until the tree is clean, then the mission reaches the MR (D246)" || fail "run.sh judge edits the code" "$(cat "$work/judge.out")"
+perl -e '$p = fork; exit 0 if defined $p && !$p; $| = 1; print "$p\n"; sleep 30' > "$work/zombie.pid" & zp=$!
+for _ in $(seq 50); do [ -s "$work/zombie.pid" ] && break; sleep 0.1; done; sleep 0.3
+z="$(cat "$work/zombie.pid")"
+kill -0 "$z" 2>/dev/null && ! bash -c '. scripts/factory/lib.sh; running "$1"' _ "$z" && bash -c '. scripts/factory/lib.sh; running "$1"' _ "$zp" \
+  && t "a killed process nobody collected (a zombie) is not running (D251)" || fail "running, zombie" "$z $(ps -o stat= -p "$z")"
+kill "$zp" 2>/dev/null; wait "$zp" 2>/dev/null || true
+# D251: kill -9 on the lead and integrate.sh, with the patch applied but not
+# committed, and with the commit made but not recorded. The killer runs inside
+# the test command and the post-commit hook, so each window is hit every time.
+cat > "$work/bin/killer" <<'KILL'
+#!/usr/bin/env bash
+[ -e "$KILL_FLAG" ] || exit 0
+read -r p _ < "$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/integrating-runner" || exit 0
+rm -f "$KILL_FLAG"; kill -9 "$(ps -o ppid= -p "$p" | tr -d ' ')" "$p"
+KILL
+chmod +x "$work/bin/killer"
+for at in before after; do
+  cp -R "$(git rev-parse --show-toplevel)" "$work/kill-$at"
+  ( cd "$work/kill-$at/$(git rev-parse --show-prefix)"
+    export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/kill-$at.log" FAKE_STATE="$work/kill-$at-fake" KILL_FLAG="$work/kill-$at.flag"
+    touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"
+    if [ "$at" = before ]; then printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="%s"\nFACTORY_TEST_ON_BASE=0\n' "$work/bin/killer" > .factory/commands.env; git add -A; git commit -qm "test: a test command that can kill"
+    else hk="$(git rev-parse --path-format=absolute --git-path hooks)"; mkdir -p "$hk"
+      printf '#!/usr/bin/env bash\n! git log -1 --format=%%B | grep "^Factory-Script: integrate" >/dev/null || "%s"\n' "$work/bin/killer" > "$hk/post-commit"; chmod +x "$hk/post-commit"; fi
+    from="$(git rev-parse HEAD)"; touch "$KILL_FLAG"
+    rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?; sleep 1
+    [ "$rc" = 137 ] && [ ! -e "$KILL_FLAG" ] && [ ! -e $r/state/01-run.integrated ] || { echo "not killed where it should be: rc=$rc $out"; exit 1; }
+    rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
+    [ "$rc" = 0 ] && grep -q 'WAITING: human (pr)' <<<"$out" && grep -q '^run: recovered 01-run' <<<"$out" \
+      && [ "$(git log --format=%H --grep='^Factory-Script: integrate' "$from..HEAD" | grep -c .)" = 1 ] \
+      && [ "$(grep -c build-wave "$FAKE_LOG")" = "$([ "$at" = before ] && echo 2 || echo 1)" ] \
+      && [ "$(git stash list | grep -c 'integration killed')" = "$([ "$at" = before ] && echo 1 || echo 0)" ] \
+      || { echo "rc=$rc $out"; git log --oneline -8; git stash list; cat "$FAKE_LOG"; exit 1; } ) >"$work/kill-$at.out" 2>&1 \
+    && t "run.sh: killed $at the integration commit, the next run reaches the MR alone, with one commit (D251)" || fail "run.sh killed $at the commit" "$(cat "$work/kill-$at.out")"
+done
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh to pr" "$out"
 echo "$out" | grep -q '^STEP: pr' && echo "$out" | grep -q 'WAITING: human (pr)' && [ -f tests/run.test.js ] \
   && grep -q 'review-wave' "$FAKE_LOG" && grep -q 'validate' "$FAKE_LOG" && grep -q 'steward' "$FAKE_LOG" \
@@ -3415,6 +3465,48 @@ out="$(FACTORY_USAGE_DIRS="$work/usage" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER=
 grep -q 'WAITING: human (approve-conclusion)' <<<"$out" && grep -q t1tri .scratch/trirun/usage.tsv 2>/dev/null \
   && t "run.sh takes a triage to its class in one wave, and the wave's cost is in the record before any build (D85)" || fail "triage run and its cost" "$out"$'\n'"$(cat .scratch/trirun/usage.tsv 2>&1)"
 rm -rf .scratch/trirun; git add -A .scratch; git commit -qm "test: triage run done" >/dev/null 2>&1 || true
+# P41 (D248): a cost cap per mission, checked before each wave. The fake runner
+# leaves a mark, so "no wave started" is seen and not inferred.
+capm=.scratch/capped; mkdir -p $capm "$work/usage/cap"
+printf '# Capped\n**Intent:** exploration\n\nDoes the issue in issue.md happen on this code?\n' > $capm/spec.md
+printf '# Issue 9\n\n````\nit breaks\n````\n' > $capm/issue.md
+git add $capm; git commit -qm "test: capped mission"
+cat > "$work/bin/fakecap" <<EOF
+#!/usr/bin/env bash
+m=$capm; echo ran >> "$work/cap.ran"; mkdir -p \$m/probes; echo 'process.exit(0)' > \$m/probes/p.js
+printf '# Investigation: capped\n\n## Conclusion\n**Cause:** fixed since.\n**Class:** already-fixed\n**Probe:** .scratch/capped/probes/p.js\n' > \$m/investigation.md
+printf '{"model":"gw/maker-1","usage":{"input":1000,"output":100,"cost":0.50,"turns":3},"durationMs":30000,"cwd":"%s"}' "\$(git rev-parse --show-toplevel)" > "$work/usage/cap/c1_factory-investigator_meta.json"
+echo '{}'
+EOF
+chmod +x "$work/bin/fakecap"
+caprow() { printf 'date\trun\tagent\tmodel\tinput\toutput\tcache_read\tcache_write\tcost\tturns\tduration_ms\n2026-12-30 10:00\tseed\tfactory-investigator\tm\t1000\t100\t0\t0\t%s\t3\t1000\n' "$1" > $capm/usage.tsv; }
+caprun() { rm -f "$work/cap.ran" $capm/investigation.md; rm -rf $capm/probes $capm/state $capm/workflows "$work/usage/cap"; mkdir -p "$work/usage/cap"
+  FACTORY_USAGE_DIRS="$work/usage/cap" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakecap" bash scripts/factory/run.sh capped --no-preflight 2>&1; }
+caprow 3.00; rc=0; out="$(FACTORY_MAX_COST=3 caprun)" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$work/cap.ran" ] && [ ! -e $capm/state/PAUSED.md ] && grep -qF "runs cost \$3.00, FACTORY_MAX_COST is \$3." <<<"$out" \
+  && t "run.sh: at FACTORY_MAX_COST no wave starts; exit 2 and not paused, so the scheduler does not retry it (D248)" || fail "cost cap reached" "rc=$rc $out"
+caprow 2.90; rc=0; out="$(FACTORY_MAX_COST=3 caprun)" || rc=$?
+[ "$rc" = 0 ] && [ "$(wc -l < "$work/cap.ran" | tr -d ' ')" = 1 ] && grep -q 'WAITING: human' <<<"$out" \
+  && t "run.sh: under the cap the wave runs, and may pass the cap by that one wave (D248)" || fail "cost cap not reached" "rc=$rc $out"
+rm -f $capm/investigation.md; rc=0; rm -f "$work/cap.ran"
+out="$(FACTORY_MAX_COST=3 FACTORY_USAGE_DIRS="$work/usage/cap" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakecap" bash scripts/factory/run.sh capped --no-preflight 2>&1)" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$work/cap.ran" ] && grep -qF 'cost $3.40' <<<"$out" \
+  && t "run.sh: the wave after the one that passed the cap does not start (D248)" || fail "cost cap, next wave" "rc=$rc $out"
+cp .factory/commands.env "$work/commands.env.cap"; printf 'FACTORY_MAX_COST="2.5"  # dollars\n' >> .factory/commands.env
+caprow 2.60; rc=0; out="$(caprun)" || rc=$?
+rc2=0; out2="$(FACTORY_MAX_COST=9 caprun)" || rc2=$?
+cp "$work/commands.env.cap" .factory/commands.env
+[ "$rc" = 2 ] && grep -qF 'FACTORY_MAX_COST is $2.5.' <<<"$out" && [ "$rc2" = 0 ] && [ -e "$work/cap.ran" ] \
+  && t "run.sh: reads the cap from commands.env, and the environment wins (D248)" || fail "cost cap, commands.env" "rc=$rc $out"$'\n'"rc2=$rc2 $out2"
+caprow 99; rc=0; out="$(caprun)" || rc=$?; [ -e "$work/cap.ran" ] || rc="no wave"
+rc2=0; out2="$(FACTORY_MAX_COST=0 caprun)" || rc2=$?
+[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ -e "$work/cap.ran" ] && t "run.sh: no cap when FACTORY_MAX_COST is unset or 0 (D248)" || fail "cost cap off" "rc=$rc $out"$'\n'"rc2=$rc2 $out2"
+rc=0; out="$(FACTORY_MAX_COST='3 dollars' caprun)" || rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/cap.ran" ] && grep -q 'not a number of dollars' <<<"$out" \
+  && t "run.sh: a cap that is not a number is refused, never read as no cap (D248)" || fail "cost cap, bad value" "rc=$rc $out"
+caprow 0; out="$(FACTORY_MAX_COST=3 caprun)" || true
+grep -q "the cost cap can't see 1 of 1 runs" <<<"$out" && t "run.sh: says when runs report tokens and no cost, which the cap can't count (D248)" || fail "cost cap, no price" "$out"
+rm -rf $capm; git add -A .scratch; git commit -qm "test: capped mission done" >/dev/null 2>&1 || true
 # ponytail: the loop itself is not run here (a poll needs the forge and 60 seconds); only what it refuses.
 bad=0; for v in "" 5 59 abc "60 extra"; do
   # shellcheck disable=SC2086

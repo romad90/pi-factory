@@ -402,6 +402,7 @@ Every factory agent gets its role's skills, plus one it may load when its task c
 | Gate: "verdict not recorded" | `collect.sh` didn't run | `scripts/factory/collect.sh <f>` |
 | 429 rate limit | shared quota | concurrency 1, `FACTORY_MAX_PARALLEL=1` |
 | `run: STOP — provider hang` | no run wrote anything for 10 minutes: a model call never answered | `factory run` paused the mission; run it again later. Change the wait with `FACTORY_RUN_IDLE_SECONDS` in `.factory/commands.env` (0: off) |
+| `run: STOP — the mission's cost cap is reached` | the mission's runs cost `FACTORY_MAX_COST` or more | read why it cost that much (`factory tokens <f>`), then raise the cap in `.factory/commands.env` and run it again, or stop there |
 | `not a git repo` from install | unquoted path with spaces or `&` | `cd` into it, pass `"$PWD"` |
 | Lead context above 70% | long mission | it pauses itself; `/factory <f>` in a new session |
 | `STEP: blocked` … "Did you mean" | misspelled mission name | `/factory <the suggested name>` |

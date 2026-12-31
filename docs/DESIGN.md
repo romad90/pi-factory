@@ -96,6 +96,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 | Irreversible choices never default (D47) | A worker timed out on a question and picked the option the spec had ruled out. Deletes, secrets, production behavior and the contract now stop the mission until you answer. |
 | Notifications on every human step, pause and resume (D45) | Long waves were watched by hand; a VPN cut or a full context forced restarts from memory. |
 | The reviewer judges the mission's diff from the mission base; a FAIL the reviewer marks `**Cause:** process` is not a build round and goes back to review (D142) | A reviewer failed a file a later round had edited, and a review that couldn't finish cost a ticket one of its three rounds (6 of 8 retros). |
+| A mission stops for you at its cost cap, between waves (`FACTORY_MAX_COST`, D248) | Nothing stopped one mission for its cost: the step limit counts steps, and the day's cap (D207) holds back only new queued runs. |
 | Pre-flight and automatic checkpoints (D46) | A dropped VPN produced seven errors instead of one message; checkpoints were typed about ten times per mission. |
 
 The full table of what is manual, what is automatic and why is in [the cheat sheet §1](../CHEATSHEET.md#1-who-does-what-manual-automatic-and-why).
@@ -140,6 +141,7 @@ The factory builds and maintains bots, APIs, front ends and batch jobs, in any l
 | The worktree is the patch of last resort (D60) | A run that changed files must never count as "no patch". When the wave returns no path, `integrate.sh` rebuilds the patch from the worker's worktree instead of trusting the lead to look for it. |
 | A contract can freeze paths (D61) | A maintenance mission must not change the code it describes. Prose didn't stop a worker; the patch guard does, before anything is applied. Tests next to the code stay allowed. |
 | Lint fails only on new errors (D62) | Legacy code fails the team lint, and a worker that can't pass it ends up silencing checks. A baseline of today's errors keeps the bar where it is without asking anyone to fix what the mission must not touch. |
+| A run killed during an integration is recovered by the next one (D251) | The commit and its record are two steps. A crash between them made the factory build the same ticket again and stop. |
 | A ticket is reset by a script (D63) | A ticket's state lives in three places; a reset that misses one rebuilds at the wrong round. |
 | AGENTS.md stays yours (D64) | It is in every agent's context, so each line is paid on every call; the factory's rules live in `docs/agents/factory.md` and the briefs name it. |
 | Dependencies in every worktree (D65) | A worker that can't run the tests can't check its work, and asks a question at 1 a.m. that a link answers. |

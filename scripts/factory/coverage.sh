@@ -21,7 +21,7 @@ shopt -s nullglob
 tickets=("$dir"/issues/*.md)
 [ ${#tickets[@]} -gt 0 ] || die "no tickets in $dir/issues"
 
-violations=0
+violations=0; bare=0
 declare -A cover=() qb=()
 
 for t in "${tickets[@]}"; do
@@ -50,6 +50,13 @@ for t in "${tickets[@]}"; do
       violations=$((violations + 1))
     done < <(grep -oE "$pathre" <<<"$line" | tr -d '`')
   done < <(sed '/^## Covers/,$d' "$t")
+
+  # D249: a blocker is a claim that this ticket can't start first. Without its
+  # reason nobody can check it. A note, not a violation, until missions show
+  # how many are habits.
+  for b in $(ticket_blockers "$t"); do
+    ticket_blocker_reason "$t" "$b" || { echo "NOTE  $name: blocked by $b with no reason; say what fails if it starts first, or drop it"; bare=$((bare + 1)); }
+  done
 
   if [ -z "$covers" ]; then
     echo "VIOLATION  $name: no '## Covers' section, or it lists no assertion"
@@ -92,6 +99,7 @@ for id in $ids; do
 done
 
 echo
+[ "$bare" -eq 0 ] || echo "Blockers without a reason: $bare"
 if [ "$violations" -gt 0 ]; then
   echo "G2: $violations violation(s)"
   exit 1

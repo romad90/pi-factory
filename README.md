@@ -31,6 +31,22 @@ The principles, borrowed from Factory's *Missions* and hardened over six mission
 - **Agnostic machinery, owned content.** No language or framework baked in; practices arrive as content the roles read.
 - **A change is a claim until it is measured.** The same cases, one variable, the noise known, an interval on the result. The next section is the method.
 
+## Seven levels, from chat to a factory
+
+A useful way to read this repository: each level exists because the one below it breaks in a known way. The levels come from m4lka's article [Harness, Loops, Graphs](https://x.com/m4lkxx/status/2114338456750997922). The status is ours.
+
+| Level | What it adds | Here | Still open |
+|---|---|---|---|
+| 1. Hands | the agent acts | Pi agents with few tools, the command guard | |
+| 2. Memory and walls | it can stop, resume and do no harm | state in git, recovery after a crash (D251), `journal.sh`, worktrees, patch guard, `FACTORY_MAX_COST` (D248) | agents run as your user, with no sandbox: [P42](docs/proposals/P42-sandboxed-runs.md) |
+| 3. A check that can fail | "done" is proven | a contract before the code, new tests that must fail on the old code, `verify.sh` | each gate's recall is not measured: [P23](docs/proposals/P23-gates-that-cannot-be-fooled.md) |
+| 4. Feedback | a retry learns from the last one | the verdict and the journal reach the next round, an integration that fails twice the same way stops | a review that fails twice on the same assertions goes on, by choice: 3 cases on the gym, all passed later (D250) |
+| 5. Shape | work runs in parallel where it can | tickets with `Covers` and `Blocked by`, up to four workers at once | a blocker without a reason is noted, not refused (D249) |
+| 6. Gates | mistakes stay small | integrated tickets are not rebuilt, criticality decides what is asked (D245), a person merges | |
+| 7. Learning | the same failure does not come back | the run archive, `factory learn`, a nightly loop that proposes one fix | no benchmark result yet proves a gain: see the next section |
+
+To find your next step in a project, take the first row whose failure you still see. Not the one after it.
+
 ## How it measures and improves itself
 
 Agents give a different result on every run. One good mission proves nothing, and one bad mission proves nothing. So the factory treats every change to itself as a claim: a model, a brief, a gate. It tests the claim before it believes it.

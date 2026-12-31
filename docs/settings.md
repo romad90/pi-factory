@@ -29,6 +29,7 @@ The headings follow the cheat sheet's sections.
 ## A mission
 
 - `FACTORY_ROUND_LIMIT` is the number of fix rounds a ticket gets before it escalates to you. It defaults to `3`. Set it in the environment.
+- `FACTORY_MAX_COST` is how many dollars one mission may cost (D248). At the cap, `factory run` starts no new wave and stops for you. A wave that is running finishes, so a mission can pass the cap by one wave. It has no default; `0` is no cap. It counts only runs that report a cost.
 - `FACTORY_MISSION_BRANCHES` set to `0` keeps a mission on the branch you started it from. It defaults to `1`, which gives each mission its own `mission/<f>` branch.
 - `FACTORY_FROZEN_MAINTENANCE` lists paths that a maintenance mission may not change, space-separated. It defaults to `src/`. Set it in the environment.
 - `FACTORY_CRITICAL_PATHS` is a regular expression for the paths that make a mission critical (D245). It replaces the default, which matches names such as `auth`, `security`, `payment` and `migration`.
