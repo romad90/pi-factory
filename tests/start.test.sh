@@ -61,9 +61,9 @@ cd "$work"; start --login
 [ -z "$(git -C "$work/mirror" status --porcelain)" ] && t "the shared repo stays clean after a start" || fail "mirror dirty" "$(git -C "$work/mirror" status --porcelain)"
 [ "$(wc -l < "$work/pi.list" | tr -d ' ')" = 2 ] && grep -q '^npm:pi-subagents@[0-9]' "$work/pi.list" && grep -qxF "$work/mirror/pi-factory" "$work/pi.list" && grep -q factory-worktree-hook "$HOME/.pi/agent/extensions/subagent/config.json" \
   && t "Pi gets the pinned pi-subagents, the factory and its settings, once" || fail "pi" "$(cat "$work/pi.list")"
-mv "$work/bin/pi" "$work/pi.off"; PATH=/usr/bin:/bin:"$(dirname "$(command -v node)")"; rc=0; out="$(FACTORY_PI_BIN="$work/bin/pi" bash "$f" start --login 2>&1)" || rc=$?
+mv "$work/bin/pi" "$work/pi.off"; rc=0; out="$(FACTORY_PI_BIN="$work/bin/pi" bash "$f" start --login 2>&1)" || rc=$?
 [ "$rc" = 1 ] && has 'Pi is not installed' && t "no Pi: it says so first" || fail "no pi" "rc=$rc $out"
-mv "$work/pi.off" "$work/bin/pi"; PATH="$work/bin:$PATH"
+mv "$work/pi.off" "$work/bin/pi"
 before="$(renewals)"; start --login
 [ "$rc" = 0 ] && [ "$(renewals)" = "$before" ] && [ "$(wc -l <<<"$out" | tr -d ' ')" = 1 ] && t "with a good key the next login says one line and renews nothing" || fail "second login" "$out"
 printf tuesday > "$work/key"; start --login
