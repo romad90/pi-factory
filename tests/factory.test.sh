@@ -2763,8 +2763,9 @@ case "$1" in *-build-wave*.js) echo build >> "$KEY_LOG"; [ -e "$KEY_LOG.renewed"
 exec "$FAKERUN" "$1"
 KEY
   chmod +x "$work/bin/keyrun"
+  key_port="$(cat "$work/key.port")"
   export FAKERUN="$work/bin/fakerun" KEY_LOG="$work/key.log" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/keyrun" FAKE_LOG="$work/key-fake.log" FAKE_STATE="$work/key-fake" \
-    PI_FACTORY_HOME="$work/key-home" FACTORY_GATEWAY_URL="http://127.0.0.1:$(cat "$work/key.port")" OPENAI_API_KEY=new
+    PI_FACTORY_HOME="$work/key-home" FACTORY_GATEWAY_URL="http://127.0.0.1:$key_port" OPENAI_API_KEY=new
   touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"; mkdir -p "$PI_FACTORY_HOME"
   rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
   { [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ -z "$(ls $r/verdicts/01-run-code* 2>/dev/null)" ] && [ "$(grep -c . "$KEY_LOG")" = 1 ]; } || { echo "no renewal: rc=$rc $out"; exit 1; }
