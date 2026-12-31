@@ -46,6 +46,7 @@ while [ $# -gt 0 ]; do case "$1" in
 esac; shift; done
 [ -d "$(mission_dir "$feature")" ] || die "no mission '$feature'"
 runner="${FACTORY_RUNNER:-pi-json}"
+[ -z "${factory_in_sandbox:-}" ] || die "factory_in_sandbox is set: run.sh starts the sandbox, it never runs inside it"
 # Raw runner output (agent text, gateway errors, model ids) never goes in the
 # mission folder, which checkpoint.sh commits: it stays in the git folder all
 # worktrees share, next to the draft patches (D73).
@@ -96,7 +97,7 @@ run_workflow() {
       # stdin closed: pi -p waits on an open stdin. Its own process group
       # (set -m), so a hang stops pi and every run it started (B12).
       local pid wpid t0; t0="$(node -e 'console.log(Date.now() - 1000)')"; set -m
-      FACTORY_DRIVE_WORKFLOW="$wf" "${pi_cmd[@]}" -p --mode json --no-session --approve \
+      FACTORY_DRIVE_WORKFLOW="$wf" sandboxed agents "${pi_cmd[@]}" -p --mode json --no-session --approve \
         -e "$here/driver.mjs" --model factory-driver/script "run the workflow" </dev/null >"$raw" 2>"$raw.err" &
       pid=$!; set +m
       idle_watch "$pid" "$raw" "$t0" >/dev/null 2>&1 & wpid=$!

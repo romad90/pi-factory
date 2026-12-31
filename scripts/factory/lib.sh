@@ -81,6 +81,37 @@ FACTORY_EXCLUDE_RE="${FACTORY_EXCLUDE_RE:-^(\.scratch|\.pi|\.factory|scripts/fac
 
 die() { printf 'factory: %s\n' "$*" >&2; exit 2; }
 
+# --- the sandbox (P42, D252) ----------------------------------------------------
+# FACTORY_SANDBOX=srt, in .factory/commands.env (it wins) or the environment:
+# agents, and every command of the project the factory runs, go through sandbox.sh.
+# sandboxed agents|check <command...>: as it is when off, or already inside.
+# shellcheck disable=SC2034  # used by sandbox.sh and doctor.sh
+SRT_VERSION=0.0.84      # beta: the version tried; doctor.sh warns on another
+sandbox_setting="$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}FACTORY_SANDBOX=//p' .factory/commands.env 2>/dev/null | tail -1 | sed "s/[[:space:]]*#.*//; s/[\"']//g; s/[[:space:]]*\$//" || true)"
+FACTORY_SANDBOX="${sandbox_setting:-${FACTORY_SANDBOX:-}}"
+case "$FACTORY_SANDBOX" in
+  srt) ;;
+  ''|0|off) FACTORY_SANDBOX="" ;;
+  *) die "FACTORY_SANDBOX is '$FACTORY_SANDBOX': srt, or off" ;;
+esac
+export FACTORY_SANDBOX
+sandbox_on() { [ "$FACTORY_SANDBOX" = srt ] && [ -z "${factory_in_sandbox:-}" ]; }
+sandboxed() { if sandbox_on; then bash "$FACTORY_LIB_DIR/sandbox.sh" "$@"; else shift; "$@"; fi; }
+sandbox_tmp() { printf '%s/pi-factory-%s/%s' "$(cd -P /tmp && pwd)" "$(id -u)" "$(git rev-parse --path-format=absolute --git-common-dir | cksum | cut -d' ' -f1)"; }
+if sandbox_on; then
+  # Runs leave their transcripts in the sandbox's temp folder, not in $TMPDIR.
+  export FACTORY_USAGE_DIRS="${FACTORY_USAGE_DIRS:-.pi/subagents $HOME/.pi/agent $(sandbox_tmp 2>/dev/null)/agents}"
+  # Outside, git must run nothing an agent could have put in the project: no
+  # hook (husky's live in the tree), no fsmonitor, no look into a nested repository.
+  if [ -z "${factory_git_safe:-}" ]; then
+    n="${GIT_CONFIG_COUNT:-0}"
+    for kv in core.hooksPath=/dev/null core.fsmonitor=false diff.ignoreSubmodules=all; do
+      export "GIT_CONFIG_KEY_$n=${kv%%=*}" "GIT_CONFIG_VALUE_$n=${kv#*=}"; n=$((n + 1))
+    done
+    export GIT_CONFIG_COUNT="$n" factory_git_safe=1; unset n kv
+  fi
+fi
+
 mission_dir()  { printf '%s/%s' "$FACTORY_DIR" "$1"; }
 # worktree_dirty [path]: the files that make Pi's worktree admission
 # (pi-subagents) refuse to start a worker, one per line: any change or
@@ -1011,7 +1042,7 @@ lint_new_errors() {
 # (a crash, a config error) fails: nothing proves it is old.
 run_lint() {
   local out="$1" new
-  bash -c "$FACTORY_LINT_CMD" > "$out" 2>&1 && return 0
+  sandboxed check bash -c "$FACTORY_LINT_CMD" > "$out" 2>&1 && return 0
   [ -f "$FACTORY_LINT_BASELINE" ] || { echo "lint failed and there is no $FACTORY_LINT_BASELINE (health.sh baseline writes it)" >> "$out"; return 1; }
   [ -n "$(lint_keys "$out")" ] || { echo "lint failed without a recognizable error line (FACTORY_LINT_ERROR_RE)" >> "$out"; return 1; }
   new="$(lint_new_errors "$out")"
@@ -1395,7 +1426,7 @@ test_on_base() (
     cmd="${FACTORY_TEST_FILES_CMD//\{files\}/${files% }}"
   elif [ "$want" = fail ]; then
     # Without the new tests, the base must be green, or their failure proves nothing.
-    (cd "$wt/$prefix" && bash -c "$FACTORY_TEST_CMD") >"$log" 2>&1; rc=$?
+    (cd "$wt/$prefix" && sandboxed check bash -c "$FACTORY_TEST_CMD") >"$log" 2>&1; rc=$?
     if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: error: the test command can't start on $base (exit $rc)"; exit 2; fi
     if [ "$rc" -ne 0 ]; then
       echo "test on base: inconclusive: base already red: set FACTORY_TEST_FILES_CMD (the suite fails on $base without the new tests, so their failure proves nothing)"
@@ -1405,7 +1436,7 @@ test_on_base() (
   if ! git -C "$wt" apply "${dirarg[@]}" "$tmp/tests.patch" >"$log" 2>&1; then
     echo "test on base: error: the tests don't apply on $base alone ($(tail -1 "$log"))"; exit 2
   fi
-  (cd "$wt/$prefix" && bash -c "$cmd") >"$log" 2>&1; rc=$?
+  (cd "$wt/$prefix" && sandboxed check bash -c "$cmd") >"$log" 2>&1; rc=$?
   if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: error: the test command can't start on $base (exit $rc)"; exit 2; fi
   if [ "$want" = fail ] && [ "$rc" -eq 0 ]; then
     echo "test on base: the new tests pass on the code before the change ($intent mission): they don't test the ticket. Write a test that fails without the change, then make it pass"

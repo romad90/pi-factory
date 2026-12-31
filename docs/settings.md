@@ -9,6 +9,7 @@ The headings follow the cheat sheet's sections.
 ## Once per laptop
 
 - `FACTORY_PI_CMD` is the command that starts Pi, split on spaces. It defaults to `pi`. Set it only when Pi needs extra flags.
+- `FACTORY_SRT_BIN` is the path of `srt`, the sandbox. It defaults to the `srt` on your PATH.
 - `FACTORY_PI_BIN` is the Pi executable as one path, and spaces are allowed. When it is set, it replaces `FACTORY_PI_CMD`. Set it when Pi is not on your PATH.
 
 ## Once per target repo
@@ -30,6 +31,7 @@ The headings follow the cheat sheet's sections.
 
 - `FACTORY_ROUND_LIMIT` is the number of fix rounds a ticket gets before it escalates to you. It defaults to `3`. Set it in the environment.
 - `FACTORY_MAX_COST` is how many dollars one mission may cost (D248). At the cap, `factory run` starts no new wave and stops for you. A wave that is running finishes, so a mission can pass the cap by one wave. It has no default; `0` is no cap. It counts only runs that report a cost.
+- `FACTORY_SANDBOX` set to `srt` runs the agents and the project's own commands in a sandbox (D252, macOS). In `.factory/commands.env` it wins over the environment. It is off by default. The cheat sheet says what it closes.
 - `FACTORY_MISSION_BRANCHES` set to `0` keeps a mission on the branch you started it from. It defaults to `1`, which gives each mission its own `mission/<f>` branch.
 - `FACTORY_FROZEN_MAINTENANCE` lists paths that a maintenance mission may not change, space-separated. It defaults to `src/`. Set it in the environment.
 - `FACTORY_CRITICAL_PATHS` is a regular expression for the paths that make a mission critical (D245). It replaces the default, which matches names such as `auth`, `security`, `payment` and `migration`.

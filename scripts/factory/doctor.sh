@@ -43,6 +43,14 @@ if [ "${1:-}" = "--quick" ]; then
   # shellcheck source=lib.sh
   . "$here/lib.sh"
   echo "Pre-flight"
+  # D252: the first command in it, before any request is spent.
+  if sandbox_on; then
+    if out="$(sandboxed agents true 2>&1)"; then
+      v="$("${FACTORY_SRT_BIN:-srt}" --version 2>/dev/null || true)"
+      ok "sandbox: agents and the project's commands run in srt ${v:-?}"
+      [ "$v" = "$SRT_VERSION" ] || printf '  ! srt is %s, the factory was tried with %s\n' "${v:-unknown}" "$SRT_VERSION"
+    else bad "sandbox: ${out:-srt could not start}"; fi
+  fi
   prefix="$(git rev-parse --show-prefix 2>/dev/null)"; prefix="${prefix%/}"
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -d .factory ] \
     && ok "at the project root${prefix:+ (monorepo: $prefix)}" || bad "run from the project root (the folder with .factory/)"
@@ -95,7 +103,7 @@ if [ "${1:-}" = "--quick" ]; then
             if (hit) { console.log(hit.rule + ": " + hit.reason); process.exit(1); } });' "$here/guard-rules.mjs" "$c")"; then
         bad "a Known fact of $(mission_dir "$2")/spec.md carries a command the guard refuses: \`$c\` ($why)"; continue
       fi
-      bash -c "$c" >/dev/null 2>&1 </dev/null || bad "a Known fact of $(mission_dir "$2")/spec.md does not hold: \`$c\` exits non-zero here. Correct the spec before the contract is written"
+      sandboxed check bash -c "$c" >/dev/null 2>&1 </dev/null || bad "a Known fact of $(mission_dir "$2")/spec.md does not hold: \`$c\` exits non-zero here. Correct the spec before the contract is written"
     done <<<"$facts"
     [ "$unproven" = 0 ] || printf '  ! %s Known fact(s) carry no command: add one in backticks after "$ " that exits 0 when the fact holds, and the pre-flight runs it\n' "$unproven"
   fi

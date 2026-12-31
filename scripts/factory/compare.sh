@@ -54,7 +54,7 @@ fi
 
 run_side() {                           # <base|head> <run number>
   local rc=0
-  (cd "$tmp/$1/$prefix" && TAP=1 bash -c "$FACTORY_TEST_CMD") > "$tmp/$1.$2" 2> "$tmp/$1.$2.err" </dev/null || rc=$?
+  (cd "$tmp/$1/$prefix" && TAP=1 sandboxed check bash -c "$FACTORY_TEST_CMD") > "$tmp/$1.$2" 2> "$tmp/$1.$2.err" </dev/null || rc=$?
   if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then die "the test command can't start on ${!1} (exit $rc): $(tail -1 "$tmp/$1.$2.err")"; fi
   echo "$rc" > "$tmp/$1.$2.rc"
 }

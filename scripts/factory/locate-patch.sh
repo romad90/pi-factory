@@ -60,8 +60,9 @@ if [ -z "$found" ]; then
     out="$(dirname "$(draft_patch "$feature" "$ticket")")/$ticket.located.patch"; mkdir -p "$(dirname "$out")"
     load_commands
     skip=(); while IFS= read -r x; do skip+=("$x"); done < <(hook_excludes)
-    git -C "$wt" add -A -- . "${skip[@]}"
-    git -C "$wt" diff --cached --binary "$base" > "$out"
+    # In the sandbox when it is on: the worker could write this worktree's git config (D252).
+    sandboxed agents git -C "$wt" add -A -- . "${skip[@]}"
+    sandboxed agents git -C "$wt" diff --cached --binary "$base" > "$out"
     branch_run "$ticket" "$wt_branch" > "$out.run"   # D239
     [ -s "$out" ] && found="$out"
   fi

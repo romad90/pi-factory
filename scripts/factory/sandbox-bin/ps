@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""ps for the sandbox (D252): macOS refuses the real one there, because it is
+setuid. pi-subagents needs it to stop a run and be sure it is gone. It names
+every process, with its program but never its arguments; the sandbox lets a
+command signal only its own.
+Covers what pi-subagents and the factory call: -A or -ax or -p <pid>, with -o."""
+import ctypes, struct, sys, time
+
+lib = ctypes.CDLL("/usr/lib/libproc.dylib")
+fields, pids, every = [], [], False
+args = sys.argv[1:]
+while args:
+    a = args.pop(0)
+    if a in ("-A", "-ax", "-e"): every = True
+    elif a == "-axo": every = True; fields += args.pop(0).split(",")
+    elif a == "-o": fields += args.pop(0).split(",")
+    elif a == "-p": pids += [int(p) for p in args.pop(0).split(",")]
+    else: sys.exit(f"ps (sandbox): {a} is not supported")
+head = [f for f in fields if not f.endswith("=")]
+fields = [f.rstrip("=") for f in fields] or ["pid", "stat", "command"]
+if every:
+    n = lib.proc_listpids(1, 0, None, 0)
+    buf = (ctypes.c_int * (n // 4 + 256))()
+    n = lib.proc_listpids(1, 0, buf, ctypes.sizeof(buf))
+    pids = sorted(p for p in buf[: n // 4] if p > 0)
+
+def info(pid):                                 # struct proc_bsdinfo, flavor 3
+    b = ctypes.create_string_buffer(136)
+    if lib.proc_pidinfo(pid, 3, ctypes.c_uint64(0), b, 136) != 136: return None
+    status, _, _, ppid = struct.unpack_from("4I", b.raw, 4)
+    comm = b.raw[48:64].split(b"\0")[0].decode(errors="replace")
+    pgid = struct.unpack_from("I", b.raw, 100)[0]
+    start = struct.unpack_from("Q", b.raw, 120)[0]
+    path = ctypes.create_string_buffer(4096)
+    lib.proc_pidpath(pid, path, 4096)
+    return {"pid": pid, "ppid": ppid, "pgid": pgid, "stat": {1: "I", 2: "R", 3: "S", 4: "T", 5: "Z"}.get(status, "?"),
+            "comm": path.value.decode(errors="replace") or comm, "command": path.value.decode(errors="replace") or comm,
+            "args": path.value.decode(errors="replace") or comm, "lstart": time.strftime("%a %b %e %H:%M:%S %Y", time.localtime(start))}
+
+bad = [f for f in fields if f not in ("pid", "ppid", "pgid", "stat", "comm", "command", "args", "lstart")]
+if bad: sys.exit(f"ps (sandbox): field {bad[0]} is not supported")
+rows = [r for r in map(info, pids) if r]
+if head: print(" ".join(f.upper() for f in fields))
+for r in rows: print(" ".join(str(r[f]) for f in fields))
+sys.exit(0 if rows else 1)

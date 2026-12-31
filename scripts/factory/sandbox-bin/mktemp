@@ -1,0 +1,8 @@
+#!/bin/sh
+# macOS's mktemp ignores TMPDIR when it gets no template, and the folder it
+# uses instead is closed in the sandbox (D252).
+case "$*" in
+  "")   exec /usr/bin/mktemp "$TMPDIR/tmp.XXXXXXXXXX" ;;
+  "-d") exec /usr/bin/mktemp -d "$TMPDIR/tmp.XXXXXXXXXX" ;;
+  *)    exec /usr/bin/mktemp "$@" ;;
+esac

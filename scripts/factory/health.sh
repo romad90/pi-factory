@@ -117,7 +117,7 @@ case "$cmd" in
     # D62: the lint errors the code has today; integration fails only on new ones.
     load_commands
     if [ -n "$FACTORY_LINT_CMD" ]; then
-      bash -c "$FACTORY_LINT_CMD" > "$details" 2>&1 || true
+      sandboxed check bash -c "$FACTORY_LINT_CMD" > "$details" 2>&1 || true
       lint_keys "$details" > "$FACTORY_LINT_BASELINE"
       echo "Lint baseline written: $FACTORY_LINT_BASELINE ($(wc -l < "$FACTORY_LINT_BASELINE" | tr -d ' ') errors)"
     fi
@@ -139,14 +139,14 @@ case "$cmd" in
       rows+="| $metric | $base | $value | $status |"$'\n'
     done < <(measure "$details")
     if [ -n "$FACTORY_LINT_CMD" ] && [ -f "$FACTORY_LINT_BASELINE" ]; then
-      lint_out="$dir/health/lint.log"; bash -c "$FACTORY_LINT_CMD" > "$lint_out" 2>&1 || true
+      lint_out="$dir/health/lint.log"; sandboxed check bash -c "$FACTORY_LINT_CMD" > "$lint_out" 2>&1 || true
       new_lint="$(lint_new_errors "$lint_out" | grep -c . || true)"
       if [ "$new_lint" -gt 0 ]; then status="WORSE"; fail=1; else status="same"; fi
       rows+="| lint_errors_new | 0 | $new_lint | $status |"$'\n'
     fi
     tool="not configured (FACTORY_HEALTH_CMD)"
     if [ -n "${FACTORY_HEALTH_CMD:-}" ]; then
-      if bash -c "$FACTORY_HEALTH_CMD" > "$dir/health/tool.log" 2>&1; then tool="PASS ($FACTORY_HEALTH_CMD)"
+      if sandboxed check bash -c "$FACTORY_HEALTH_CMD" > "$dir/health/tool.log" 2>&1; then tool="PASS ($FACTORY_HEALTH_CMD)"
       else tool="FAIL ($FACTORY_HEALTH_CMD; log: $dir/health/tool.log)"; fail=1; fi
     fi
     base_commit="$(mission_base "$feature")"
