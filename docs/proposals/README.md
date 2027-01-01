@@ -56,6 +56,7 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P49 | [A comment on the merge request sends the mission back](P49-review-comment-sends-back.md) | built (D222), not yet tried on a real pull request | P47, D214, D217 |
 | P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | built (D223), its 16-issue test: `unclear` never used, match as develop (8 of 16) | P38, D219, D220 |
 | P51 | [Fewer decisions per mission, so one person can run more of them: rules first, a lead agent in shadow](P51-fewer-person-decisions.md) | draft | P47, D70, D224, D225 |
+| P52 | [Every piece of a mission is small enough for a person to review, and arrives when it is ready](P52-human-reviewable-pieces.md) | draft | D34, D119, D222, D233, D240 |
 
 ## Why these four, in this order
 
@@ -123,3 +124,5 @@ P48 follows the 16-issue test of P38 (2026-12-08): a triage's class matched the 
 P49 and P50 come from Port's webinar on software factories (December 2026), read against the factory: most of what it shows is here under other names. Two ideas were not: a reviewer's comment on the merge request that sends the mission back (P49), and asking the issue's author when the issue does not say enough (P50).
 
 P51 follows batch 12-14 (three missions at once, 2026-12-14): with P47 built, slots are not the limit, a person's decisions are (11.3 per mission). Of 34 decisions, 18 broke requirement-map loops that D225 removes. It measures decisions per mission, turns repeated ones into rules, and runs a lead agent in shadow only.
+
+P52 comes from the owner's own migration prompt and from Mitchell Hashimoto's description of his factory (December 2026). The factory can build more than a person can read, so "a person can review it" becomes a rule of the plan: pieces under 400 lines, each in the inbox as soon as it is ready, accepted or sent back one at a time, and attacked by a second agent after the person accepts.
