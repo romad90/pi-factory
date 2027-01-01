@@ -29,6 +29,7 @@ shellcheck -S warning scripts/factory/*.sh scripts/dev/*.sh tests/*.sh
 bash scripts/factory/skills-pin.sh verify
 node --test tests/guard.test.mjs
 bash tests/start.test.sh
+bash tests/pieces.test.sh
 bash tests/factory.test.sh
 bash tests/sandbox.test.sh   # a Mac or Linux with srt: attacks the sandbox
 ```

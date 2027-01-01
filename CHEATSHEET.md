@@ -205,7 +205,7 @@ Each mission's `spec.md` is written from it; `/factory tidy-api` runs them in or
 | 3 | Read the contract + critique. `/factory-approve <f>`, or `/factory-amend <f> "<change>"`. With auto-approval on, only when the critic still blocks after its rounds | a blocking finding goes back to the author on its own, 2 critic rounds at most (`FACTORY_CONTRACT_ROUNDS`, D140); amend reruns author + critic |
 | 3b | Feature or refactor: read `design.md` (with the MR's reviewer if the spec names one), then `/factory-approve <f> design`, or edit it | designer drafts it after G1 |
 | 4 | | ticket writer proposes tickets, as vertical slices |
-| 5 | Read `issues/` (edit, split, delete freely), then `/factory-approve <f> tickets`. With auto-approval on, only when the tickets' Covers differ from the contract IDs | coverage check |
+| 5 | Read `issues/` (edit, split, delete freely) and the table of pieces. A piece is what you review at once: 400 changed lines at most, tests included. Then `/factory-approve <f> tickets`. With auto-approval on, only when the tickets' Covers differ from the contract IDs or the plan has several pieces | coverage check; a plan with a piece over the limit goes back to the writer by itself, twice at most |
 | 6 | | build waves, integration, reviews, validation |
 | 7 | Answer when notified: `/factory-decide <f> <your answer, and why>` (any text: quotes and backticks are safe) | logged in `decisions.tsv`, read by every role. Questions a rule or an earlier answer settles never reach you: logged as `auto`. A ticket's question (`human.sh ask`, it prints `HELD`) waits in `state/<ticket>.asked` and reaches you only when nothing else can build or review (D142) |
 | 8 | At `STEP: unverified`: prove it, or `/factory-accept-unverified <f> <ids\|ALL> "<why>"` | listed as Known limits |
@@ -244,6 +244,7 @@ Keep specs to roughly 12 stories or fewer; split anything bigger into two missio
 | `coverage` | you | G2: an assertion uncovered or a ticket unjustified | fix `## Covers`, or amend |
 | `setup` | you | `FACTORY_TEST_CMD` empty | `factory setup --write` (D102), or fill `.factory/commands.env` yourself; commit |
 | `build` | lead | tickets ready | build wave → integrate each patch |
+| `too-big` | you | a piece's real code passed the review limit (400 lines, D256) and regrouping its tickets did not help | split it: `scripts/factory/reset-ticket.sh <f> <ticket> --revert "<why>"`, then cut the ticket into smaller ones; or `/factory-accept-size <f> <ticket> "<why>"` |
 | `review` | lead | integrated tickets | review wave → `collect.sh` |
 | `collect` | lead | a code verdict is written but not recorded as a round | `collect.sh <f>`, then `next.sh` again |
 | `hand` | you | a ticket changes only paths reserved for people (CI, hooks, the factory) | make the change, commit it, then `/factory-deliver <f> <ticket> "<what you did>"` |
