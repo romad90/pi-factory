@@ -1309,7 +1309,7 @@ mission_base() {
   local first
   first="$(git log --reverse --format=%H -- "$(mission_dir "$1")" | awk 'NR == 1')"
   [ -n "$first" ] || { git rev-parse HEAD; return 0; }
-  git rev-parse "${first}^" 2>/dev/null || git rev-parse "$first"
+  git rev-parse -q --verify "${first}^" || git rev-parse "$first"
 }
 
 is_code_file()  { [[ "$1" =~ $FACTORY_CODE_RE ]] && ! [[ "$1" =~ $FACTORY_EXCLUDE_RE ]]; }
