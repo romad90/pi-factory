@@ -45,7 +45,9 @@ These missions have four tickets at most. They show that the mechanism works. Th
 
 ## Proposal
 
-A **piece** is one to four related tickets that a person reviews together. It becomes one PR.
+A **piece** is a group of related tickets that a person reviews together. It becomes one PR.
+
+**The goal decides how many tickets and pieces a mission has; no number is fixed.** The only limit is the size of a piece, because that is what a person reads. Three or four tickets often make a good piece, but that is a habit, not a rule.
 
 1. **The plan is made of pieces.** The ticket writer groups the tickets and writes one row per piece: what it delivers, what the person should look at, its tickets, the expected lines, the piece it builds on, its risk. A plan with a piece over the limit is refused and goes back to the writer, before anything is built. The person approves the plan once, with the tickets.
 
@@ -71,6 +73,14 @@ A **piece** is one to four related tickets that a person reviews together. It be
 2. **`merge.sh` updates a stacked PR without the false conflict.** It merges the target as it was just before the squash commit, then the squash commit with `-s ours`, then the rest. No force push. Today's jobs (D109) are stacked too and can use it. *Effort S.*
 3. **Pieces:** their branches, a draft PR for each when it is ready, the inbox card, accept and send back, the queue limit. *Effort M.*
 4. **The attack after the person accepts.** *Effort S.*
+
+## Counts the factory fixes today
+
+Three places would get in the way of a large goal:
+
+- **Ticket numbers stop at 99 in `## Blocked by`.** `ticket_blockers` in `lib.sh` reads two digits at most, so a ticket blocked by 100 would start too early, with no word. Fixed in step 1.
+- **`factory run` stops after 60 steps** (`--max-steps`). Nothing is lost and the next run goes on, but a large mission would stop several times. It should count steps without progress instead. Step 3.
+- **A job's strategy gives each mission a number, `Max tickets`.** No script enforces it, but it is written into the spec, where an agent can take it as a rule. It becomes an estimate. Step 1.
 
 ## Details that the tests settled
 
