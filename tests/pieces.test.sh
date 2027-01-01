@@ -78,6 +78,10 @@ if [ "$(piece 01-a),$(piece 02-b),$(piece 03-c),$(piece 04-d)" = 1,2,2,3 ] && [ 
 [ -z "$(git status --porcelain)" ] && p plan m >/dev/null && t "the regrouped plan is committed and still passes" || fail "regrouped plan" "$(git status --short; p plan m)"
 land 04-d src/four.txt 435
 [ "$(cat $m/state/too-big)" = $'3\t435\t04-d' ] && out="$(next)" && [ "$(head -1 <<<"$out")" = "STEP: too-big" ] && grep -q '435 changed lines.*04-d' <<<"$out" && t "a ticket that is too big alone stops the mission for a person" || fail "too big" "$(cat "$work/land.log"; next)"
+# D258: the cockpit shows them, and measures them once per commit.
+mkdir "$work/kept"; look() { FACTORY_STATUS_METRICS=0 FACTORY_STATUS_CACHE="$work/kept" bash "$s/status.sh" m --json | node -p 'JSON.parse(require("fs").readFileSync(0)).missions[0].pieces.list.map((p) => `${p.n}:${p.built ? "" : "~"}${p.lines}`).join()'; }
+a="$(look)"; sed -i.x $'s/^1\t/1\t9/' "$work/kept/m.sizes"; b="$(look)"; git commit -q --allow-empty -m "test: next"; c="$(look)"
+[[ "$a" == 1:250,* ]] && [[ "$b" == 1:9250,* ]] && [ "$c" = "$a" ] && t "status.sh shows the size of each piece, measured once per commit (D258)" || fail "status pieces" "$a / $b / $c"
 cp -R "$work/real" "$work/split"
 bash "$s/human.sh" accept-size m 04-d "one table of test cases" > "$work/h.log" 2>&1 && out="$(next)" && [ "$(head -1 <<<"$out")" = "STEP: review" ] && [ ! -e $m/state/too-big ] && t "accept-size with a reason lets it go on" || fail "accept" "$(cat "$work/h.log"; next)"
 bash "$s/human.sh" accept-size m 04-d > "$work/h.log" 2>&1 && fail "no reason" || t "accept-size without a reason is refused"

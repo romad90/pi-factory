@@ -18,6 +18,10 @@ snapshot() {                             # <dir>
   if bash "$here/status.sh" --all --json > "$tmp" 2>"$1/status.err"; then mv "$tmp" "$1/state.json"; else rm -f "$tmp"; fi
 }
 
+shared="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/pi-factory"
+# D258: merged missions are read once and kept here, in the git folder.
+export FACTORY_STATUS_CACHE="$shared/cockpit"; mkdir -p "$FACTORY_STATUS_CACHE" 2>/dev/null || unset FACTORY_STATUS_CACHE
+
 if [ "${1:-}" = "--once" ]; then
   out="${2:?usage: cockpit.sh --once <dir>}"; mkdir -p "$out"
   cp "$here/cockpit.html" "$out/index.html"; snapshot "$out"
@@ -35,14 +39,18 @@ case "$bind" in
   *) echo "cockpit: WARNING: listening on $bind: anyone who can reach this machine on port $port can read the missions' state (specs, decisions, verdicts)." >&2
      [ -n "$extra" ] || echo "cockpit: and only the Host names in FACTORY_COCKPIT_HOSTS (plus localhost) are answered: set it, or every request is refused." >&2 ;;
 esac
-site="$(mktemp -d)"; cp "$here/cockpit.html" "$site/index.html"; snapshot "$site"
+site="$(mktemp -d)"; cp "$here/cockpit.html" "$site/index.html"
 # D121: one archived run on demand (run.json?m=<mission>&r=<run folder>), never in the snapshot.
-archive="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/pi-factory/archive"
+archive="$shared/archive"
 # D130: the gate page reads one mission's spec, critique and amendments (gate.json?m=<mission>).
 missions="$(pwd)/$FACTORY_DIR"
-( while sleep "$every"; do snapshot "$site"; done ) & loop=$!
+# The page opens at once and says it is reading. The totals across missions take
+# seconds and change slowly: every 10 minutes, on their own (D258).
+export FACTORY_STATUS_METRICS="$site/metrics.json"
+( while :; do snapshot "$site"; sleep "$every"; done ) & loop=$!
+( while :; do if bash "$here/metrics.sh" --all --json > "$site/metrics.tmp" 2>/dev/null; then mv "$site/metrics.tmp" "$site/metrics.json"; fi; sleep 600; done ) & totals=$!
 srv=""
-trap 'kill $loop $srv 2>/dev/null; rm -rf "$site"' EXIT
+trap 'kill $loop $totals $srv 2>/dev/null; rm -rf "$site"' EXIT
 trap 'exit 0' INT TERM
 echo "cockpit: http://127.0.0.1:$port  (on $bind; read-only; Ctrl+C to stop)${extra:+; also answers Host $extra}"
 SITE="$site" ARCHIVE="${FACTORY_ARCHIVE_DIR:-$archive}" DETAIL="$here/run-detail.mjs" GATE="$here/gate-doc.mjs" MISSIONS="$missions" PORT="$port" BIND="$bind" EXTRA="$extra" node -e '
