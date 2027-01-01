@@ -151,7 +151,10 @@ by_piece() {
   local -A of=()
   while IFS=$'\t' read -r p tk; do of[$p]+="${of[$p]:+, }$tk"; done < <(bash "$here/pieces.sh" members "$feature")
   [ "${#of[@]}" -gt 1 ] && printf '\n## Review it piece by piece\n\nEach piece builds on the ones before it.\n\n| Piece | Tickets | Lines |\n|---|---|---|\n'
-  while IFS=$'\t' read -r p n; do [ "${#of[@]}" -le 1 ] || printf '| %s | %s | %s |\n' "$p" "${of[$p]:-}" "$n"; done < <(bash "$here/pieces.sh" sizes "$feature")
+  while IFS=$'\t' read -r p n; do
+    if [ "${#of[@]}" -gt 1 ]; then printf '| %s | %s | %s |\n' "$p" "${of[$p]:-}" "$n"
+    elif [ "$n" -gt 0 ]; then printf '\n**To review:** %s changed lines, tests included, without the mission record.\n' "$n"; fi
+  done < <(bash "$here/pieces.sh" sizes "$feature")
   for tf in "$dir"/issues/*.md; do
     tk="$(ticket_name "$tf")"; ! why="$(size_accepted "$feature" "$tk")" || over+="- $tk: $why"$'\n'
   done

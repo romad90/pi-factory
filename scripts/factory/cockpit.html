@@ -351,8 +351,8 @@ function checklist(m, current) {
     <ul class="list" id="tickets">${m.tickets.map((t, i) => `<li data-t="${esc(t.name)}" class="${i === sel ? "sel" : ""}">
       <span class="n">${esc(t.num)}</span><span class="t" title="${esc(t.name)}">${esc(t.title || t.name)}${t.name === current ? " ◂" : ""}</span>
       <span class="r">r${t.round}</span>${pill(t.state)}</li>`).join("")}</ul>
-    ${m.pieces?.list.some((p) => p.lines) ? `<h2 class="mt-4">Pieces to review${m.pieces.limit ? ` · ${m.pieces.limit} lines at most` : ""}</h2><ul class="list" id="pieces">${m.pieces.list.map((p) => `<li><span class="t">Piece ${p.n} <span class="muted">${esc(m.tickets.filter((t) => t.piece === p.n).map((t) => t.num).join(", "))}</span></span>
-      <span class="r${m.pieces.limit && p.lines > m.pieces.limit ? " t-bad" : ""}">${p.built ? p.lines : `about ${p.lines}`} lines</span></li>`).join("")}</ul>` : ""}
+    ${m.pieces?.list.some((p) => p.lines) ? `<h2 class="mt-4">Pieces to review${m.pieces.limit ? ` · about ${m.pieces.limit} lines each, ${m.pieces.stop} at most` : ""}</h2><ul class="list" id="pieces">${m.pieces.list.map((p) => `<li><span class="t">Piece ${p.n} <span class="muted">${esc(m.tickets.filter((t) => t.piece === p.n).map((t) => t.num).join(", "))}</span></span>
+      <span class="r${m.pieces.stop && p.lines > m.pieces.stop ? " t-bad" : ""}">${p.built ? p.lines : `about ${p.lines}`} lines</span></li>`).join("")}</ul>` : ""}
     <h2 class="mt-4">Gates</h2>
     <div class="kv"><div>Contract</div><div>${m.contract.total} assertions · ${m.contract.approved ? "approved" : "not approved"}</div>
       <div>Behavior</div><div>${m.behavior ? pill(m.behavior.result === "PASS" ? "pass" : "fail") + (m.behavior.round ? ` round ${m.behavior.round}` : "") : "—"}</div>

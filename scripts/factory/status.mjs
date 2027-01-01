@@ -265,7 +265,7 @@ function mission(name, lines) {
   const limit = lines.find((l) => l[0] === "P"), real = Object.fromEntries(lines.filter((l) => l[0] === "p").map((l) => [l[1], Number(l[2])]));
   const last = Math.max(1, ...tickets.map((t) => t.piece));
   for (const t of tickets) t.piece ||= last;      // pieces.sh: a ticket without the field is in the last piece
-  const pieces = limit ? { limit: Number(limit[1]) || 0, list: [...new Set(tickets.map((t) => t.piece))].sort((a, b) => a - b).map((n) => {
+  const pieces = limit ? { limit: Number(limit[1]) || 0, stop: Number(limit[2]) || 0, list: [...new Set(tickets.map((t) => t.piece))].sort((a, b) => a - b).map((n) => {
     const own = tickets.filter((t) => t.piece === n), built = own.every((t) => t.integrated);
     return { n, built, lines: (built && real[n]) || own.reduce((s, t) => s + t.lines, 0) };
   }) } : null;

@@ -1143,6 +1143,8 @@ conf() { # conf NAME: environment first, then .factory/commands.env
 
 # The most changed lines a person is asked to review at once (D256); 0 is no limit.
 review_limit() { local l; l="$(conf FACTORY_REVIEW_MAX_LINES)"; printf '%s' "${l:-400}"; }
+# A plan aims for the limit; real code may go a fifth over it before a person is asked (D259).
+review_stop() { printf '%s' "$(($(review_limit) * 6 / 5))"; }
 
 # size_accepted <feature> <ticket>: why a person takes this ticket's piece over
 # the review limit (human.sh accept-size, D256); 1 when nobody did.

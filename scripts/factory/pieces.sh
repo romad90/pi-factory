@@ -13,7 +13,8 @@
 #
 # Lines are added plus removed, tests included, without the mission's record,
 # lockfiles and generated files (FACTORY_GENERATED_RE, or marked generated in
-# .gitattributes). The limit is FACTORY_REVIEW_MAX_LINES (400; 0 is no limit).
+# .gitattributes). The limit is FACTORY_REVIEW_MAX_LINES (400; 0 is no limit). A
+# plan keeps to it; real code may go a fifth over (D259).
 # A ticket without the field is in the last piece. With no field at all, the
 # mission is one piece: its PR.
 set -euo pipefail
@@ -27,6 +28,7 @@ dir="$(mission_dir "$feature")"
 shopt -s nullglob
 limit="$(review_limit)"
 [[ "$limit" =~ ^[0-9]+$ ]] || die "FACTORY_REVIEW_MAX_LINES must be a number of lines: $limit"
+stop="$(review_stop)"
 LOCK_RE='(^|/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|composer\.lock|Gemfile\.lock)$'
 
 number() { sed -n "s/^\*\*$2:\*\*[^0-9]*\([0-9][0-9]*\).*/\1/p" "$1" | head -1; }
@@ -100,7 +102,7 @@ sizes() {
 over() {
   local p n name big most k
   while IFS=$'\t' read -r p n; do
-    [ "$n" -gt "$limit" ] && ! accepted "$p" || continue
+    [ "$n" -gt "$stop" ] && ! accepted "$p" || continue
     # the ticket to accept or split: the one that changed most
     big=""; most=-1
     for name in "${names[@]}"; do
@@ -173,14 +175,14 @@ case "$cmd" in
     flag="$dir/state/too-big"; mkdir -p "$dir/state"; changed=""
     found="$(over)"
     if [ -n "$found" ] && grep -q "^${PIECE[$ticket]}"$'\t' <<<"$found" && regroup "$ticket"; then
-      decision_log "$feature" "$ticket" regroup "Piece $(cut -f1,2 <<<"$found" | head -1 | sed 's/\t/ has /') changed lines, limit $limit" \
+      decision_log "$feature" "$ticket" regroup "Piece $(cut -f1,2 <<<"$found" | head -1 | sed 's/\t/ has /') changed lines, limit $limit, at most $stop" \
         "$ticket starts a piece of its own; later pieces move up by one" mission "factory (D256)"
-      echo "  - over $limit lines: $ticket starts a new piece, so each stays small enough to review"
+      echo "  - over $stop lines: $ticket starts a new piece, so each stays small enough to review"
       load_tickets; found="$(over)"; changed=1
     fi
     if [ -n "$found" ]; then
       changed=1; printf '%s\n' "$found" > "$flag"
-      awk -F'\t' -v l="$limit" '{ printf "  ! piece %s has %s changed lines, over the %s a person reviews: a person decides (%s)\n", $1, $2, l, $3 }' "$flag"
+      awk -F'\t' -v l="$stop" '{ printf "  ! piece %s has %s changed lines, over the %s a person reviews at most: a person decides (%s)\n", $1, $2, l, $3 }' "$flag"
     elif [ -f "$flag" ]; then rm -f "$flag"; changed=1; fi
     # the ticket's own commit stays the last one when there is nothing to record
     [ -z "$changed" ] || bash "$here/checkpoint.sh" "$feature" >/dev/null ;;
