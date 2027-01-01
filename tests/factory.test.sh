@@ -2190,6 +2190,27 @@ const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const
 process.exit(m && m.step === "other-branch" && m.otherBranch === "cockpit-side" && !m.human && m.needs.length === 0 ? 0 : 1);' "$work/all.json" \
   && t "status.sh: a mission whose state is on another branch shows where, not as needs-you" || fail "status other branch" "$(head -c 1500 "$work/all.json")"
 git branch -q -D cockpit-side
+# D258, in a copy: what a merged mission, a replaced verdict and a repeated review look like.
+git clone -q "$(git rev-parse --show-toplevel)" "$work/look"
+( cd "$work/look/$(git rev-parse --show-prefix)"; export FACTORY_STATUS_METRICS=0 FACTORY_MR_TARGET=base FACTORY_STATUS_CACHE="$work/look-cache"; mkdir -p "$FACTORY_STATUS_CACHE"
+  st() { bash scripts/factory/status.sh --all --json | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8")),m=s.missions.find((x)=>x.name==="demo");console.log(String(eval(process.argv[1])))' "$1"; }
+  day=10; commit() { day=$((day + 1)); git add -Af .; GIT_AUTHOR_DATE="2031-01-${day}T10:00:00Z" git commit -q -m "test: look"; }
+  start="$(git rev-parse HEAD)"; v=$m/verdicts/01-hello-code.r1.md; git rm -q "$v"; commit; mkdir -p "${v%/*}"
+  printf '**Result:** FAIL\n- [blocking] first look\n' > "$v"; commit; git rm -q "$v"; commit; mkdir -p "${v%/*}"; printf '**Result:** PASS\n' > "$v"; commit
+  echo "log: $(st 'm.log.filter((e)=>e.kind==="verdict"&&e.ticket==="01-hello").slice(0,2).map((e)=>e.text).join(" / ")')"
+  printf '**Result:** FAIL\n**Commit:** %s\n- [process] no socket here\n' "$(cat $m/state/01-hello.integrated)" > $m/state/01-hello.not-run-verdict.md; rm -f $m/verdicts/01-hello-code*.md; commit
+  echo "again: $(st 'm.tickets[0].state+" "+m.tickets[0].again')"
+  git reset -q --hard "$start"; git update-ref refs/remotes/origin/base HEAD
+  echo "merged: $(st 'm.step+" "+m.phase')"
+  f="$(ls "$FACTORY_STATUS_CACHE"/demo.*)"; sed 's/"title":"[^"]*"/"title":"from the cache"/' "$f" > "$f.x"; mv "$f.x" "$f"
+  echo "kept: $(st 'm.title+" "+m.phase')"
+  echo more >> $m/spec.md; echo "changed: $(st '(m.title!=="from the cache")+" "+(m.step!=="closed")')"
+) > "$work/look.out" 2>&1 || true
+grep -q '^log: round 1 PASS / round 1 FAIL — \[blocking\] first look$' "$work/look.out" \
+  && t "the log says what a verdict said when it was written, also after a reset replaced its file (D258)" || fail "log history" "$(cat "$work/look.out")"
+grep -q '^again: review no socket here$' "$work/look.out" && t "a ticket in review again says what stopped the last review (D258)" || fail "review again" "$(cat "$work/look.out")"
+grep -q '^merged: closed closed$' "$work/look.out" && grep -q '^kept: from the cache closed$' "$work/look.out" && grep -q '^changed: true true$' "$work/look.out" \
+  && t "a mission whose record is on the target branch is closed and read once; any change reads it again (D258)" || fail "merged mission" "$(cat "$work/look.out")"
 bash scripts/factory/cockpit.sh --once "$work/cockpit" >/dev/null && [ -s "$work/cockpit/index.html" ] && grep -q '"missions"' "$work/cockpit/state.json" \
   && [ -z "$(git status --porcelain -- .scratch)" ] && t "cockpit.sh --once writes the page and its snapshot outside the repo, read-only" || fail "cockpit once" "$(ls "$work/cockpit"; git status --porcelain)"
 # Behind an IDE's port forwarding the Host is the IDE's name: answered only when listed.
@@ -2744,6 +2765,7 @@ case "$wf" in
     echo '{"output":"PASS"}' ;;
   *) echo "unexpected wave $wf"; exit 1 ;;
 esac
+[ -z "${FAKE_LOOK:-}" ] || FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh runner --json > "$FAKE_LOOK"
 for w in ${FAKE_TOUCH:-}; do case "$wf" in *-"$w"*.js) echo "fixed by the judge" >> tests/run.test.js ;; esac; done
 FAKE
 chmod +x "$work/bin/fakerun"
@@ -2751,7 +2773,14 @@ export FAKE_LOG="$work/fake.log" FAKE_STATE="$work/fake" FAKE_PATCH="$work/run.t
 out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh design" "$out"
 echo "$out" | grep -q 'WAITING: human (approve-design)' && [ -f $r/design.md ] && t "run.sh: design wave, then stops for G1b (D94)" || fail "run.sh design" "$out"
 bash scripts/factory/human.sh approve runner design >/dev/null
-out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh tickets" "$out"
+out="$(FAKE_LOOK="$work/look.json" FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || fail "run.sh tickets" "$out"
+# D258: while the ticket writer works, its half-finished files ask nothing of anyone (server-split).
+FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh runner --json > "$work/look2.json"
+node -e '
+const [a, b] = process.argv.slice(1).map((f) => JSON.parse(require("fs").readFileSync(f, "utf8"))); const m = a.missions[0], n = b.missions[0];
+process.exit(m.phase === "running" && !m.next && m.running.doing === "tickets" && !m.human && !m.needs.length && !a.inbox.length && a.waitingOn.who === "factory"
+  && n.phase === "needs-you" && !n.running && b.inbox[0].kind === "approve-tickets" ? 0 : 1);' "$work/look.json" "$work/look2.json" \
+  && t "status.sh: a mission whose run is going on needs nobody; when the run stops, its step does (D258)" || fail "status running" "$(head -c 900 "$work/look.json")"
 echo "$out" | grep -q 'WAITING: human (approve-tickets)' && [ -f $r/issues/01-run.md ] && t "run.sh: tickets wave, then stops for the human's approval" || fail "run.sh tickets" "$out"
 bash scripts/factory/human.sh approve runner tickets >/dev/null
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?

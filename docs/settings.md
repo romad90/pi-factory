@@ -62,7 +62,8 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_NOTIFY` set to `0` turns notifications off. It defaults to `1`.
 - `FACTORY_NOTIFY_CMD` is a shell command that runs for each notification, with `FACTORY_TITLE` and `FACTORY_MESSAGE` set. It defaults to the macOS or Linux notifier.
 - `FACTORY_QUIET_MIN` sets how many minutes a worker may be silent before `status` shows it as quiet. It defaults to `10`.
-- `FACTORY_STATUS_METRICS` set to `0` leaves the metrics out of `status.sh --all`. It defaults to `1`.
+- `FACTORY_STATUS_METRICS` set to `0` leaves the metrics out of `status.sh --all`; a file path makes it read them from that file. It defaults to `1`.
+- `FACTORY_STATUS_CACHE` is a folder where `status.sh` keeps what merged missions show. `cockpit.sh` sets it; it has no default.
 - `FACTORY_COCKPIT_PORT` is the port `cockpit.sh` serves on. It defaults to `7357`.
 - `FACTORY_COCKPIT_EVERY` sets the seconds between the cockpit's refreshes. It defaults to `3`.
 - `FACTORY_MR_URL` gives the merge request link that `retro.sh close` uses. It defaults to the first line of the mission's `mr.url`.

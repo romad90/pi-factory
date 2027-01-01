@@ -21,8 +21,9 @@ const heading = (text) => (text.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
 const tsv = (f) => { const l = read(f).split("\n").filter(Boolean); if (l.length < 2) return []; const h = l[0].split("\t"); return l.slice(1).map((r) => Object.fromEntries(r.split("\t").map((v, i) => [h[i] || `c${i}`, v]))); };
 const stripAnsi = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
 
-function verdict(file) {
-  const t = read(file);
+// <text>: what the file said at some commit; without it, the file as it is.
+function verdict(file, text) {
+  const t = text ?? read(file);
   if (!t) return null;
   // D38: the round is the number of archived copies <stem>.r<N>.md, never what an agent typed.
   const stem = path.basename(file, ".md"), rn = stem.match(/\.r(\d+)$/);
@@ -45,6 +46,17 @@ function contract(spec) {
 }
 
 const git = (args) => { try { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 32 << 20 }); } catch { return ""; } };
+// Many files as they were at their commits, in one git call: ["<hash>:<path>"] → texts.
+function blobs(specs) {
+  if (!specs.length) return [];
+  let b; try { b = execFileSync("git", ["cat-file", "--batch"], { input: specs.join("\n") + "\n", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 64 << 20 }); } catch { return specs.map(() => ""); }
+  let at = 0;
+  return specs.map(() => {
+    const nl = b.indexOf(10, at), size = Number((b.toString("utf8", at, nl).match(/ blob (\d+)$/) || [])[1] ?? -1);
+    at = nl + 1; if (size < 0) return "";
+    const t = b.toString("utf8", at, at + size); at += size + 1; return t;
+  });
+}
 const isCheckpoint = (subject, trailer) => /checkpoint/i.test(trailer || "") || /^chore\(factory\): \S+ state$/.test(subject);
 
 // The progress log is events that mean something (P10): integrations,
@@ -61,25 +73,28 @@ function events(name, dir, prefix) {
     if (m && !isCheckpoint(subject, trailer)) ev.push({ date, kind: "integrated", ticket: m[2].trim(), text: `${m[1]} commit ${hash}`, ok: true });
   }
   let cur = null;
+  const judged = [];      // D258: a reset replaces <ticket>-code.r1.md, and the log must not change with it
   for (const l of git(["log", "-300", "--name-status", "--no-renames", fmt, "--", dir]).split("\n")) {
-    if (l.startsWith("@@")) { const [, date] = l.slice(2).split("\t"); cur = date; continue; }
+    if (l.startsWith("@@")) { const [hash, date] = l.slice(2).split("\t"); cur = { hash, date }; continue; }
     const m = l.match(/^A\t(.+)$/); if (!m || !cur) continue;
     const base = prefix + dir.replace(/^\.\//, "") + "/";
     if (!m[1].startsWith(base)) continue;
     const rel = m[1].slice(base.length);
     let x;
     if ((x = rel.match(/^verdicts\/(.+)-code\.r(\d+)\.md$/))) {
-      const v = verdict(path.join(dir, rel)) || {};
-      const pass = v.result === "PASS";
-      ev.push({ date: cur, kind: "verdict", ticket: x[1], ok: pass, text: `round ${x[2]} ${v.result || "?"}${v.brief ? " · " + v.brief : ""}${!pass && v.blocking ? " — " + v.blocking : ""}` });
+      const [, ticket, round] = x;
+      judged.push({ spec: `${cur.hash}:${m[1]}`, rel, date: cur.date, event: (v, pass) => ({ kind: "verdict", ticket, ok: pass,
+        text: `round ${round} ${v.result || "?"}${v.brief ? " · " + v.brief : ""}${!pass && v.blocking ? " — " + v.blocking : ""}` }) });
     } else if ((x = rel.match(/^verdicts\/(behavior|health)\.r(\d+)\.md$/))) {
-      const v = verdict(path.join(dir, rel)) || {};
-      ev.push({ date: cur, kind: "gate", ticket: "", ok: v.result === "PASS", text: `${x[1] === "behavior" ? "behavior (G4)" : "code steward (G5)"} round ${x[2]} ${v.result || "?"}${v.result !== "PASS" && v.blocking ? " — " + v.blocking : ""}` });
-    } else if ((x = rel.match(/^state\/(.+)\.stuck$/))) ev.push({ date: cur, kind: "escalated", ticket: x[1], ok: false, text: "no progress: failed like the round before (D84)" });
-    else if ((x = rel.match(/^state\/(.+)\.stale-verdict\.md$/))) ev.push({ date: cur, kind: "stale", ticket: x[1], ok: null, text: "verdict on an older commit set aside (D81)" });
-    else if (rel === "state/open-question.md") ev.push({ date: cur, kind: "question", ticket: "", ok: null, text: "a question waits for the human" });
-    else if (rel === "health/report.md") ev.push({ date: cur, kind: "gate", ticket: "", ok: null, text: "health ratchet ran (G5)" });
+      const [, gate, round] = x;
+      judged.push({ spec: `${cur.hash}:${m[1]}`, rel, date: cur.date, event: (v, pass) => ({ kind: "gate", ticket: "", ok: pass,
+        text: `${gate === "behavior" ? "behavior (G4)" : "code steward (G5)"} round ${round} ${v.result || "?"}${!pass && v.blocking ? " — " + v.blocking : ""}` }) });
+    } else if ((x = rel.match(/^state\/(.+)\.stuck$/))) ev.push({ date: cur.date, kind: "escalated", ticket: x[1], ok: false, text: "no progress: failed like the round before (D84)" });
+    else if ((x = rel.match(/^state\/(.+)\.stale-verdict\.md$/))) ev.push({ date: cur.date, kind: "stale", ticket: x[1], ok: null, text: "verdict on an older commit set aside (D81)" });
+    else if (rel === "state/open-question.md") ev.push({ date: cur.date, kind: "question", ticket: "", ok: null, text: "a question waits for the human" });
+    else if (rel === "health/report.md") ev.push({ date: cur.date, kind: "gate", ticket: "", ok: null, text: "health ratchet ran (G5)" });
   }
+  blobs(judged.map((j) => j.spec)).forEach((t, i) => { const v = verdict(judged[i].rel, t) || {}; ev.push({ date: judged[i].date, ...judged[i].event(v, v.result === "PASS") }); });
   // Decisions, at the time each row was committed.
   let when = null;
   for (const l of git(["log", "-200", "-p", "--unified=0", "--format=@@%aI", "--", path.join(dir, "decisions.tsv")]).split("\n")) {
@@ -194,6 +209,15 @@ function openAmendments(dir) {
   });
 }
 
+// Why a ticket is in review again (D258): what stopped the last review of the
+// same commit, else the reason a person gave.
+function reviewedAgain(dir, name, marker, decisions) {
+  const v = read(path.join(dir, "state", `${name}.not-run-verdict.md`));
+  const stop = (v.match(/^- \[process\] (.+)$/m) || [])[1];
+  if (stop && marker && firstWord(field(v, "Commit")) === marker) return stop.slice(0, 300);
+  return (decisions.filter((d) => d.ticket === name && d.kind === "rereview").pop()?.answer || "").slice(0, 300);
+}
+
 function mission(name, lines) {
   const dir = path.join(root, name);
   const spec = read(path.join(dir, "spec.md"));
@@ -201,6 +225,9 @@ function mission(name, lines) {
   const get = (k) => (lines.find((l) => l[0] === k) || [])[1] || "";
   const decisions = tsv(path.join(dir, "decisions.tsv"));
   // D226: the rows the factory wrote itself are not a person's (metrics.sh counts the same).
+  const r = lines.find((l) => l[0] === "R");      // D258: a run is working on it now
+  const running = r ? { doing: r[1], since: r[2] ? new Date(Number(r[2]) * 1000).toISOString() : "", tickets: (r[3] || "").split(" ").filter(Boolean), folder: r[4] || "" } : null;
+  const waits = get("H") === "1" && !running;
   const human = decisions.filter((d) => d.kind !== "auto" && !/^factory \(/.test(d.who || "") && d.who !== "issue file");
   const usage = tsv(path.join(dir, "usage.tsv"));
   const sum = (k) => usage.reduce((s, u) => s + (Number(u[k]) || 0), 0);
@@ -212,19 +239,20 @@ function mission(name, lines) {
     const cov = (covers || "").split(",").filter(Boolean);
     return {
       name, num, state, round: Number(round) || 0, title: heading(issue).replace(/^\d+\s+/, ""),
-      size: firstWord(field(issue, "Size")),
+      size: firstWord(field(issue, "Size")), piece: Number(field(issue, "Piece").match(/\d+/)) || 0, lines: Number(field(issue, "Lines").match(/\d+/)) || 0,
       blockedBy: (blockedBy || "").split(",").filter(Boolean), covers: cov,
       assertions: cov.filter((c) => assertions[c]).map((c) => ({ id: c, ...assertions[c] })),
       integrated: marker || "", verdict: verdict(path.join(vdir, `${name}-code.md`)), history,
       journal: read(path.join(dir, "journal", `${name}.md`), 3000),
+      again: state === "review" ? reviewedAgain(dir, name, marker, decisions) : "",
       stuck: exists(path.join(dir, "state", `${name}.stuck`)),
       staleVerdict: exists(path.join(dir, "state", `${name}.stale-verdict.md`)),
     };
   });
   const live = workers(name);
-  const step = get("S"), next = get("N");
+  const step = get("S"), next = running ? "" : get("N");      // its advice is about half-done files
   const needs = [];
-  if (get("H") === "1") needs.push({ kind: step, text: next });
+  if (waits) needs.push({ kind: step, text: next });
   const q = read(path.join(dir, "state", "open-question.md"), 1500);
   if (q && step !== "decide") needs.push({ kind: "question", text: q.trim() });
   for (const t of tickets) {
@@ -233,9 +261,17 @@ function mission(name, lines) {
   }
   for (const w of live) if (w.quiet) needs.push({ kind: "quiet", ticket: w.ticket, text: `${w.agent || "a worker"} silent for ${Math.round(w.ageSec / 60)} min` });
   const behavior = verdict(path.join(dir, "verdicts", "behavior.md"));
+  // P52: each piece a person reviews. Its real size once all its tickets are built, else the plan's.
+  const limit = lines.find((l) => l[0] === "P"), real = Object.fromEntries(lines.filter((l) => l[0] === "p").map((l) => [l[1], Number(l[2])]));
+  const last = Math.max(1, ...tickets.map((t) => t.piece));
+  for (const t of tickets) t.piece ||= last;      // pieces.sh: a ticket without the field is in the last piece
+  const pieces = limit ? { limit: Number(limit[1]) || 0, list: [...new Set(tickets.map((t) => t.piece))].sort((a, b) => a - b).map((n) => {
+    const own = tickets.filter((t) => t.piece === n), built = own.every((t) => t.integrated);
+    return { n, built, lines: (built && real[n]) || own.reduce((s, t) => s + t.lines, 0) };
+  }) } : null;
   const health = verdict(path.join(dir, "verdicts", "health.md"));
   return {
-    name, title: heading(spec), intent: firstWord(field(spec, "Intent")), step, next, human: get("H") === "1", otherBranch: get("O"),
+    name, title: heading(spec), intent: firstWord(field(spec, "Intent")), step, next, human: waits, running, pieces, otherBranch: get("O"),
     paused: exists(path.join(dir, "state", "PAUSED.md")),
     question: q.trim(), critique: critique(dir),
     mr: read(path.join(dir, "mr.url")).trim().split("\n")[0] || "",   // D119: a mission with mr.url is closed, whatever step it showed
@@ -245,7 +281,7 @@ function mission(name, lines) {
       return !!d && last?.kind === "approve" && last.date === d; })() },
     counts: tickets.reduce((c, t) => ((c[t.state] = (c[t.state] || 0) + 1), c), { total: tickets.length }),
     tickets, behavior, health,
-    interventions: { human: human.length, auto: decisions.length - human.length, target: 5 },
+    interventions: { human: human.length, redo: human.filter((d) => /^(reset|rereview)$/.test(d.kind)).length, auto: decisions.length - human.length, target: 5 },
     decisions: decisions.slice(-12).map((d) => ({ date: d.date, ticket: d.ticket, kind: d.kind, question: (d.question || "").slice(0, 200), answer: (d.answer || "").slice(0, 200), who: d.who })),
     runs: tsv(path.join(dir, "runs.tsv")).slice(-12),
     usage: usage.length ? { runs: usage.length, input: sum("input"), output: sum("output"), cacheRead: sum("cache_read"), cost: sum("cost") } : null,
@@ -261,7 +297,13 @@ for (const raw of fs.readFileSync(0, "utf8").split("\n")) {
   const l = raw.split("\t");
   if (l[0] === "M") { cur = { name: l[1], lines: [] }; groups.push(cur); } else if (cur) cur.lines.push(l);
 }
-const missions = groups.map((g) => mission(g.name, g.lines));
+const missions = groups.map((g) => {
+  const at = (k) => (g.lines.find((l) => l[0] === k) || [])[1];
+  if (at("C")) { try { return JSON.parse(read(at("C"))); } catch {} }
+  const m = mission(g.name, g.lines);
+  if (at("K")) { try { fs.writeFileSync(at("K") + ".new", JSON.stringify(m)); fs.renameSync(at("K") + ".new", at("K")); } catch {} }
+  return m;
+});
 // D97: totals across missions (metrics.sh --all --json), when status.sh passes them.
 let factory = null;
 try { if (env.METRICS) factory = JSON.parse(read(env.METRICS)).total || null; } catch {}

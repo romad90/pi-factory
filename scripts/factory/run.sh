@@ -84,7 +84,11 @@ keep_remote() {
 # D254: while a mission runs here, factory start does not change the scripts it runs.
 mark="${PI_FACTORY_HOME:-$HOME/.pi-factory}/running/$$"
 { mkdir -p "${mark%/*}" && : > "$mark"; } 2>/dev/null || true
-trap 'rm -f "$mark"; keep_remote' EXIT
+# D258: what this run is doing, for the cockpit: a mission's files are half done
+# while a wave writes them, and nobody must be asked to tidy them.
+now_file="$logs/now"; top="$(git rev-parse --show-toplevel)"
+doing() { printf '%s\t%s\t%s\t%s\t%s\n' "$$" "$top" "$(date +%s)" "$1" "${2:-}" > "$now_file"; }
+trap 'rm -f "$mark" "$now_file"; keep_remote' EXIT
 
 # --- running one workflow file -----------------------------------------------
 # run_workflow <file>: prints the workflow's return value as JSON; non-zero
@@ -234,6 +238,7 @@ wave() {
   [ -n "$wf" ] || stop 2 "workflow.sh $* printed no WORKFLOW_FILE"
   WAVE_FILE="$wf"
   say "wave $1: $wf ($runner)"
+  case "$1" in build-wave|review-wave) doing "$1" "$(sed -n 's/^ *"key": "\([^"]*\)".*/\1/p' "$wf" | paste -sd' ' -)" ;; *) doing "$1" ;; esac
   local sp=""; if [ -t 2 ]; then spin "$1" & sp=$!; fi
   if RESULT="$(run_workflow "$wf")"; then WAVE_OK=1; else WAVE_OK=0; fi
   [ -z "$sp" ] || { kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null || true; printf '\r\033[K' >&2; }
@@ -242,6 +247,8 @@ wave() {
   # mission that waits for a person before any build (a contract, an investigation,
   # a triage) showed $0 until then, and the day's cap (D207) did not count it.
   bash "$here/usage.sh" "$feature" >/dev/null 2>&1 || true
+  # D258: and its runs, so the cockpit's timeline and cost are never a wave behind.
+  [ "$runner" = fake ] || bash "$here/archive.sh" collect "$feature" >/dev/null 2>&1 || true
   [ -z "$judges" ] || judged_tree
 }
 # spin <wave>: a wave runs for minutes with no output; on a terminal only,
@@ -265,7 +272,7 @@ $out"
 # round (D257): the wave's other tickets go on, then setup_stop ends the run.
 SETUP=""
 integrate() {
-  local rc=0 out; out="$(mktemp)"
+  local rc=0 out; out="$(mktemp)"; doing integrate "$1"
   bash "$here/integrate.sh" "$feature" "$1" "$2" 2>&1 | tee "$out" || rc="${PIPESTATUS[0]}"
   if [ "$rc" = 4 ]; then SETUP+="${SETUP:+$'\n'}$1: $(grep -m1 '✗' "$out" | sed 's/^ *✗ //')"$'\n'"  $(sed -n 's/^  No round recorded.*works: /then run: bash /p' "$out")"
   elif [ "$rc" != 0 ]; then say "$1: $3"; fi
@@ -445,7 +452,7 @@ $(sd="$(mission_dir "$feature")/state"; find "$sd" -type f 2>/dev/null | sort; c
   [ "$now" != "$last" ] || stop 2 "no progress at STEP: $step (the last action changed nothing)
 $nxt"
   last="$now"
-  say "step $steps: $step"
+  say "step $steps: $step"; doing "$step"
   [ "$step" != mr-open ] || ci_wait
   case "$step" in
     paused)
