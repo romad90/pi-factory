@@ -48,6 +48,8 @@ jobs:
           node --test tests/cockpit-ui.test.mjs tests/scheduler-cockpit-ui.test.mjs
       - name: factory start on a new person's machine
         run: bash tests/start.test.sh
+      - name: every piece stays small enough for a person to review (D256)
+        run: bash tests/pieces.test.sh
       - name: end-to-end mission without models
         run: bash tests/factory.test.sh
       - name: the same mission as one project of a monorepo

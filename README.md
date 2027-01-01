@@ -239,6 +239,7 @@ In Pi, from the project: trust it once (that loads the command guard), then `/su
 | Approve the proposed tickets | `/factory-approve <mission> tickets` |
 | Change the contract | `/factory-amend <mission> "<change>"` |
 | Answer the question a worker raised | `/factory-decide <mission> <answer> "<why>"` |
+| Take a piece that is too big to review, as it is | `/factory-accept-size <mission> <ticket> "<why>"` |
 | Ship assertions you can't prove yet | `/factory-accept-unverified <mission> <ids\|ALL> "<why>"` |
 | Stop for now | `/factory-pause <mission>` → later `/factory <mission>` |
 | Make a small fix without a mission | `/factory-fix <slug> start "<what>"`, commit, `/factory-fix <slug> check` |
@@ -327,7 +328,7 @@ Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it c
 ```
 .pi/agents/factory/        14 factory agents (model + thinking in frontmatter; your models override them per machine)
 .pi/extensions/            factory-guard.ts: the command guard
-.pi/prompts/               /factory, /factory-job, /factory-approve|decide|amend|accept-unverified|pause|fix|light
+.pi/prompts/               /factory, /factory-job, /factory-approve|decide|amend|accept-unverified|accept-size|pause|fix|light
 .pi/skills/                mattpocock/skills v1.3.1 (pinned) + contract, contract-critic, verify-behavior, ticket-writer, code-steward, mission-retro, deep-prompt
 .pi/settings.json          builtins off, model scope, retry for shared quotas
 .factory/                  briefs, skills pin, model families, commands.env, behavior-paths, VERSION

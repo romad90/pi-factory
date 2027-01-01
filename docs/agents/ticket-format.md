@@ -5,6 +5,8 @@ Tickets live in `.scratch/<feature>/issues/NN-<slug>.md`, numbered in build orde
 ```markdown
 # NN <title in the GLOSSARY's words>
 **Size:** S | M | L
+**Piece:** 1
+**Lines:** ~120
 
 <What to build, in two to five sentences. Behavior, not implementation.>
 
@@ -28,7 +30,8 @@ Rules:
 - **`## Covers`** lists the assertion IDs the ticket makes true, or `## Covers: enabler` followed by one sentence naming what it unblocks. Every active assertion is covered by at least one ticket.
 - **`## Acceptance`** is optional: numbered or bulleted lines, each a requirement of its own (A1, A2, … in order). With the `Covers` ids, they are the requirements the worker's map answers, one line each (D210).
 - **Size:** S = one unit and its tests; M = a few units, one seam; L = core logic or more than two assertions of core behavior. The efficient worker builds S and M; **L goes straight to the heavy worker**. Prefer splitting an L into two Ms.
-- **`## Blocked by`** uses two-digit ticket numbers, each with its reason. No cycles. Ask what fails if this ticket starts first. If nothing does, it is not blocked. `coverage.sh` notes a blocker without a reason (D249). Tickets that could run in one wave never change the same file: give each its own file, or chain them with `Blocked by` (in mission 3, four tickets writing one test file conflicted on integration).
+- **Piece and Lines** (D256): a person reviews the mission's code in pieces. A piece is the tickets with the same `**Piece:** n`; often three or four, but the goal decides, for tickets and pieces alike. `**Lines:**` is the changed lines you expect, added plus removed, tests included. Count tests honestly: they are often most of a change. A piece adds up to at most `FACTORY_REVIEW_MAX_LINES` (400). A ticket is never blocked by one in a later piece. A ticket that alone needs more lines is split. The factory measures the real lines after each ticket. It regroups a piece that grew too big, or stops for a person.
+- **`## Blocked by`** uses ticket numbers of two digits (three in every ticket of a mission with more than 99), each with its reason. No cycles. Ask what fails if this ticket starts first. If nothing does, it is not blocked. `coverage.sh` notes a blocker without a reason (D249). Tickets that could run in one wave never change the same file: give each its own file, or chain them with `Blocked by` (in mission 3, four tickets writing one test file conflicted on integration).
 - **Fix tickets** are named `NN-fix-<slug>.md` and cover the assertions (or `QB-` items) their finding names: one ticket per root cause, never one per failed case.
 - **Notes after an escalation:** when several tickets escalate on the same mistakes, the human adds a `## Notes from rounds 1-3` section (the pitfalls, and the passing tickets to copy) and resets them. In mission 2 one such note unblocked five tickets.
 

@@ -98,6 +98,10 @@ for id in $ids; do
   fi
 done
 
+# D256: the plan is made of pieces a person can review.
+plan="$(bash "$here/pieces.sh" plan "$feature")" || violations=$((violations + $(grep -c '^VIOLATION' <<<"$plan")))
+printf '\n%s\n' "$plan"
+
 echo
 [ "$bare" -eq 0 ] || echo "Blockers without a reason: $bare"
 if [ "$violations" -gt 0 ]; then

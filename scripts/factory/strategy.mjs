@@ -126,7 +126,7 @@ if (cmd === "check") {
     const d = join(scratch, m.name); mkdirSync(d, { recursive: true });
     const f = join(d, "spec.md");
     if (existsSync(f)) { console.log(`  ${m.name}: spec exists, kept`); continue; }
-    const L = [`# ${m.name}`, "", `**Intent:** ${m.intent}`, `**Job:** ${job} (${approved})`, `**After:** ${m.after}`, `**Max tickets:** ${m.max}`, "",
+    const L = [`# ${m.name}`, "", `**Intent:** ${m.intent}`, `**Job:** ${job} (${approved})`, `**After:** ${m.after}`, `**Expected tickets:** about ${m.max} (the architect's estimate, not a limit: the goal decides)`, "",
       "## Problem", "", m.text, "", "## Scope", "", m.scope || "-", "", "## Done when", "", m.done, ""];
     if (m.repro) L.push("## Reproduction", "", m.repro, "");
     if (m.frozenPaths.length) L.push("## Frozen paths", "", ...m.frozenPaths.map((x) => `- ${x}`), "");

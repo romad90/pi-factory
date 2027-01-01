@@ -28,7 +28,11 @@ id="$(brief_id "$role" "$feature" "$ticket" "$commit")"
 task=""
 if [ "$role" = ticket-writer ]; then
   case "$ticket" in
-    all)          task="Task: write the mission's tickets from the approved contract (none exist yet)." ;;
+    all)          task="Task: write the mission's tickets from the approved contract (none exist yet)."
+                  # D256: a refused plan, so the next one is not the same.
+                  for r in "$(mission_dir "$feature")"/state/tickets-refused-*/why.txt; do
+                    [ ! -f "$r" ] || task+=" An earlier plan was refused because a person could not review a piece of it: read ${r#./} and the tickets beside it, and split them."
+                  done ;;
     fix-behavior) task="Task: write one fix ticket per finding in .scratch/$feature/verdicts/behavior.md (named NN-fix-<slug>.md, numbered after the last ticket)." ;;
     fix-health)
       # E70: name only the files that hold findings. The ratchet fails before
@@ -79,6 +83,7 @@ text="$(sed -e "s|{{FEATURE}}|$feature|g" -e "s|{{TICKET}}|$shown_ticket|g" \
 # D140: this wave's round: the contract waves already written, plus this one.
 [[ "$text" == *"{{CONTRACT_ROUND}}"* ]] && text="${text//"{{CONTRACT_ROUND}}"/"$(( $(contract_rounds "$d") + 1 )) of $FACTORY_CONTRACT_ROUNDS"}"
 # The mission's base (D49): cross-cutting assertions compare against it (learning loop E12).
+text="${text//"{{REVIEW_LIMIT}}"/"$(review_limit)"}"
 [[ "$text" == *"{{MISSION_BASE}}"* ]] && text="${text//"{{MISSION_BASE}}"/"$(mission_base "$feature")"}"
 # A question's text may hold | or &: plain bash replacement, quoted (D99).
 case "$role" in explorer|investigator) text="${text//"{{TICKET}}"/"$task"}" ;; esac

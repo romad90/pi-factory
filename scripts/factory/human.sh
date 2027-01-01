@@ -18,6 +18,7 @@
 # heredoc, so backticks, $ and quotes in a question or answer stay text.
 #   human.sh amend             <feature> <change...>
 #   human.sh accept-unverified <feature> <VAL-…,VAL-…|ALL> <why...>
+#   human.sh accept-size       <feature> <ticket> <why...>   D256: a piece over the review limit, taken as it is
 #   human.sh deps              <feature> [<commit>] <what you changed...>   D124: record a dependency change made by hand (or --stdin)
 #   human.sh deliver           <feature> <ticket> [<commit>] <what you did...>   B3: record a person's commit as a ticket's integration (or --stdin)
 set -euo pipefail
@@ -25,7 +26,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
-cmd="${1:?usage: human.sh <job|approve|ask|decide|amend|accept-unverified|deps|deliver|why> <feature> ...}"
+cmd="${1:?usage: human.sh <job|approve|ask|decide|amend|accept-unverified|accept-size|deps|deliver|why> <feature> ...}"
 text_arg_early() { if [ "${1:-}" = --stdin ]; then tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//'; else printf '%s' "$*"; fi; }
 feature="${2:?usage: human.sh $cmd <feature> ...}"
 shift 2
@@ -241,6 +242,16 @@ case "$cmd" in
     set_contract_line "Accepted unverified" "$(date +%F) $ids — $*"
     decision_log "$feature" - accept-unverified "Ship with unverified assertions?" "$ids — $*" contract
     echo "Accepted unverified: $ids. The MR shows them as Known limits."
+    ;;
+
+  accept-size)
+    usage_s="usage: human.sh accept-size <feature> <ticket> <why...> (or --stdin)"
+    tk="${1:?$usage_s}"; tk="${tk%.md}"; shift
+    [ -f "$dir/issues/$tk.md" ] || die "no ticket $tk in $dir/issues"
+    what="$(text_arg "$@")"
+    [ -n "$what" ] || die "say why a person can review it at this size: $usage_s"
+    decision_log "$feature" "$tk" accept-size "Review the piece of $tk over the size limit?" "$what" ticket
+    echo "Accepted: the piece of $tk stays as it is. The MR shows why."
     ;;
 
   deps)

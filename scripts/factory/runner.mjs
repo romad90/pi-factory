@@ -32,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // a mission's name ends up in a path and a ref
 // What a person's answer may start with: a human.sh command, or "go" when the
 // person already acted in the worktree by hand.
-const ANSWERS = ["approve", "decide", "amend", "accept-unverified"];
+const ANSWERS = ["approve", "decide", "amend", "accept-unverified", "accept-size"];
 // What a person must read before answering a step, sent with the question so
 // the cockpit shows it (D215, D218): the person may be far from this disk.
 // It is the open question, then each file of the mission that the step's text

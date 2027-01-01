@@ -14,7 +14,7 @@ FACTORY_DIR="${FACTORY_DIR:-.scratch}"            # one path segment, no slash
 # The steps where next.sh stops for a person: one list for next.sh, status.sh
 # (the cockpit's "needs you") and run.sh, which each kept a copy that drifted.
 # shellcheck disable=SC2034  # used by next.sh, status.sh and run.sh
-HUMAN_STEPS=" paused grill approve-strategy job-done verify-failed approve-conclusion handoff report approve approve-design decide approve-tickets coverage setup hand escalate blocked unverified pr ci-failed "
+HUMAN_STEPS=" paused grill approve-strategy job-done verify-failed approve-conclusion handoff report approve approve-design decide approve-tickets coverage setup hand escalate blocked unverified pr ci-failed too-big "
 # Some workspace images ship without coreutils' head (D102); every
 # "… | head -1" would then stop a script under pipefail. This stand-in covers
 # what the factory calls (-N, -n N, -nN, -c N, files, stdin), reads all its
@@ -336,7 +336,8 @@ is_frozen() {                          # <path> <patterns (newline-separated)>
 # --- tickets (issues/NN-slug.md) --------------------------------------------
 
 ticket_name() { basename "$1" .md; }
-ticket_num()  { ticket_name "$1" | { grep -oE '^[0-9]+' || true; }; }
+# Two digits at least, so "1", "01" and "001" are one ticket, and 100 stays 100.
+ticket_num()  { local n; n="$(ticket_name "$1" | { grep -oE '^[0-9]+' || true; })"; [ -z "$n" ] || printf '%02d\n' "$((10#$n))"; }
 
 # Prints "enabler", or the VAL IDs listed under "## Covers".
 ticket_covers() {
@@ -371,7 +372,8 @@ ticket_enabler_reason() {
     in_e && NF             { print; exit }' "$1"
 }
 
-# Ticket numbers listed under "## Blocked by", two digits ("01"). A reference
+# Ticket numbers listed under "## Blocked by", as ticket_num gives them (up to
+# 999: two digits only, and a ticket blocked by 100 started at once). A reference
 # is "01", "#1" or "01-slug": a line made only of references ("01, 02"), or one
 # at the start of a list item ("- 02: needs the parser"). A number inside prose
 # is not one: get-port-7 read "package.json line 35" as ticket 35. A section
@@ -380,7 +382,7 @@ ticket_blockers() {
   awk '
     function ref(w) {
       sub(/[.:;,]+$/, "", w)
-      if (w !~ /^#?[0-9][0-9]?(-[A-Za-z0-9._-]+)?$/) return ""
+      if (w !~ /^#?[0-9][0-9]?[0-9]?(-[A-Za-z0-9._-]+)?$/) return ""
       sub(/^#/, "", w); sub(/-.*/, "", w); return sprintf("%02d", w + 0)
     }
     /^## Blocked by/ { in_b = 1; next }
@@ -1127,6 +1129,24 @@ ticket_commits() {                             # <feature> <ticket> <commit>
               git merge-base --is-ancestor "$c" "$3" 2>/dev/null && git rev-parse "$c"; done; } | sort -u)"
   [ -n "$own" ] || return 0
   git rev-list --reverse "$mb..$3" | grep -Fx -f <(printf '%s\n' "$own") || true
+}
+
+conf() { # conf NAME: environment first, then .factory/commands.env
+  local v="${!1:-}"
+  if [ -z "$v" ] && [ -f .factory/commands.env ]; then
+    v="$(sed -n "s/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}$1=[\"']\{0,1\}\([^\"']*\).*/\2/p" .factory/commands.env | tail -1)"
+  fi
+  printf '%s' "$v"
+}
+
+# The most changed lines a person is asked to review at once (D256); 0 is no limit.
+review_limit() { local l; l="$(conf FACTORY_REVIEW_MAX_LINES)"; printf '%s' "${l:-400}"; }
+
+# size_accepted <feature> <ticket>: why a person takes this ticket's piece over
+# the review limit (human.sh accept-size, D256); 1 when nobody did.
+size_accepted() {
+  awk -F'\t' -v t="$2" '$2 == t && $3 == "accept-size" { why = $5; ok = 1 } END { if (ok) print why; exit !ok }' \
+    "$(mission_dir "$1")/decisions.tsv" 2>/dev/null
 }
 
 decision_log() {
