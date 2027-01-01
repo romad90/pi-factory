@@ -1126,7 +1126,7 @@ git switch -q "$orig"
 # B0 (deps-node-22): a reviewer's copy of the project under tmp/ (git archive, npm ci,
 # its npm cache) was committed by the checkpoint: 4,880 files, Windows CI failed at checkout.
 # The copy, any node_modules and any npm cache stay out; the evidence goes in.
-cp_dir="$m/tmp/review-01-r2"; mkdir -p "$cp_dir/src" "$cp_dir/node_modules/dep" "$cp_dir/.npm-cache/_cacache/index-v5" "$m/tmp/validator-1" "$m/tmp/stray/node_modules/x" "$m/tmp/cache/_cacache/x"
+cp_dir="$m/tmp/review-01-r2"; mkdir -p "$cp_dir/src" "$cp_dir/node_modules/dep" "$cp_dir/.npm-cache/_cacache/index-v5" "$m/tmp/validator-1" "$m/tmp/stray/node_modules/x" "$m/tmp/cache/_cacache/x" "$m/tmp/review-mktemp/node-compile-cache/v26"; echo x > "$m/tmp/review-mktemp/node-compile-cache/v26/k"; echo kept > "$m/tmp/review-mktemp/evidence.txt"
 echo '{"name":"copy"}' > "$cp_dir/package.json"; echo 'x' > "$cp_dir/src/a.js"; echo 'x' > "$cp_dir/node_modules/dep/index.js"; echo 'x' > "$cp_dir/.npm-cache/_cacache/index-v5/k"
 echo 'x' > "$m/tmp/stray/node_modules/x/i.js"; echo 'x' > "$m/tmp/cache/_cacache/x/k"
 echo '# notes' > "$m/tmp/review-notes.md"; echo 'TAP version 13' > "$m/tmp/run.tap"; echo '{}' > "$m/tmp/facts.json"; echo 'd' > "$m/tmp/t.diff"; echo 'TN:' > "$m/tmp/validator-1/lcov.info"
@@ -1138,6 +1138,8 @@ tracked="$(git ls-files -- "$m/tmp")"
   && t "a checkpoint never commits a copy of the project, a node_modules or an npm cache; evidence files go in" || fail "checkpoint copies" "$tracked"
 [ ! -e "$m/tmp/cache/_cacache" ] && [ -d "$m/tmp/stray/node_modules" ] && grep -q 'Cache removed: .*tmp/cache/_cacache' "$work/ck.log" \
   && t "a checkpoint deletes an npm cache, so it can't leave the tree dirty; a node_modules stays (D158)" || fail "checkpoint cache" "$(cat "$work/ck.log")"
+! grep -q node-compile-cache <<<"$(git ls-files "$m/tmp")" && [ ! -e "$m/tmp/review-mktemp/node-compile-cache" ] && git ls-files --error-unmatch "$m/tmp/review-mktemp/evidence.txt" >/dev/null 2>&1 \
+  && t "a checkpoint never saves Node's compile cache (server-split: 405 of the PR's 632 files)" || fail "checkpoint compile cache" "$(git ls-files "$m/tmp")"
 [ -z "$(git status --porcelain -- "$m/tmp")" ] && grep -qxF "/$(git rev-parse --show-prefix)$m/tmp/review-01-r2/" "$(git rev-parse --git-path info/exclude)" \
   && t "a copy left out of a checkpoint is ignored in this clone, so the tree stays clean for Pi's worktrees (dn-unescape-968)" || fail "checkpoint ignores copies" "$(git status --porcelain -- "$m/tmp"; cat "$(git rev-parse --git-path info/exclude)")"
 git add -f -- "$cp_dir/package.json" && git commit -q -m "chore: an older checkpoint" -- "$cp_dir/package.json"
