@@ -847,6 +847,11 @@ printf '{"repoRoot":"%s","worktreePath":"%s","index":0}' "$(git rev-parse --show
 [ -L "$wt_project/.factory/commands.env" ] && grep -q 'commands.env' "$work/hook2.json" \
   && t "the worktree hook gives the worker the project's commands.env when git doesn't (E37)" || fail "commands.env link" "$(ls -la "$wt_project/.factory"; cat "$work/hook2.json")"
 rm -f "$wt_project/.factory/commands.env"; mv "$work/commands.env.bak" "$wt_project/.factory/commands.env"; git -C "$wt" update-index --no-skip-worktree "$cfp"
+# D259: a worktree a person makes has none either: no test command, and no sandbox, without a word.
+hw="$work/hand"; mkdir -p "$hw/main/.factory"; (cd "$hw/main" && git init -q && echo '*.env' > .gitignore && echo x > .factory/behavior-paths && git add -A && git commit -qm init \
+  && echo 'FACTORY_TEST_CMD="true"' > .factory/commands.env && git worktree add -q ../wt -b hand)
+[ "$(cd "$hw/wt" && bash -c '. "$1/scripts/factory/lib.sh"; load_commands; echo "$FACTORY_TEST_CMD"' _ "$root")" = true ] && [ -z "$(git -C "$hw/wt" status --porcelain)" ] \
+  && t "a worktree made by hand gets the main checkout's commands.env (D259)" || fail "commands.env by hand" "$(ls -la "$hw/wt/.factory")"
 sc && grep -q '^SELF-CHECK: PASS' "$work/sc.log" && t "self-check passes in the worktree, dependency link left out of the guarded change" \
   || fail "self-check pass" "$(cat "$work/sc.log")"
 git -C "$wt" diff --cached --quiet && t "self-check leaves the worker's index alone" || fail "self-check staged files" "$(git -C "$wt" status --short)"

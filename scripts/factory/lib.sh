@@ -48,6 +48,13 @@ FACTORY_ROUND_LIMIT="${FACTORY_ROUND_LIMIT:-3}"
 FACTORY_BEHAVIOR_PATHS_FILE="${FACTORY_BEHAVIOR_PATHS_FILE:-.factory/behavior-paths}"
 FACTORY_DOCS_RE="${FACTORY_DOCS_RE:-^(docs/|[^/]*\.md$)}"
 FACTORY_INSTRUMENT_DIR="${FACTORY_INSTRUMENT_DIR:-instrument}"  # hidden from workers (D21)
+# A worktree made by hand has no commands.env when git ignores it: no test
+# command, and no sandbox. It gets the main checkout's, as worktree-hook.mjs
+# gives it to a worker (D259).
+if [ -d .factory ] && [ ! -e .factory/commands.env ] && git check-ignore -q .factory/commands.env 2>/dev/null; then
+  main_env="$(git worktree list --porcelain | sed -n '1s/^worktree //p')/$(git rev-parse --show-prefix).factory/commands.env"
+  [ ! -f "$main_env" ] || ln -s "$main_env" .factory/commands.env 2>/dev/null || true
+fi
 # Tickets per wave (D27): environment first, then .factory/commands.env, else 4.
 # A gateway with a low request limit wants 1 or 2 (D58).
 if [ -z "${FACTORY_MAX_PARALLEL:-}" ] && [ -f .factory/commands.env ]; then
