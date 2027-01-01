@@ -1710,7 +1710,7 @@ for f in one two; do printf 'export function %s(a, b) {\n  const x = a + b;\n  c
 git add -A src/lib; git commit -q -m "feat: copy-paste"
 expect_step health "source change makes the health report stale"
 if bash scripts/factory/health.sh check demo >"$work/health.log" 2>&1; then fail "duplication must fail the ratchet" "$(cat "$work/health.log")"; fi
-grep -q 'duplicate_blocks | 0 | [1-9]' $m/health/report.md && t "ratchet fails on new duplication" || fail "ratchet dup" "$(cat $m/health/report.md)"
+grep -q 'duplicate_blocks | 0 | 0 | [1-9]' $m/health/report.md && t "ratchet fails on new duplication" || fail "ratchet dup" "$(cat $m/health/report.md)"
 bash scripts/factory/checkpoint.sh demo >/dev/null
 expect_step health-fix "failing health report asks for fix tickets"
 bash scripts/factory/workflow.sh tickets demo fix-health >"$work/wf.log"
@@ -1778,8 +1778,14 @@ grep -q '"deep_lines": 0' <<<"$m0" && t "health: a comment's indent is not the f
 (cd "$hn" && bash "$root/scripts/factory/health.sh" baseline >/dev/null && git add -A && git commit -qm base \
   && printf 'function f () {\n  if (1) {\n    if (2) {\n      if (3) {\n        if (4) {\n          return 5\n          // why\n        }\n      }\n    }\n  }\n}\n' > src/b.js && git add -A && git commit -qm deep)
 hrc=0; out="$(cd "$hn" && bash "$root/scripts/factory/health.sh" check n 2>&1)" || hrc=$?
-[ "$hrc" = 0 ] && grep -q '^| deep_lines | 0 | 1 | higher (a note, not a failure) |$' <<<"$out" && grep -q '^\*\*Result:\*\* PASS' <<<"$out" \
+[ "$hrc" = 0 ] && grep -q '^| deep_lines | 0 | 0 | 1 | higher (a note, not a failure) |$' <<<"$out" && grep -q '^\*\*Result:\*\* PASS' <<<"$out" \
   && t "health: more deep nesting is a note in the report, not a failure (D50)" || fail "deep lines note" "$hrc $out"
+# D259 (server-split): an old baseline gave a mission that only moved code the credit of every mission before it.
+(cd "$hn" && printf '{"duplicate_blocks": 0, "large_files": 0, "deep_lines": 750, "debt_markers": 3, "skipped_tests": 0}\n' > .factory/health-baseline.json \
+  && echo '// TODO: one' > src/c.js && git add -A && git commit -qm "old baseline" && git switch -qc mission/n2 && mkdir .scratch/n2 && echo '# N2' > .scratch/n2/spec.md && echo '// TODO: two' >> src/c.js && git add -A && git commit -qm two)
+out="$(cd "$hn" && bash "$root/scripts/factory/health.sh" check n2 2>&1 || true)"
+grep -q '^| deep_lines | 750 | 1 | 1 | same |$' <<<"$out" && grep -q '^| debt_markers | 3 | 1 | 2 | higher (a note: still under the baseline) |$' <<<"$out" \
+  && t "health: a mission is compared with the code it started from, not with an old baseline (D259)" || fail "health start" "$out"
 
 hd="$work/health-details"; mkdir -p "$hd/src"; (cd "$hd" && git init -q \
   && for f in one two; do printf 'export function %s(a, b) {\n  const x = a + b;\n  const y = x * 2;\n  const z = y - a;\n  const w = z / b;\n  const v = w + x;\n  return v + y + z;\n}\n' "$f" > src/$f.js; done \
@@ -1891,7 +1897,7 @@ ok_patch bad.test.js '// BAD new'
 if bash scripts/factory/integrate.sh maint 03-more "$work/bad.test.js.patch" >"$work/int.log" 2>&1; then fail "a new lint error must fail" "$(cat "$work/int.log")"; fi
 grep -q 'New lint errors (fix them, never silence them): tests/bad.test.js: error Unexpected BAD' .scratch/maint/verdicts/03-more-code.md && [ ! -e tests/bad.test.js ] \
   && t "a new lint error fails integration; the verdict names it" || fail "new lint" "$(cat .scratch/maint/verdicts/03-more-code.md)"
-bash scripts/factory/health.sh check maint >"$work/health.log" 2>&1 || true; grep -q 'lint_errors_new | 0 | 0 | same' .scratch/maint/health/report.md \
+bash scripts/factory/health.sh check maint >"$work/health.log" 2>&1 || true; grep -q 'lint_errors_new | 0 | - | 0 | same' .scratch/maint/health/report.md \
   && t "health check: no new lint error against the baseline" || fail "health lint row" "$(cat "$work/health.log")"
 bash scripts/factory/fix.sh start lint-legacy "touch legacy" >/dev/null
 echo '// tweak' >> README.md; git commit -qam "fix: readme tweak"
