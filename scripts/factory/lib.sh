@@ -1326,6 +1326,7 @@ link_deps() {                          # <worktree>
     for n in ${FACTORY_DEPS_LINKS:-node_modules .venv}; do
       if [ -e "$top/${d:+$d/}$n" ] && [ ! -e "$1/${d:+$d/}$n" ]; then ln -s "$top/${d:+$d/}$n" "$1/${d:+$d/}$n"; fi
     done
+  export factory_deps_from="$top"
   done
 }
 

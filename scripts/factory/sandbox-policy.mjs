@@ -1,11 +1,12 @@
 // Writes srt's settings for sandbox.sh (P42, D252), and prints the names of the
 // environment variables that hold Pi's model keys: the agents keep them, a check loses them.
-// usage: sandbox-policy.mjs <kind> <file> <top> <gitdir> <common> <worktrees> <tmp> <package> <cwd>
+// usage: sandbox-policy.mjs <kind> <file> <top> <gitdir> <common> <worktrees> <tmp> <package> <cwd> [deps]
+//   deps: the checkout that <top>'s dependency links lead to, when <top> is a temporary copy of it
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const [kind, file, top, gitdir, common, worktrees, tmp, pkg, cwd] = process.argv.slice(2);
+const [kind, file, top, gitdir, common, worktrees, tmp, pkg, cwd, deps] = process.argv.slice(2);
 const agents = kind === "agents", linux = process.platform === "linux";
 const home = os.homedir(), real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 const agentDir = real(process.env.PI_CODING_AGENT_DIR || path.join(home, ".pi/agent"));
@@ -73,7 +74,7 @@ const settings = {
   network: { allowedDomains: agents ? hosts : [], deniedDomains: [], allowLocalBinding: true, allowUnixSockets: [path.join(tmp, kind)] },
   filesystem: {
     denyRead: [...closed, ...(agents ? piClosed : [])],
-    allowRead: [top, main, common, pkg, ...tools, path.join(tmp, kind), ...(linux ? [path.join(tmp, "srt")] : []), ...(agents ? [worktrees, ...piReads] : [])],
+    allowRead: [top, main, ...(deps ? [deps] : []), common, pkg, ...tools, path.join(tmp, kind), ...(linux ? [path.join(tmp, "srt")] : []), ...(agents ? [worktrees, ...piReads] : [])],
     allowWrite: [top, path.join(tmp, kind), ...(agents ? [common, worktrees, piWrites, ...(linux ? [] : [path.join(agentDir, "*.lock")])] : [])],
     denyWrite: [...noWrite, "/private/tmp/claude", "/tmp/claude", ...(agents ? [] : [common, gitdir])],
   },
