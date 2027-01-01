@@ -186,14 +186,14 @@ a.chip{text-decoration:none;cursor:pointer}
 .hbar-name{color:var(--foreground);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .track{height:12px;background:var(--muted);border-radius:3px}.track .fill{display:block;height:12px;border-radius:3px;background:var(--primary)}.track .fill.warning{background:var(--warning)}
 .need.need-bad{border-color:var(--destructive)}
-.bar .seg-pass{background:var(--success)}.bar .seg-review{background:var(--primary)}.bar .seg-build{background:var(--violet)}.bar .seg-escalate{background:var(--destructive)}.bar .seg-blocked{background:var(--input)}
+.bar .seg-pass{background:var(--success)}
 .dot.d-done{background:var(--muted-foreground)}.dot.d-quiet{background:var(--warning)}.dot.d-live{background:var(--success)}
 .legend i.refusal-mark,.tl .refused{background:var(--refused);fill:var(--refused)}.legend i.refusal-mark{width:3px}.legend i.decision-mark{background:var(--role-you);transform:rotate(45deg)}
 .tl .axis,.scatter .axis{stroke:var(--border)}.tl .lane{fill:var(--muted)}
 .tl .run,.legend i{fill:var(--role-other);background:var(--role-other)}
 .r-ticket-writer{--r:var(--role-ticket-writer)}.r-worker{--r:var(--role-worker)}.r-worker-heavy{--r:var(--role-worker-heavy)}.r-reviewer{--r:var(--role-reviewer)}.r-review-axis{--r:var(--role-review-axis)}
 .r-validator{--r:var(--role-validator)}.r-code-steward{--r:var(--role-code-steward)}.r-contract-author{--r:var(--role-contract-author)}.r-contract-critic{--r:var(--role-contract-critic)}.r-you{--r:var(--role-you)}
-.tl [class*="r-"],.legend i[class*="r-"]{fill:var(--r);background:var(--r)}
+.tl [class*="r-"],.legend i[class*="r-"]{fill:var(--r,var(--role-other));background:var(--r,var(--role-other))}
 .scatter .p-default{fill:var(--muted-foreground)}.scatter .p-pareto{fill:var(--success)}.scatter .p-other{fill:var(--primary)}.scatter .p-floor{fill:none;stroke:var(--destructive);stroke-width:2}
 table tbody tr:hover,table tr:hover td{background:color-mix(in srgb,var(--muted) 50%,transparent)}
 .tabs{background:var(--muted);padding:4px;border-radius:var(--radius);width:fit-content}
@@ -219,23 +219,23 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const route = () => { const p = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); return { m: p[0] === "m" ? p[1] : "", t: p[2] === "t" ? p[3] : "", run: p[2] === "run" ? p[3] : "", gate: p[2] === "gate" ? (p[3] || "critique") : "", b: p[0] === "bench" ? (p[1] || "-") : "", list: p[0] === "missions", h: p[0] === "health", c: p[0] === "committee" }; };
 const go = (m, t) => { location.hash = m ? `#/m/${encodeURIComponent(m)}${t ? `/t/${encodeURIComponent(t)}` : ""}` : "#/missions"; };
-const STATE_LABEL = { pass: "PASS", review: "review", build: "build", escalate: "ESCALATE", blocked: "blocked" };
+const STATE_LABEL = { pass: "PASS", review: "review", build: "build", escalate: "ESCALATE", blocked: "waiting" };
 const pill = (s) => `<span class="pill s-${esc(s)}">${esc(STATE_LABEL[s] || s)}</span>`;
-const stepPill = (m) => m.phase === "closed" ? `<span class="pill s-pass" title="${esc(m.mr)}">closed</span>` : m.otherBranch ? `<span class="pill s-blocked" title="${esc(m.next)}">on ${esc(m.otherBranch)}</span>`
-  : `<span class="pill ${m.human ? "s-human" : "s-review"}">${esc(m.step || "?")}${m.human ? " · needs you" : ""}</span>`;
+const stepPill = (m) => m.phase === "closed" ? `<span class="pill s-pass" title="${esc(m.mr)}">closed</span>` : m.otherBranch && !m.running ? `<span class="pill s-blocked" title="${esc(m.next)}">on ${esc(m.otherBranch)}</span>`
+  : m.running ? `<span class="pill s-review">${esc(m.running.text)}</span>` : `<span class="pill ${m.human ? "s-human" : "s-review"}">${esc(m.step || "?")}${m.human ? " · needs you" : ""}</span>`;
 const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
 const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 129600 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`; };
 const mission = (name) => state.missions.find((x) => x.name === name);
 const active = (m) => m.tickets.find((t) => t.state === "review") || m.tickets.find((t) => t.state === "build") || m.tickets.find((t) => t.state === "escalate") || m.tickets[m.tickets.length - 1];
 
 function bar(m) {
-  const c = m.counts, total = c.total || 1, seg = (k) => c[k] ? `<i class="seg-${k}" style="width:${(100 * c[k]) / total}%"></i>` : "";
-  return `<div class="bar">${["pass", "review", "build", "escalate", "blocked"].map(seg).join("")}</div>`;
+  const c = m.counts;      // only what its label counts: the tickets that passed
+  return `<div class="bar">${c.pass ? `<i class="seg-pass" style="width:${(100 * c.pass) / c.total}%"></i>` : ""}</div>`;
 }
 
 function interventions(m) {
-  const i = m.interventions, over = i.human > i.target;
-  return `<span>decisions <b${over ? ` class="t-bad"` : ""}>${i.human}</b>/${i.target}</span><span>auto-answered <b>${i.auto}</b></span>`;
+  const i = m.interventions, redo = i.redo || 0, over = i.human - redo > i.target;
+  return `<span title="the factory aims for at most ${i.target}, without the ones that only redo a ticket">decisions <b${over ? ` class="t-bad"` : ""}>${i.human}</b>${redo ? ` (${redo} to redo a ticket)` : ""}</span><span>auto-answered <b>${i.auto}</b></span>`;
 }
 
 // D97: the factory engineer's line, across every mission (metrics.sh --all).
@@ -262,12 +262,12 @@ const hhmm = (ms) => HM.format(ms);
 const dur = (ms) => ms >= 3600e3 ? `${Math.floor(ms / 3600e3)} h ${String(Math.round((ms % 3600e3) / 60e3)).padStart(2, "0")}` : ms >= 60e3 ? `${Math.floor(ms / 60e3)} m ${String(Math.round((ms % 60e3) / 1e3)).padStart(2, "0")}` : `${Math.round(ms / 1e3)} s`;
 function timelineSvg(m, mini) {
   const runs = m.timeline || [];
-  const decisions = mini ? [] : (m.log || []).filter((e) => e.kind === "decision").map((e) => Date.parse(e.date)).filter((t) => !isNaN(t));
+  const decisions = mini ? [] : (m.log || []).filter((e) => e.kind === "decision" && !isNaN(Date.parse(e.date)));
   if (!runs.length) return mini ? "" : `<p class="empty">No archived run yet (scripts/factory/archive.sh collect ${esc(m.name)}).</p>`;
   const order = state.roles || [];
   const roles = [...new Set(runs.map((r) => r.role))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
-  const lanes = decisions.length ? ["you", ...roles] : roles;
-  const t0 = Math.min(...runs.map((r) => Date.parse(r.start)), ...decisions), t1 = Math.max(...runs.map((r) => Date.parse(r.end)), ...decisions);
+  const lanes = decisions.length ? ["decisions", ...roles] : roles;
+  const t0 = Math.min(...runs.map((r) => Date.parse(r.start)), ...decisions.map((e) => Date.parse(e.date))), t1 = Math.max(...runs.map((r) => Date.parse(r.end)), ...decisions.map((e) => Date.parse(e.date)));
   const W = 1000, L = mini ? 0 : 110, R = 8, lh = mini ? 9 : 26, bh = mini ? 7 : 18, top = 4, H = top + lanes.length * lh + (mini ? 2 : 22);
   const x = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
   const y = (role) => top + lanes.indexOf(role) * lh;
@@ -285,7 +285,8 @@ function timelineSvg(m, mini) {
     r.refused.forEach((g, i) => { const at = Date.parse(g.at); const tx = isNaN(at) || at < a || at > b ? xx + ((i + 1) * w) / (r.refused.length + 1) : x(at);
       out += `<rect x="${tx - 1}" y="${y(r.role) - (mini ? 1 : 3)}" width="2" height="${bh + (mini ? 2 : 6)}" class="refused">${mini ? "" : `<title>${esc(`refused · ${g.rule} · ${g.tool}\n${g.input}`)}</title>`}</rect>`; });
   }
-  for (const t of decisions) out += `<rect x="${x(t) - 4}" y="${y("you") + bh / 2 - 4}" width="8" height="8" transform="rotate(45 ${x(t)} ${y("you") + bh / 2})" class="r-you"><title>your decision · ${hhmm(t)}</title></rect>`;
+  for (const e of decisions) { const t = Date.parse(e.date), yy = y("decisions") + bh / 2;
+    out += `<rect x="${x(t) - 4}" y="${yy - 4}" width="8" height="8" transform="rotate(45 ${x(t)} ${yy})" class="r-you"><title>${esc(`${hhmm(t)} · ${e.text}`)}</title></rect>`; }
   return `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${runs.length} runs by role from ${hhmm(t0)} to ${hhmm(t1)}`)}">${out}</svg>`;
 }
 
@@ -298,8 +299,8 @@ function missionCard(m, i) {
       ${bar(m)}${timelineSvg(m, true)}
       <div class="stat"><span><b>${m.counts.pass || 0}</b>/${m.counts.total} tickets</span>${interventions(m)}
         ${s ? `<span><b>$${s.cost.toFixed(2)}</b></span>${s.refused ? `<span class="t-bad"><b>${s.refused}</b> refused</span>` : ""}` : m.usage ? `<span><b>${fmtK(m.usage.input + m.usage.output)}</b> tokens</span>` : ""}
-        ${m.workers.some((w) => !w.done) ? `<span class="t-ok">● agent running</span>` : ""}</div>
-      ${m.phase === "needs-you" && m.needs.length ? `<div class="need"><span class="k">${esc(m.needs[0].kind)}</span> ${esc(m.needs[0].text.slice(0, 160))}</div>` : ""}
+        ${m.running || m.workers.some((w) => !w.done) ? `<span class="t-ok">● agent running</span>` : ""}</div>
+      ${cardsOf(m).slice(0, 1).map((c) => `<div class="need"><span class="k">${esc(c.title)}</span> ${esc(c.question.slice(0, 160))}</div>`).join("")}
       <div class="age mt-2">${m.log[0] ? `last: ${esc(m.log[0].kind)}${m.log[0].ticket ? " " + esc(m.log[0].ticket) : ""} · ${ago(m.log[0].date)} ago` : ""}</div>
     </div>`;
 }
@@ -314,14 +315,25 @@ function leads() {
     <div class="legend">${ROLE_NAMES.map((r) => `<span><i class="${roleClass(r)}"></i>${esc(r)}</span>`).join("")}<span><i class="refusal-mark"></i>guard refusal</span></div>`;
 }
 
+const cardsOf = (m) => m.phase === "needs-you" ? (state.inbox || []).filter((c) => c.mission === m.name) : [];
+// What the factory is already repairing: shown, so that nobody wonders, and asking nothing.
+function inHand(m) {
+  const rows = m.phase === "closed" ? [] : m.tickets.flatMap((t) => t.state === "build" && t.verdict?.result === "FAIL" ? [[t, `round ${t.round} failed, a worker repairs it: ${t.verdict.blocking || "see the ticket"}`]]
+    : t.state === "review" && t.again ? [[t, `reviewed again: ${t.again}`]] : []);
+  return rows.length ? `<h2 class="mt-4">In hand, nothing to do</h2><ul class="list">${rows.map(([t, why]) => `<li data-t="${esc(t.name)}"><span class="n">${esc(t.num)}</span><span class="t wrap muted">${esc(why)}</span></li>`).join("")}</ul>` : "";
+}
 function needsPanel(m) {
+  const cards = cardsOf(m), idle = m.phase === "closed" ? "The mission is closed." : m.running ? `The factory is ${m.running.text}.` : m.phase === "lead" ? `It's the lead's turn: ${m.step}.` : "The factory is working.";
   return `<div class="panel needs"><h2>Needs you</h2>
-    ${m.needs.length ? m.needs.map((n) => `<div class="need"><span class="k">${esc(n.kind)}${n.ticket ? " · " + esc(n.ticket) : ""}</span>\n${esc(n.text)}</div>`).join("") : `<p class="empty">${m.phase === "closed" ? "Nothing. The mission is closed." : m.phase === "lead" ? "Nothing. It's the lead's turn: " + esc(m.step) + "." : "Nothing. The factory is working."}</p>`}
+    ${cards.length ? cards.map((c) => { const o = c.options.find((x) => x.suggested) || c.options[0];
+      return `<div class="need"><span class="k">${esc(c.title)}${c.ticket ? " · " + esc(c.ticket) : ""}</span>\n${esc(c.question)}${o ? `\n${esc(o.label)}${o.command ? `: <code class="mono">${esc(o.command)}</code>` : ""}` : ""}</div>`; }).join("") + `<a href="#/" class="t-link">All the choices</a>`
+      : `<p class="empty">Nothing. ${esc(idle)}</p>`}
+    ${inHand(m)}
     <div class="stat mt-3">${interventions(m)}</div></div>`;
 }
 
 function activePanel(m, t) {
-  if (!t) return `<div class="panel"><h2>Active ticket</h2><p class="empty">No tickets yet. Next: ${esc(m.next)}</p></div>`;
+  if (!t) return `<div class="panel"><h2>Active ticket</h2><p class="empty">No tickets yet.${m.next ? ` Next: ${esc(m.next)}` : ""}</p></div>`;
   const pre = t.blockedBy.length ? t.blockedBy.map((b) => { const bt = m.tickets.find((x) => x.num === b); return `<li>${bt ? pill(bt.state) : ""}<span class="t">${esc(b)} ${esc(bt ? bt.title : "")}</span></li>`; }).join("") : `<li class="empty">none</li>`;
   return `<div class="panel"><h2>Active ticket</h2>
     <div class="row"><span class="mono muted">${esc(t.name)}</span>${pill(t.state)}</div>
@@ -339,10 +351,12 @@ function checklist(m, current) {
     <ul class="list" id="tickets">${m.tickets.map((t, i) => `<li data-t="${esc(t.name)}" class="${i === sel ? "sel" : ""}">
       <span class="n">${esc(t.num)}</span><span class="t" title="${esc(t.name)}">${esc(t.title || t.name)}${t.name === current ? " ◂" : ""}</span>
       <span class="r">r${t.round}</span>${pill(t.state)}</li>`).join("")}</ul>
+    ${m.pieces?.list.some((p) => p.lines) ? `<h2 class="mt-4">Pieces to review${m.pieces.limit ? ` · ${m.pieces.limit} lines at most` : ""}</h2><ul class="list" id="pieces">${m.pieces.list.map((p) => `<li><span class="t">Piece ${p.n} <span class="muted">${esc(m.tickets.filter((t) => t.piece === p.n).map((t) => t.num).join(", "))}</span></span>
+      <span class="r${m.pieces.limit && p.lines > m.pieces.limit ? " t-bad" : ""}">${p.built ? p.lines : `about ${p.lines}`} lines</span></li>`).join("")}</ul>` : ""}
     <h2 class="mt-4">Gates</h2>
     <div class="kv"><div>Contract</div><div>${m.contract.total} assertions · ${m.contract.approved ? "approved" : "not approved"}</div>
-      <div>Behavior</div><div>${m.behavior ? pill(m.behavior.result === "PASS" ? "pass" : "fail") + ` round ${m.behavior.round ?? "?"}` : "—"}</div>
-      <div>Health</div><div>${m.health ? pill(m.health.result === "PASS" ? "pass" : "fail") + ` round ${m.health.round ?? "?"}` : "—"}</div>
+      <div>Behavior</div><div>${m.behavior ? pill(m.behavior.result === "PASS" ? "pass" : "fail") + (m.behavior.round ? ` round ${m.behavior.round}` : "") : "—"}</div>
+      <div>Health</div><div>${m.health ? pill(m.health.result === "PASS" ? "pass" : "fail") + (m.health.round ? ` round ${m.health.round}` : "") : "—"}</div>
       ${m.usage ? `<div>Tokens</div><div>${fmtK(m.usage.input)} in · ${fmtK(m.usage.output)} out · ${m.usage.runs} runs</div>` : ""}</div>
   </div>`;
 }
@@ -385,9 +399,9 @@ function liveAndLog(m) {
   const workers = w.length ? w.map((x) => `<div class="mb-3"><div class="row"><span><span class="dot ${x.done ? "d-done" : x.quiet ? "d-quiet" : "d-live"}"></span> <b>${esc(x.agent || "agent")}</b> ${esc(x.ticket)}</span><span class="age">${x.done ? "done" : "active"} · ${Math.round(x.ageSec / 60)} min ago</span></div>
       ${x.report ? `${reportBlock(x.report.fields, x.report.after)}<details class="mt-2"><summary class="muted">Raw log</summary><pre class="term mono" data-key="w:${esc(x.run)}">${esc(x.last.join("\n"))}</pre></details>`
         : `<pre class="term mono" data-key="w:${esc(x.run)}">${esc(x.last.join("\n"))}</pre>`}</div>`).join("")
-    : `<p class="empty">No agent run seen for this mission (pi-subagents run logs, best effort).</p>`;
+    : m.running ? "" : `<p class="empty">No agent is working on this mission.</p>`;
   const runs = m.runs.slice(-4).reverse().map((r) => `<li><span class="when">${esc((r.date || "").slice(5))}</span><span class="t">${esc(r.agent)} <span class="muted">${esc(r.model)}${r.thinking ? " · " + esc(r.thinking) : ""}</span></span></li>`).join("");
-  return `<div class="panel"><h2>Active worker</h2>${workers}
+  return `<div class="panel"><h2>Active worker</h2>${m.running ? `<p><span class="dot d-live"></span> <b>${esc(m.running.text)}</b>${m.running.since ? ` <span class="age">for ${ago(m.running.since)}</span>` : ""}</p>` : ""}${workers}
     ${runs ? `<h2 class="mt-2">Last runs started</h2><ul class="list log">${runs}</ul>` : ""}
     <h2 id="ev-log" class="mt-4">Progress log</h2>
     <ul class="list log">${m.log.slice(0, 18).map(logItem).join("") || `<li class="empty">nothing recorded yet</li>`}</ul>
@@ -399,7 +413,7 @@ function metricsRow(m) {
   const cell = (k, v, red) => `<div><div class="k">${k}</div><div class="v${red ? " t-bad" : ""}">${v}</div></div>`;
   return `<div class="metrics">${s ? cell("Cost", "$" + s.cost.toFixed(2)) : ""}${m.usage ? cell("Tokens in / out", `${fmtK(m.usage.input)} / ${fmtK(m.usage.output)}`) : ""}
     ${s ? cell("Wall time", dur(Date.parse(s.end) - Date.parse(s.start))) + cell("Runs", s.runs) + cell("Tool calls", s.calls) + cell("Guard refusals", s.refused, s.refused > 0) : ""}
-    ${cell("Your decisions", m.interventions.human)}</div>`;
+    ${cell("Decisions by a person", m.interventions.human)}</div>`;
 }
 
 // D121: one run, fetched on demand from cockpit.sh (run.json), never in the snapshot.
@@ -576,7 +590,7 @@ function missionView(m) {
       <div class="title">${esc(m.title || m.name)}</div></div>${stepPill(m)}</div>
     ${m.next ? `<div class="mono muted">NEXT → ${esc(m.next)}</div>` : ""}${m.step === "approve" ? `<a class="readlink" href="#/m/${encodeURIComponent(m.name)}/gate">Read the contract and its critique →</a>` : ""}${metricsRow(m)}</div>
     ${committeeBlock(m)}<div class="panel mb-4" id="ev-timeline"><h2>Timeline by role</h2>${timelineSvg(m, false)}
-      <div class="legend"><span><i class="refusal-mark"></i>guard refusal (hover for the rule and the command)</span><span><i class="decision-mark"></i>your decision</span><span>contract author and critic runs are not archived yet (F10)</span></div></div>
+      <div class="legend"><span><i class="refusal-mark"></i>guard refusal (hover for the rule and the command)</span><span><i class="decision-mark"></i>a decision (hover for what, and in whose name)</span></div></div>
     <div class="grid mc"><div class="grid start">${needsPanel(m)}${activePanel(m, t)}</div>${checklist(m, t && t.name)}${liveAndLog(m)}</div>`;
 }
 
@@ -635,7 +649,7 @@ function waitingBar() {
   const w = state.waitingOn; const el = $("#waiting"); if (!w || !el) return;
   const who = { you: "Waiting on you", factory: "Working", lead: "Lead's turn", nobody: "Idle" }[w.who] || w.who;
   el.className = `waiting w-${w.who}`; el.href = w.who === "you" ? "#/" : w.mission ? `#/m/${encodeURIComponent(w.mission)}` : "#/missions";
-  el.innerHTML = `<b>${esc(who)}${w.who === "you" && w.count > 1 ? ` · ${w.count}` : ""}</b><span>${esc(w.text)}</span>`;
+  el.innerHTML = `<b>${esc(who)}${w.who === "you" && w.count > 1 ? ` · ${w.count}` : ""}</b><span>${esc(w.text)}${w.also ? ` · meanwhile ${esc(w.also)}` : ""}</span>`;
 }
 function card(c) {
   return `<article class="panel ask" data-card="${esc(c.id)}">
@@ -672,12 +686,12 @@ function healthView() {
   return `<div class="grid recs mb-4">
       ${tile("Guard refusals", g.total, g.total ? `${g.allowed} allowed by today's guard (fixed since) · ${g.refused} still refused${g.unknown ? ` · ${g.unknown} not replayable (F10)` : ""}` : "none archived", g.refused ? "t-bad" : "")}
       ${tile("Causes classified", c.total, c.total ? `${c.open} open · ${Object.entries(c.byClass).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}` : "no taxonomy.tsv on this machine (factory learn-loop)")}
-      ${tile("Your decisions", ms.reduce((a, m) => a + m.decisions, 0), `over ${ms.length} mission${ms.length === 1 ? "" : "s"}`)}
+      ${tile("Decisions by a person", ms.reduce((a, m) => a + m.decisions, 0), `over ${ms.length} mission${ms.length === 1 ? "" : "s"}`)}
       ${tile("Model cost", "$" + ms.reduce((a, m) => a + m.cost, 0).toFixed(2), "archived runs, or usage.tsv")}
     </div>
     <div class="grid two mb-4">
       <div class="panel"><h2>Cost per mission</h2>${ms.length ? hbars(ms, "cost", (v) => "$" + v.toFixed(2), "") : `<p class="empty">No mission.</p>`}</div>
-      <div class="panel"><h2>Your decisions per mission</h2>${ms.length ? hbars(ms, "decisions", (v) => String(v), "warning") : `<p class="empty">No mission.</p>`}</div>
+      <div class="panel"><h2>Decisions by a person, per mission</h2>${ms.length ? hbars(ms, "decisions", (v) => String(v), "warning") : `<p class="empty">No mission.</p>`}</div>
     </div>
     <div class="panel mb-4"><h2>Guard refusals by rule, judged again today</h2>
       ${g.byRule.length ? `<table><tr><th>Rule</th><th>Refused then</th><th>Allowed today</th><th>Still refused</th><th>Not replayable</th></tr>${g.byRule.map((r) => `<tr><td class="mono">${esc(r.rule)}</td><td>${r.total}</td><td class="t-ok">${r.allowed}</td><td${r.refused ? ` class="t-bad"` : ""}>${r.refused}</td><td class="muted">${r.unknown}</td></tr>`).join("")}</table>
@@ -812,6 +826,7 @@ function render() {
 async function poll() {
   try {
     const res = await fetch("state.json?ts=" + Date.now(), { cache: "no-store" });
+    if (res.status === 503 && !state) { $("#app").innerHTML = `<p class="muted">Reading the missions. The first time can take a minute when there are many; after that they are remembered.</p>`; return; }
     if (!res.ok) throw new Error(res.status);
     const text = await res.text(); lastOk = Date.now();
     // Same snapshot: no redraw, so a selection or a scroll in progress survives.

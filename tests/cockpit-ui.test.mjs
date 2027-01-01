@@ -320,3 +320,39 @@ test("every control is reachable by keyboard, shows its focus, and Enter opens w
   await page.keyboard.press("Enter");
   await page.waitForFunction((t) => location.hash.endsWith(`/t/${t}`), T03);
 });
+
+// D258: what a person read wrongly on server-split's page while it ran.
+function atReview() {
+  const s = structuredClone(gym), m = s.missions.find((x) => x.name === MISSION), t = m.tickets;
+  const base = { ...t[0], history: [], verdict: null, integrated: "", stuck: false, piece: 2 };
+  m.tickets = [{ ...base, name: "01-a", num: "01", title: "A", state: "review", round: 0, integrated: "abc1234", piece: 1, again: "the sandbox refused a socket" },
+    { ...base, name: "02-b", num: "02", title: "B", state: "build", round: 1, verdict: { result: "FAIL", round: 1, blocking: "the new test fails", commit: "", model: "", file: "" } },
+    { ...base, name: "03-c", num: "03", title: "C", state: "blocked", round: 0, blockedBy: ["02"] }];
+  Object.assign(m, { step: "review", human: false, mr: "", otherBranch: "", workers: [], needs: [], counts: { total: 3, review: 1, build: 1, blocked: 1 },
+    running: { doing: "review-wave", tickets: ["01-a"], since: new Date().toISOString(), folder: "" }, behavior: { result: "PASS", round: null },
+    pieces: { limit: 400, list: [{ n: 1, lines: 310, built: true }, { n: 2, lines: 120, built: false }] },
+    interventions: { human: 6, redo: 3, auto: 0, target: 5 } });
+  return s;
+}
+test("a mission at work: what runs, what was sent back, which pieces to review, and no false alarm (1 click)", { skip }, async () => {
+  const page = await open(atReview(), `#/m/${MISSION}`);
+  assert.match(await page.textContent("#waiting"), /Working.*reviewing 01/);
+  const text = (await page.textContent("#app")).replace(/\s+/g, " ");
+  assert.match(text, /Nothing\. The factory is reviewing 01/);
+  assert.match(text, /01.*reviewed again: the sandbox refused a socket/);
+  assert.match(text, /02.*round 1 failed.*the new test fails/);
+  assert.match(text, /Piece 1.*310.*Piece 2.*about 120/);
+  assert.doesNotMatch(text, /No agent run seen|round \?|6\/5|your decision/i);
+  assert.equal(await page.locator("#tickets .pill", { hasText: "waiting" }).count(), 1);
+  assert.equal(await page.locator(".bar i").count(), 0, "0 of 3 pass: the bar is empty");
+  assert.equal(await page.locator(".needs .t-bad").count(), 0, "three of the six only redo a ticket");
+});
+
+test("\"Needs you\" says what to do in words, then the command", { skip }, async () => {
+  const s = structuredClone(gym), m = s.missions.find((x) => x.name === MISSION);
+  Object.assign(m, { step: "pr", human: true, mr: "", otherBranch: "", next: "human: /pr, then scripts/factory/mr.sh x", needs: [{ kind: "pr", text: "human: /pr, then scripts/factory/mr.sh x" }] });
+  const page = await open(s, `#/m/${MISSION}`);
+  const text = (await page.textContent(".needs")).replace(/\s+/g, " ");
+  assert.match(text, /passed its gates\. Open the merge request\?/);
+  assert.doesNotMatch(text, /scripts\/factory\/mr\.sh x/);
+});

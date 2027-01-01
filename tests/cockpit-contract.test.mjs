@@ -210,3 +210,27 @@ test("parseReport reads an agent's final answer: the prose, its acceptance-repor
   assert.deepEqual(j.fields.reviewFindings, ["blocking: x", "non-blocking: y"]);
   assert.equal(j.prose, "Done.");
 });
+
+// D258: server-split, seen from the cockpit while it ran.
+const going = (over) => mission({ name: "now", running: { doing: "review-wave", tickets: ["04-a", "05-b"], since: "2027-01-01T17:20:00Z", folder: "" }, ...over });
+test("a run that goes on is what the factory is doing, before any old mission, on any branch", () => {
+  const old = mission({ name: "a-old", step: "health", log: [{ date: "2026-11-01T00:00:00Z" }] });
+  const w = waitingOn({ missions: [old, going()] }, []);
+  assert.deepEqual(w, { who: "factory", count: 1, mission: "now", text: "now: reviewing 04, 05" });
+  assert.equal(phase(going({ otherBranch: "mission/now" }), []), "running");
+  const c = toContract({ missions: [stuck, going()] });
+  assert.equal(c.waitingOn.who, "you");
+  assert.equal(c.waitingOn.also, "now: reviewing 04, 05", "what waits for a person doesn't hide what runs");
+  assert.equal(c.missions[1].running.text, "reviewing 04, 05");
+});
+
+test("with nothing running, the lead's turn names the mission that moved last", () => {
+  const ms = [mission({ name: "a", log: [{ date: "2026-11-01T00:00:00Z" }] }), mission({ name: "b", log: [{ date: "2026-12-01T00:00:00Z" }] })];
+  assert.equal(waitingOn({ missions: ms }, []).mission, "b");
+});
+
+test("nobody is asked to approve 0 tickets", () => {
+  const [c] = inbox({ missions: [mission({ step: "approve-tickets", human: true })] });
+  assert.match(c.question, /no ticket/i);
+  assert.ok(!c.options.some((o) => /approve/.test(o.command)));
+});

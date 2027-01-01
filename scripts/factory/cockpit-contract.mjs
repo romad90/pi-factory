@@ -6,6 +6,8 @@
 // v1 adds, on top of the snapshot:
 //   contract: 1
 //   waitingOn: { who: "you" | "factory" | "lead" | "nobody", text, mission?, count? }
+//              (also: what runs meanwhile, when who is "you")
+//   missions[].running: { doing, tickets, since, folder, text } | null   a run works on it now (D258)
 //   inbox: [card]   one card per thing a person must decide, oldest first
 //   missions[].phase: "needs-you" | "running" | "lead" | "closed" | "parked"
 //   missions[].span: { start, end, runs, cost, calls, refused } over the archived runs
@@ -19,6 +21,14 @@
 // `command` is text to copy: the cockpit never runs anything (read-only, P10).
 
 export const CONTRACT_VERSION = 1;
+
+// What a run is doing, in words: run.sh's wave or step, and its tickets.
+const DOING = { investigate: "looking for the cause", contract: "writing the contract", design: "writing the design", tickets: "cutting the work into tickets",
+  build: "building", "build-wave": "building", review: "reviewing", "review-wave": "reviewing", integrate: "testing and integrating", validate: "checking the whole change",
+  "behavior-stale": "checking the whole change", "behavior-fix": "planning a fix", "health-fix": "planning a fix", health: "measuring the code's health",
+  steward: "reading the code's health", verify: "running the last checks", "mr-open": "waiting for the PR's CI" };
+const doing = (r) => `${DOING[r.doing] || r.doing}${r.tickets?.length ? " " + r.tickets.map((t) => t.match(/^\d+/)?.[0] || t).join(", ") : ""}${r.folder ? ` (in ${r.folder})` : ""}`;
+const nowRunning = (snapshot) => (snapshot.missions || []).filter((m) => m.running).map((m) => ({ mission: m.name, text: `${m.name}: ${doing(m.running)}` }));
 
 const q = (s) => `"${s}"`;
 const lastEvent = (m) => (m.log && m.log[0] ? m.log[0].date : null);
@@ -98,7 +108,8 @@ const STEPS = {
         { label: "Amend", effect: `The contract author rewrites it with your change, the critic reads it again, you approve again.${blocking ? " Answer the blocking findings in your change." : ""}`, command: `/factory-amend ${m.name} ${q("<the change>")}`, suggested: amend }],
       evidence };
   },
-  "approve-tickets": (m) => ({ title: "Tickets", question: `Approve the ${m.counts?.total ?? ""} tickets of ${m.name}? Edit, split or delete them first if you like.`.replace("  ", " "),
+  "approve-tickets": (m) => !(m.tickets?.length || m.counts?.total) ? { title: "Tickets", question: `${m.name} has no ticket yet: the ticket writer is still working, or it stopped before it wrote one.`,
+    options: [{ label: "If nothing is working on it, run the mission again", effect: "The ticket writer starts over.", command: `factory run ${m.name}`, suggested: true }] } : ({ title: "Tickets", question: `Approve the ${m.counts?.total ?? ""} tickets of ${m.name}? Edit, split or delete them first if you like.`.replace("  ", " "),
     evidence: (m.tickets || []).map((t) => ({ label: t.num || t.name, text: `${t.title || t.name}${t.size ? ` · size ${t.size}` : ""}${t.covers?.length ? ` · covers ${t.covers.join(", ")}` : ""}${t.blockedBy?.length ? ` · after ${t.blockedBy.join(", ")}` : ""}`,
       path: `${m.factoryDir || ".scratch"}/${m.name}/issues/${t.name}.md` })),
     options: [{ label: "Approve", effect: "Workers start on the tickets with no blocker.", command: `/factory-approve ${m.name} tickets`, suggested: true },
@@ -203,6 +214,7 @@ export function inbox(snapshot) {
 }
 
 export function phase(m, cards) {
+  if (m.running && !cards.some((c) => c.mission === m.name)) return "running";
   if (m.otherBranch) return "parked";
   // ci-failed: the MR is open and the project's CI is red; a person must look.
   if (m.step !== "ci-failed" && (m.mr || m.step === "closed" || m.step === "mr-open")) return "closed";
@@ -212,13 +224,15 @@ export function phase(m, cards) {
 }
 
 export function waitingOn(snapshot, cards) {
+  const now = nowRunning(snapshot);
   if (cards.length) {
     const c = cards[0];
-    return { who: "you", count: cards.length, mission: c.mission, text: `${c.mission}${c.ticket ? " · " + c.ticket : ""}: ${c.title.toLowerCase()}` };
+    return { who: "you", count: cards.length, mission: c.mission, text: `${c.mission}${c.ticket ? " · " + c.ticket : ""}: ${c.title.toLowerCase()}`, ...(now.length ? { also: now.map((n) => n.text).join(" · ") } : {}) };
   }
+  if (now.length) return { who: "factory", count: now.length, mission: now[0].mission, text: now.map((n) => n.text).join(" · ") };
   const live = (snapshot.missions || []).flatMap((m) => (m.workers || []).filter((w) => !w.done).map((w) => ({ m, w })));
   if (live.length) return { who: "factory", count: live.length, mission: live[0].m.name, text: `${live[0].w.agent || "an agent"}${live[0].w.ticket ? " on " + live[0].w.ticket : ""} in ${live[0].m.name}` };
-  const open = (snapshot.missions || []).find((m) => !m.otherBranch && !m.mr && m.step && m.step !== "closed" && m.step !== "mr-open");
+  const open = [...(snapshot.missions || [])].sort((a, b) => String(lastEvent(b) || "").localeCompare(String(lastEvent(a) || ""))).find((m) => !m.otherBranch && !m.mr && m.step && m.step !== "closed" && m.step !== "mr-open");
   if (open) return { who: "lead", count: 1, mission: open.name, text: `${open.name}: nothing runs; the lead's next step is ${open.step}` };
   return { who: "nobody", count: 0, text: "no open mission" };
 }
@@ -267,7 +281,7 @@ export function health(snapshot) {
 
 export function toContract(snapshot) {
   const cards = inbox(snapshot);
-  const missions = (snapshot.missions || []).map((m) => ({ ...m, phase: phase(m, cards), span: span(m.timeline) }));
+  const missions = (snapshot.missions || []).map((m) => ({ ...m, running: m.running ? { ...m.running, text: doing(m.running) } : null, phase: phase(m, cards), span: span(m.timeline) }));
   return {
     contract: CONTRACT_VERSION, ...snapshot,
     waitingOn: waitingOn(snapshot, cards), inbox: cards, roles: ROLES, missions,
