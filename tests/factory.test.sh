@@ -950,6 +950,17 @@ out="$(bash scripts/factory/collect.sh demo)"
 grep -q 'judged too little again' <<<"$out" && [ -f $m/state/01-hello.stuck ] && grep -q 'factory guard blocked' $m/state/01-hello.stuck \
   && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] && [ ! -f $m/verdicts/01-hello-code.r3.md ] \
   && t "a second review in a row that judged too little (1 pass, 2 unverified) escalates, with the reviewer's reasons (D117)" || fail "review not run twice" "$out $(cat $m/state/01-hello.stuck 2>&1)"
+# server-split: nothing was wrong with the contract, and the stop said "/factory-amend". The next reviewer was not told what stopped the last one.
+printf 'two reviews in a row judged too little (no assertion failed, most unverified); the reviewer said:\n- [process] listen EPERM on a socket\n' > $m/state/01-hello.stuck
+nx="$(bash scripts/factory/next.sh demo 2>&1)"
+grep -q 'The reviewer: \[process\] listen EPERM on a socket' <<<"$nx" && grep -q '/factory-rereview demo 01-hello' <<<"$nx" && ! grep -q 'factory-amend' <<<"$nx" \
+  && t "a review the setup stopped escalates with the reviewer's reason, and does not send the person to the contract (server-split)" || fail "process escalation" "$nx"
+bash scripts/factory/reset-ticket.sh demo 01-hello --review "sockets go in the temp folder" >/dev/null 2>&1
+rb="$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")"
+grep -q 'This review was asked for again: sockets go in the temp folder' <<<"$rb" && grep -q 'An earlier review of this commit could not finish' <<<"$rb" && grep -q 'The factory guard blocked the test command' <<<"$rb" \
+  && t "the reviewer's brief says why the review runs again and what stopped the last one (server-split)" || fail "rereview reason in brief" "$(tail -40 <<<"$rb")"
+! grep -q 'unix socket' <<<"$rb" && grep -q 'unix socket.*os.tmpdir()' <<<"$(FACTORY_SANDBOX=srt bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
+  && t "with the sandbox on, the brief says where a unix socket can be made (server-split: two reviews lost to EPERM)" || fail "sandbox line in brief"
 rm -f $m/state/01-hello.stuck $m/state/01-hello.not-run $m/state/01-hello.not-run-verdict.md $m/verdicts/01-hello-code.md
 # D142 (end-issue-845, server-survives-bad-input): an integrated fix failed on
 # evidence no worker can produce, went back to build, and lost two rounds.
@@ -1115,7 +1126,7 @@ git switch -q "$orig"
 # B0 (deps-node-22): a reviewer's copy of the project under tmp/ (git archive, npm ci,
 # its npm cache) was committed by the checkpoint: 4,880 files, Windows CI failed at checkout.
 # The copy, any node_modules and any npm cache stay out; the evidence goes in.
-cp_dir="$m/tmp/review-01-r2"; mkdir -p "$cp_dir/src" "$cp_dir/node_modules/dep" "$cp_dir/.npm-cache/_cacache/index-v5" "$m/tmp/validator-1" "$m/tmp/stray/node_modules/x" "$m/tmp/cache/_cacache/x"
+cp_dir="$m/tmp/review-01-r2"; mkdir -p "$cp_dir/src" "$cp_dir/node_modules/dep" "$cp_dir/.npm-cache/_cacache/index-v5" "$m/tmp/validator-1" "$m/tmp/stray/node_modules/x" "$m/tmp/cache/_cacache/x" "$m/tmp/review-mktemp/node-compile-cache/v26"; echo x > "$m/tmp/review-mktemp/node-compile-cache/v26/k"; echo kept > "$m/tmp/review-mktemp/evidence.txt"
 echo '{"name":"copy"}' > "$cp_dir/package.json"; echo 'x' > "$cp_dir/src/a.js"; echo 'x' > "$cp_dir/node_modules/dep/index.js"; echo 'x' > "$cp_dir/.npm-cache/_cacache/index-v5/k"
 echo 'x' > "$m/tmp/stray/node_modules/x/i.js"; echo 'x' > "$m/tmp/cache/_cacache/x/k"
 echo '# notes' > "$m/tmp/review-notes.md"; echo 'TAP version 13' > "$m/tmp/run.tap"; echo '{}' > "$m/tmp/facts.json"; echo 'd' > "$m/tmp/t.diff"; echo 'TN:' > "$m/tmp/validator-1/lcov.info"
@@ -1127,6 +1138,8 @@ tracked="$(git ls-files -- "$m/tmp")"
   && t "a checkpoint never commits a copy of the project, a node_modules or an npm cache; evidence files go in" || fail "checkpoint copies" "$tracked"
 [ ! -e "$m/tmp/cache/_cacache" ] && [ -d "$m/tmp/stray/node_modules" ] && grep -q 'Cache removed: .*tmp/cache/_cacache' "$work/ck.log" \
   && t "a checkpoint deletes an npm cache, so it can't leave the tree dirty; a node_modules stays (D158)" || fail "checkpoint cache" "$(cat "$work/ck.log")"
+! grep -q node-compile-cache <<<"$(git ls-files "$m/tmp")" && [ ! -e "$m/tmp/review-mktemp/node-compile-cache" ] && git ls-files --error-unmatch "$m/tmp/review-mktemp/evidence.txt" >/dev/null 2>&1 \
+  && t "a checkpoint never saves Node's compile cache (server-split: 405 of the PR's 632 files)" || fail "checkpoint compile cache" "$(git ls-files "$m/tmp")"
 [ -z "$(git status --porcelain -- "$m/tmp")" ] && grep -qxF "/$(git rev-parse --show-prefix)$m/tmp/review-01-r2/" "$(git rev-parse --git-path info/exclude)" \
   && t "a copy left out of a checkpoint is ignored in this clone, so the tree stays clean for Pi's worktrees (dn-unescape-968)" || fail "checkpoint ignores copies" "$(git status --porcelain -- "$m/tmp"; cat "$(git rev-parse --git-path info/exclude)")"
 git add -f -- "$cp_dir/package.json" && git commit -q -m "chore: an older checkpoint" -- "$cp_dir/package.json"
@@ -2369,6 +2382,10 @@ tob_int maintenance pins && grep -q "passes on today's code" "$work/tob.log" || 
 if tob_int maintenance wrong; then fail "maintenance: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 grep -q "fail on today's code (maintenance mission): a characterization test must describe current behavior" .scratch/tob-maintenance/verdicts/01-a-code.md \
   && t "maintenance: a characterization test must pass on today's code" || fail "tob maintenance refuse" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"
+sed -i.bak 's/^FACTORY_TEST_CMD=.for f/FACTORY_TEST_CMD='"'"'echo "> pkg@1.0.0 test"; for f/' .factory/commands.env && rm .factory/commands.env.bak && grep -q 'pkg@1.0.0' .factory/commands.env   # npm names the script it runs
+rm -f .scratch/tob-maintenance/verdicts/01-a-code*; git commit -qam "test: a tool behind npm"; if bash scripts/factory/integrate.sh tob-maintenance 01-a "$work/tob-wrong.patch" >/dev/null 2>&1; then fail "tob silent npm"; fi
+grep -q "The test command printed nothing (exit 1): check that it ran a test at all" .scratch/tob-maintenance/verdicts/01-a-code.md \
+  && t "test on base: a command that fails without a word is not reported as a test that failed (server-split)" || fail "tob silent" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"
 tob_int refactor pins || fail "tob refactor ok" "$(cat "$work/tob.log")"
 if tob_int refactor wrong; then fail "refactor: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 t "refactor: new tests must pass on the code before the refactor"
@@ -2417,7 +2434,15 @@ grep -q "error: the tests don't apply" .scratch/tob-feature/verdicts/01-a-code.m
 git reset -q --hard "$tobbase"
 printf 'FACTORY_TEST_CMD="definitely-not-a-command-xyz"\n' >> .factory/commands.env
 tob_rc tob-feature 01-a "$work/tob-adds.patch" "$tobbase"
-[ "$rc" = 2 ] && grep -q "error: the test command can't start" <<<"$out" && t "test on base: a test command that can't start is an error (D101)" || fail "tob can't start" "$rc $out"
+[ "$rc" = 3 ] && grep -q "setup: the test command can't start .*definitely-not-a-command-xyz" <<<"$out" && t "test on base: a test command that can't start is the setup's error, with the tool's own words (D101, D257)" || fail "tob can't start" "$rc $out"
+git commit -qam "test: a broken setup"; rc=0; bash scripts/factory/integrate.sh tob-feature 01-a "$work/tob-adds.patch" > "$work/tob.log" 2>&1 || rc=$?
+[ "$rc" = 4 ] && [ ! -e .scratch/tob-feature/verdicts/01-a-code.md ] && [ ! -e tests/tob/adds.check ] && grep -q "integrate.sh tob-feature 01-a $work/tob-adds.patch" "$work/tob.log" \
+  && t "integrate.sh: a broken setup is no round: nothing recorded, nothing applied, and it says how to integrate the same patch later (server-split)" || fail "tob setup round" "$rc $(cat "$work/tob.log")"
+git reset -q --hard "$tobbase"; echo 'FACTORY_EXTRA_CMD="! grep -qx 2 src/tob/value.txt || no-such-tool-xyz"' >> .factory/commands.env; git commit -qam "test: a tool the change breaks"
+rc=0; bash scripts/factory/integrate.sh tob-feature 01-a "$work/tob-adds.patch" > "$work/tob.log" 2>&1 || rc=$?
+[ "$rc" = 1 ] && [ -e .scratch/tob-feature/verdicts/01-a-code.md ] \
+  && t "integrate.sh: a command that only stops starting with the change is the change's fault: a round (D257)" || fail "tob change breaks tool" "$rc $(cat "$work/tob.log")"
+git reset -q --hard "$tobbase"
 git checkout -q -- .factory/commands.env
 mkdir -p tests/tob; echo 'exit 1' > tests/tob/red.check; git add -A; git commit -qm "test: a red base"; redbase="$(git rev-parse HEAD)"
 tob_rc tob-feature 01-a "$work/tob-adds.patch" "$redbase"
@@ -2735,6 +2760,16 @@ rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash sc
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
 [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ ! -f $r/verdicts/01-run-code.md ] && echo "$out" | grep -q 'provider error' \
   && t "run.sh: a 429 from a worker pauses the mission, no round, exit 3 (D58)" || fail "run.sh provider" "rc=$rc $out"
+# D257 (server-split): three workers' good work became three failed rounds, because the test tool could not start.
+cp -R "$(git rev-parse --show-toplevel)" "$work/setup"
+( cd "$work/setup/$(git rev-parse --show-prefix)"; export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/setup-fake.log" FAKE_STATE="$work/setup-fake"
+  touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"; cp .factory/commands.env "$work/setup.env"
+  echo 'FACTORY_TEST_CMD="no-such-tool-xyz"' >> .factory/commands.env; git add -A; git commit -qm "test: a broken setup"
+  rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?; echo "rc=$rc $out"
+  [ "$rc" = 2 ] && grep -q 'STOP .*the setup, not the code, stopped the integration of 01-run' <<<"$out" && [ ! -e $r/verdicts/01-run-code.md ] || exit 1
+  cmd="$(grep -om1 "scripts/factory/integrate.sh runner 01-run .*run.test.js.patch" <<<"$out")"; cp "$work/setup.env" .factory/commands.env; git commit -qam "test: the setup repaired"
+  bash $cmd && [ -e tests/run.test.js ] ) >"$work/setup.out" 2>&1 \
+  && t "run.sh: a broken setup stops the mission, no round; once repaired, the command it printed integrates the work already paid for (D257)" || fail "run.sh setup" "$(cat "$work/setup.out")"
 # D246: a reviewer, a validator or a steward that fixes the code passes code the PR does not carry.
 # In a copy of the repo, so the run below still starts from here.
 cp -R "$(git rev-parse --show-toplevel)" "$work/judge"

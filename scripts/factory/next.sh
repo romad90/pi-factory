@@ -436,11 +436,19 @@ if [ ${#T_ESCALATE[@]} -gt 0 ]; then
     done
   done
   # D158: a stuck ticket didn't fail its rounds (it may be at round 0); its file says why.
-  why=""; for n in "${T_ESCALATE[@]}"; do
+  # server-split: when a review could not finish, the contract is not the cause.
+  why=""; advice=""; contract=""; for n in "${T_ESCALATE[@]}"; do
+    if grep -qsE '^two review(s| runs) ' "$dir/state/$n.stuck"; then
+      p="$(grep -m1 '^- \[process\]' "$dir/state/$n.stuck" | cut -c3-400 || true)"
+      why+="$n: two reviews could not finish${p:+. The reviewer: $p} (state/$n.stuck). "
+      advice+=" For $n, repair what stopped the review, then /factory-rereview $feature $n <what you changed>."; continue
+    fi
+    contract=1
     if [ -f "$dir/state/$n.stuck" ]; then why+="$n is stuck: $(head -1 "$dir/state/$n.stuck") (state/$n.stuck). "
     else why+="$n failed $FACTORY_ROUND_LIMIT rounds. "; fi
   done
-  step escalate "human: ${why}Usually the contract or spec is wrong: /factory-amend $feature \"<change>\", then /factory-rereview $feature <ticket> <why> for integrated code that stands."
+  [ -z "$contract" ] || advice="Usually the contract or spec is wrong: /factory-amend $feature \"<change>\", then /factory-rereview $feature <ticket> <why> for integrated code that stands.$advice"
+  step escalate "human: $why${advice# }"
 fi
 if [ ${#T_BLOCKED[@]} -gt 0 ]; then
   missing=""

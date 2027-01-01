@@ -117,6 +117,17 @@ allowed agents "commit" 'echo b > b.txt; git add -A; git commit -qm b && echo FI
 allowed agents "make a worker's worktree, sparse, and commit in it" 'w="$(dirname "$PWD")/worktrees/p/w1"; git worktree add -q -b w1 "$w" && git -C "$w" sparse-checkout set --no-cone "/*" "!/x/" && echo c > "$w/c.txt" && git -C "$w" add -A && git -C "$w" commit -qm c && git worktree remove "$w" && echo FINE'
 allowed agents "use mktemp and ps" 'f="$(mktemp)" && d="$(mktemp -d)" && [ -f "$f" ] && [ -d "$d" ] && [ "$(ps -o ppid= -p $$ | tr -d " ")" = "$PPID" ] && echo FINE'
 allowed check "use mktemp and write its reports" 'mktemp -d >/dev/null && mkdir coverage && echo x > coverage/x && echo FINE'
+# server-split: the mission in a worktree of its own, its dependencies linked into the copy that test on base makes.
+# A folder of its own (an install there), then a link to the main clone's, as `factory runner` makes it.
+for how in folder link; do
+  new_repo; mkdir node_modules; echo FINE > node_modules/tool; echo node_modules > .gitignore; git add .gitignore; git commit -qm i
+  rm -rf "$secret/m"; git worktree add -q "$secret/m"; cp .factory/commands.env "$secret/m/.factory/"; mkdir -p "$secret/copy"
+  if [ "$how" = folder ]; then cp -R node_modules "$secret/m/"; else ln -s "$work/p/node_modules" "$secret/m/node_modules"; fi
+  out="$(cd "$secret/m"; . "$root/scripts/factory/lib.sh"; load_commands; git worktree add -q --detach "$secret/copy/wt"; link_deps "$secret/copy/wt"; cd "$secret/copy/wt"
+    sandboxed check bash -c "cat node_modules/tool; cat '$secret/id_ed25519' 2>/dev/null; ls -a '$real_home' 2>/dev/null" 2>&1 || true)"
+  grep -q FINE <<<"$out" && ! grep -q 'top-secret\|pi-factory-sandbox-test' <<<"$out" && ok "a check in a copy of a mission's worktree reads its dependencies ($how), and still not the owner's home" || no "dependencies of a copy ($how): $out"
+  git worktree remove --force "$secret/copy/wt"; git worktree remove --force "$secret/m"
+done
 # srt on Linux makes empty files in the project for what it covers. git must work
 # outside meanwhile, and after a kill that leaves no time to clean up.
 new_repo; bash "$root/scripts/factory/sandbox.sh" agents bash -c 'echo up > up.txt; sleep 30' >/dev/null 2>&1 & box=$!

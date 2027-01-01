@@ -1045,6 +1045,8 @@ lint_new_errors() {
 run_lint() {
   local out="$1" new
   sandboxed check bash -c "$FACTORY_LINT_CMD" > "$out" 2>&1 && return 0
+  # shellcheck disable=SC2034  # read by integrate.sh
+  lint_rc=$?
   [ -f "$FACTORY_LINT_BASELINE" ] || { echo "lint failed and there is no $FACTORY_LINT_BASELINE (health.sh baseline writes it)" >> "$out"; return 1; }
   [ -n "$(lint_keys "$out")" ] || { echo "lint failed without a recognizable error line (FACTORY_LINT_ERROR_RE)" >> "$out"; return 1; }
   new="$(lint_new_errors "$out")"
@@ -1319,9 +1321,12 @@ changed_code_files() {                 # <base> <commit>
 }
 
 # The installed dependencies in a temporary checkout, as the worktree hook
-# links them (D65): for the project's folder and the repo's root.
+# links them (D65): for the project's folder and the repo's root. The links lead
+# back to this checkout, which the sandbox of a check in the copy doesn't know
+# (D257): a mission in a worktree of its own could read none of its packages.
 link_deps() {                          # <worktree>
   local top prefix d n; top="$(git rev-parse --show-toplevel)"; prefix="$(project_prefix)"
+  export factory_deps_from="$top"
   for d in ${prefix:+"$prefix"} ""; do
     for n in ${FACTORY_DEPS_LINKS:-node_modules .venv}; do
       if [ -e "$top/${d:+$d/}$n" ] && [ ! -e "$1/${d:+$d/}$n" ]; then ln -s "$top/${d:+$d/}$n" "$1/${d:+$d/}$n"; fi
@@ -1350,8 +1355,9 @@ link_deps() {                          # <worktree>
 #   integration and in a worker's worktree). Prints one line; returns 0 (as
 #   expected, or not checked: off, no test command, no test files, another
 #   intent), 1 (mismatch), 2 (error or inconclusive: the tests don't apply on
-#   the base, the temporary worktree can't be made, the test command can't
-#   start, the base is already red). Callers fail the round on 1 and 2.
+#   the base, the base is already red), 3 (the setup: the temporary worktree
+#   can't be made, the test command can't start). Callers fail the round on 1
+#   and 2. 3 says nothing about the code, so it is no round (D257).
 #   A ticket opts out with "## Test on base: skip — <reason>": the line then
 #   reads "test on base: skipped by the ticket (<reason>)".
 # A subshell: its trap removes the temporary worktree on any exit or signal.
@@ -1432,11 +1438,11 @@ test_on_base() (
   fi
   # The instrument stays hidden, as in a worker's worktree (D21).
   if ! git worktree add -q --detach --no-checkout "$wt" "$base" >"$log" 2>&1; then
-    echo "test on base: error: no temporary worktree at $base ($(tail -1 "$log"))"; exit 2
+    echo "test on base: setup: no temporary worktree at $base ($(tail -1 "$log"))"; exit 3
   fi
   git -C "$wt" sparse-checkout set --no-cone '/*' "!/${prefix:+$prefix/}${FACTORY_INSTRUMENT_DIR}/" >/dev/null 2>&1 || true
   if ! git -C "$wt" checkout -q --detach "$base" >"$log" 2>&1; then
-    echo "test on base: error: can't check out $base in the temporary worktree ($(tail -1 "$log"))"; exit 2
+    echo "test on base: setup: can't check out $base in the temporary worktree ($(tail -1 "$log"))"; exit 3
   fi
   link_deps "$wt"
   # The command: the test files alone (FACTORY_TEST_FILES_CMD), else the suite.
@@ -1447,7 +1453,7 @@ test_on_base() (
   elif [ "$want" = fail ]; then
     # Without the new tests, the base must be green, or their failure proves nothing.
     (cd "$wt/$prefix" && sandboxed check bash -c "$FACTORY_TEST_CMD") >"$log" 2>&1; rc=$?
-    if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: error: the test command can't start on $base (exit $rc)"; exit 2; fi
+    if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: setup: the test command can't start on $base (exit $rc: $(tail -1 "$log"))"; exit 3; fi
     if [ "$rc" -ne 0 ]; then
       echo "test on base: inconclusive: base already red: set FACTORY_TEST_FILES_CMD (the suite fails on $base without the new tests, so their failure proves nothing)"
       exit 2
@@ -1457,13 +1463,13 @@ test_on_base() (
     echo "test on base: error: the tests don't apply on $base alone ($(tail -1 "$log"))"; exit 2
   fi
   (cd "$wt/$prefix" && sandboxed check bash -c "$cmd") >"$log" 2>&1; rc=$?
-  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: error: the test command can't start on $base (exit $rc)"; exit 2; fi
+  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then echo "test on base: setup: the test command can't start on $base (exit $rc: $(tail -1 "$log"))"; exit 3; fi
   if [ "$want" = fail ] && [ "$rc" -eq 0 ]; then
     echo "test on base: the new tests pass on the code before the change ($intent mission): they don't test the ticket. Write a test that fails without the change, then make it pass"
     exit 1
   fi
   if [ "$want" = pass ] && [ "$rc" -ne 0 ]; then
-    echo "test on base: the new tests fail on today's code ($intent mission): a characterization test must describe current behavior. Pin what the code does now"
+    echo "test on base: the new tests fail on today's code ($intent mission): a characterization test must describe current behavior. Pin what the code does now$(grep -qvE '^(> .*)?$' "$log" || echo ". The test command printed nothing (exit $rc): check that it ran a test at all")"
     exit 1
   fi
   echo "test on base: as expected ($( [ "$want" = fail ] && echo "fails before the change" || echo "passes on today's code"))"

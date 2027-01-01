@@ -8,6 +8,8 @@
 #   from scripts/factory/locate-patch.sh when the wave couldn't return it.
 # Commands come from .factory/commands.env. Without FACTORY_TEST_CMD this
 # refuses to run (D44): an integration without tests proves nothing.
+# Exit: 0 integrated, 1 a failed round (recorded), 3 the patch changes nothing,
+# 4 the setup is broken, so the change was not judged (no round, D257).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -69,11 +71,22 @@ if ! guard_out="$(bash "$here/patch-guard.sh" "$patch" --mission "$feature")"; t
   exit 1
 fi
 
+# D257: the setup is broken, so the change was not judged. Three workers were
+# sent back to fix good code when the test tool could not start (server-split).
+broken_setup() {             # <why>
+  bash "$here/checkpoint.sh" "$feature" >/dev/null
+  echo "  ✗ $1"
+  echo "  No round recorded, nothing applied. Once the setup works: scripts/factory/integrate.sh $feature $ticket $(printf %q "$raw_patch")"
+  exit 4
+}
+
 # D96: new tests must disagree with the code before the change the way the
 # mission's intent says: fail there (feature, bugfix) or pass there
 # (maintenance, refactor). Checked before anything is applied here.
 mkdir -p "$dir/logs"
-if ! tob="$(test_on_base "$feature" "$ticket" "$patch" "$dir/logs/$ticket-test-on-base.log")"; then
+tobrc=0; tob="$(test_on_base "$feature" "$ticket" "$patch" "$dir/logs/$ticket-test-on-base.log")" || tobrc=$?
+[ "$tobrc" -ne 3 ] || broken_setup "$tob"
+if [ "$tobrc" -ne 0 ]; then
   write_fail_verdict "$feature" "$ticket" test-on-base \
     "${tob#test on base: } (the tests alone, run on $(git rev-parse --short HEAD): $dir/logs/$ticket-test-on-base.log)"
   bash "$here/checkpoint.sh" "$feature" >/dev/null
@@ -130,14 +143,17 @@ log="$dir/logs/$ticket-integrate.log"
 run_check() {                # <label> <command>
   [ -n "$2" ] || { echo "  - $1: not configured (.factory/commands.env)" | tee -a "$log"; return 0; }
   echo "  - $1: $2" | tee -a "$log"
-  sandboxed check bash -c "$2" >>"$log" 2>&1
+  local rc=0; sandboxed check bash -c "$2" >>"$log" 2>&1 || rc=$?
+  cant_start "$rc" "$2"; return "$rc"
 }
+nostart=""
+cant_start() { case "$1" in 126|127) nostart="$2" ;; esac; }
 
 lint_fail=""
 check_lint() {                # D62: only errors new against the baseline fail
   [ -n "$FACTORY_LINT_CMD" ] || { echo "  - lint: not configured (.factory/commands.env)" | tee -a "$log"; return 0; }
   echo "  - lint: $FACTORY_LINT_CMD (new errors only, vs $FACTORY_LINT_BASELINE)" | tee -a "$log"
-  local out rc=0; out="$(mktemp)"; run_lint "$out" 2>/dev/null || rc=1
+  local out rc=0; out="$(mktemp)"; run_lint "$out" 2>/dev/null || { rc=1; cant_start "${lint_rc:-}" "$FACTORY_LINT_CMD"; }
   [ "$rc" -eq 0 ] || lint_fail="$(sed -n '/^lint: new errors/,$p' "$out" | sed -n '2,6p' | sed 's/^ *//' | paste -sd ';' -)"
   cat "$out" >> "$log"; rm -f "$out"; return "$rc"
 }
@@ -155,6 +171,11 @@ Factory-Run: $run" -- . ":(exclude)${FACTORY_DIR}"
   bash "$here/pieces.sh" built "$feature" "$ticket"
 else
   project_apply -R --index "$patch"
+  # D257: a command that can't start without the change either is the setup's.
+  if [ -n "$nostart" ]; then
+    rc=0; sandboxed check bash -c "$nostart" >/dev/null 2>&1 || rc=$?
+    case "$rc" in 126|127) broken_setup "setup: \`$nostart\` can't start, without the change either (exit $rc: $(tail -1 "$log"))" ;; esac
+  fi
   # D78: say whether the worker checked its own work before handing it over.
   sc="$(cat "$(draft_patch "$feature" "$ticket").status" 2>/dev/null || true)"
   sc="${sc:-never run}"

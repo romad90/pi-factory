@@ -33,6 +33,7 @@ fi
 skip=()
 while IFS= read -r -d '' p; do skip+=("$p"); done < <(
   find "$dir" -mindepth 1 -type d \( -name node_modules -o -name _cacache -o -name .npm -o -name npm-cache -o -name .npm-cache \
+    -o -name node-compile-cache -o -name v8-compile-cache \
     -o -exec sh -c 'for f in package.json .git go.mod Cargo.toml pyproject.toml pom.xml build.gradle; do [ -e "$1/$f" ] && exit 0; done; exit 1' _ {} \; \) \
     -prune -print0 2>/dev/null)
 # The commit is built in an index of its own, from HEAD: `git commit -- <dir>`
@@ -48,9 +49,10 @@ for p in ${skip[@]+"${skip[@]}"}; do
   if grep -qxF -- "$xl" "$xf" 2>/dev/null; then              # ignored here by an earlier checkpoint
     echo "Copy left out of the mission state, ignored in this clone: $p"; continue
   fi
-  # D158: an npm cache is never needed again, and left untracked it makes the
+  # D158: an npm cache, or the one Node keeps of compiled code (405 of a PR's
+  # 632 files, server-split), is never needed again, and left untracked it makes the
   # tree dirty, which stops the next pre-flight and build wave (D156).
-  case "${p##*/}" in _cacache|.npm|npm-cache|.npm-cache) rm -rf -- "$p"; echo "Cache removed: $p"; continue ;; esac
+  case "${p##*/}" in _cacache|.npm|npm-cache|.npm-cache|node-compile-cache|v8-compile-cache) rm -rf -- "$p"; echo "Cache removed: $p"; continue ;; esac
   excl+=(":(exclude,literal)$p")
   # dn-unescape-968: left untracked, a copy makes the tree dirty for Pi's
   # worktree admission, and the build wave's own check (B7) doesn't look

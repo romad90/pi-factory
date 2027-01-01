@@ -64,8 +64,12 @@ if [ "$os" = Linux ]; then
   [ -e "$common/commondir" ] || echo . > "$common/commondir"
 fi
 
+# A temporary copy of a checkout links its dependencies there (link_deps, D257):
+# the copy may read that checkout, if it is one of this same repository.
+deps=""
+if [ -n "${factory_deps_from:-}" ] && [ "$(cd -P "$(git -C "$factory_deps_from" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo /)" && pwd)" = "$common" ]; then deps="$(cd -P "$factory_deps_from" && pwd)"; fi
 policy="$state/$kind-$(printf '%s' "$top" | cksum | cut -d' ' -f1).json"
-model_keys="$(node "$here/sandbox-policy.mjs" "$kind" "$policy" "$top" "$gitdir" "$common" "$worktrees" "$base" "$FACTORY_PACKAGE_ROOT" "$PWD")" || die "no sandbox policy: ${model_keys:-sandbox-policy.mjs failed}"
+model_keys="$(node "$here/sandbox-policy.mjs" "$kind" "$policy" "$top" "$gitdir" "$common" "$worktrees" "$base" "$FACTORY_PACKAGE_ROOT" "$PWD" "$deps")" || die "no sandbox policy: ${model_keys:-sandbox-policy.mjs failed}"
 
 # Keys and tokens stay outside. Only the agents get the ones Pi's own models use.
 while IFS= read -r v; do
