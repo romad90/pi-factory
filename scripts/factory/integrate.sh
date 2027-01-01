@@ -151,6 +151,8 @@ if check_lint && run_check tests "$FACTORY_TEST_CMD" \
 Factory-Run: $run" -- . ":(exclude)${FACTORY_DIR}"
   record_integrated "$feature" "$ticket" "$(git rev-parse HEAD)"
   echo "  ✓ committed $(git rev-parse --short "$(cat "$dir/state/$ticket.integrated")"); ready for review"
+  # D256: what a person is asked to read stays small enough to read.
+  bash "$here/pieces.sh" built "$feature" "$ticket"
 else
   project_apply -R --index "$patch"
   # D78: say whether the worker checked its own work before handing it over.

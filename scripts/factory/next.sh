@@ -7,7 +7,7 @@
 #   paused* grill* install context-sync investigate approve-conclusion* handoff* report*
 #   contract approve* design approve-design* decide* tickets approve-tickets* coverage*
 #   setup* build hand* review escalate* blocked* validate behavior-fix
-#   behavior-stale health health-fix steward unverified* verify verify-failed* pr* pr-draft mr-update
+#   behavior-stale health health-fix steward unverified* verify verify-failed* pr* pr-draft mr-update too-big*
 #
 # Usage: scripts/factory/next.sh <feature>
 set -euo pipefail
@@ -311,14 +311,27 @@ if [ -f "$dir/state/tickets.pending" ]; then
   # D141: the tickets approve themselves when the writer wrote some and their
   # ## Covers together are exactly the contract's assertion IDs, and they name
   # no critical path that the spec and the design didn't (D245).
+  # D256: a plan with a piece no person could review goes back to the writer
+  # before anyone reads it, twice at most; then the person sees why.
+  plan_ok=1; plan="$(bash "$here/pieces.sh" plan "$feature" 2>&1)" || plan_ok=0
+  refused=("$dir"/state/tickets-refused-*/)
+  if [ "$plan_ok" = 0 ] && [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ ${#refused[@]} -lt 2 ] && grep -q '^\*\*Task:\*\* all' "$dir/state/tickets.pending"; then
+    old="$dir/state/tickets-refused-$((${#refused[@]} + 1))"; mkdir -p "$old"
+    for t in "${tickets[@]}"; do [[ "$(basename "$t")" == *-reproduce-* ]] || mv -- "$t" "$old/"; done
+    grep '^VIOLATION' <<<"$plan" > "$old/why.txt"
+    bash "$here/checkpoint.sh" "$feature" >/dev/null
+    STATUS="The ticket plan was refused:"$'\n'"$(cat "$old/why.txt")"$'\n'
+    step tickets "scripts/factory/workflow.sh tickets $feature all (the plan goes back to the ticket writer: a piece is too big to review, $old/why.txt)"
+  fi
+  pieces="$(sed -n 's/^\*\*Piece:\*\*[^0-9]*\([0-9][0-9]*\).*/\1/p' ${tickets[@]+"${tickets[@]}"} /dev/null | sort -u | grep -c . || true)"
   shown=("$spec"); [ ! -f "$dir/design.md" ] || shown+=("$dir/design.md")
   rise=""; [ -z "$level" ] || rise="$(comm -23 <(critical_paths "$spec" ${tickets[@]+"${tickets[@]}"}) <(critical_paths "${shown[@]}") | paste -sd, - | sed 's/,/, /g')"
-  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ -n "$level" ] && [ -z "$rise" ] && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
+  if [ -z "${FACTORY_LOOK_ONLY:-}" ] && [ -n "$level" ] && [ -z "$rise" ] && [ "$plan_ok" = 1 ] && [ "$pieces" -le 1 ] && [ -n "$(find "$dir/issues" -name '*.md' -newer "$dir/state/tickets.pending" 2>/dev/null | head -1)" ] \
      && [ "$(for t in "${tickets[@]}"; do ticket_covers "$t"; done | grep '^VAL-' | sort -u)" = "$(contract_ids "$spec" | sort -u)" ]; then
     FACTORY_AUTO=1 bash "$here/human.sh" approve "$feature" tickets >/dev/null
     exec bash "$0" "$feature"
   fi
-  STATUS="$(cat "$dir/state/tickets.pending")"$'\n'"Tickets now: $(ls "$dir/issues" 2>/dev/null | tr '\n' ' ')"$'\n'
+  STATUS="$(cat "$dir/state/tickets.pending")"$'\n'"Tickets now: $(ls "$dir/issues" 2>/dev/null | tr '\n' ' ')"$'\n'"$plan"$'\n'
   step approve-tickets "human: review .scratch/$feature/issues/ (edit, split or delete freely), then /factory-approve $feature tickets${rise:+. Criticality high: they name $rise, new since the contract}"
 fi
 # D99: an investigation's reproduction ticket alone doesn't replace the ticket writer.
@@ -329,7 +342,7 @@ fi
 
 if ! out="$(bash "$here/coverage.sh" "$feature" 2>&1)"; then
   STATUS="$out"$'\n'
-  step coverage "fix '## Covers' in the tickets, or amend the contract (G2)"
+  step coverage "fix what the VIOLATION lines say: '## Covers' or the pieces in the tickets, or amend the contract (G2)"
 fi
 
 load_commands
@@ -363,6 +376,16 @@ for t in "${tickets[@]}"; do
   in_list "$name" "${T_ASKED[@]}"    && state="asked"
   STATUS+="$(printf '  %-36s %-9s round %s' "$name" "$state" "${T_ROUND[$name]:-0}")"$'\n'
 done
+
+# D256: a piece grew past what a person can review, and regrouping didn't help.
+if [ -f "$dir/state/too-big" ]; then
+  big="$(bash "$here/pieces.sh" over "$feature" | head -1)"
+  if [ -n "$big" ]; then
+    IFS=$'\t' read -r bp bn bt <<<"$big"
+    step too-big "human: piece $bp has $bn changed lines, more than a person reviews at once; most of them come from $bt. Split it: scripts/factory/reset-ticket.sh $feature $bt --revert \"<why>\" takes its code back, then cut $dir/issues/$bt.md into smaller tickets before the next run. Or take it as it is: /factory-accept-size $feature $bt \"<why>\" (the PR shows your reason)."
+  fi
+  [ -n "${FACTORY_LOOK_ONLY:-}" ] || rm -f "$dir/state/too-big"
+fi
 
 if [ ${#T_REVIEW[@]} -gt 0 ]; then
   later=""; [ ${#T_ESCALATE[@]} -gt 0 ] && later="; ${T_ESCALATE[*]} wait for the human afterwards, run this step now"

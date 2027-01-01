@@ -110,7 +110,7 @@ const WORKER_BASH_RULES = [
   // Inline code only (-c, -e, --eval, -p): a test runner given a URL passes.
   ["network", new RegExp(`${CMDPOS}(?:\\S*\\/)?(python[\\d.]*|node|nodejs|ruby|perl|php|deno|bun)\\s+(?:-\\S+\\s+)*?(?:-c|-e|-E|--eval|-p|--print|-r\\s*\\S*\\s+-e)\\s[^;&|]*?(urllib|requests|http\\.client|httpx|aiohttp|socket|fetch\\s*\\(|https?:\\/\\/|Net::HTTP|LWP|axios|undici|net\\.connect|XMLHttpRequest|WebSocket|curl_)`), "network access through an interpreter from a worker"],
   // A worker never answers for the human (D101).
-  ["approval", /\bhuman\.sh\s+(approve|amend|decide|accept-unverified)\b/, "a worker running a human gate"],
+  ["approval", /\bhuman\.sh\s+(approve|amend|decide|accept-unverified|accept-size)\b/, "a worker running a human gate"],
   // D100: the linked dependency folders belong to the main checkout.
   ["deps", /(>>?|\btee\b|\bsed\s+-i|\b(cp|mv|rm|ln|chmod|chown|touch|patch|install|truncate)\b)[^;&|]*(^|[\s/"'])(node_modules|\.venv)\//, "changing the shared dependency folder (it is the main checkout's, linked into the worker)"],
 ];

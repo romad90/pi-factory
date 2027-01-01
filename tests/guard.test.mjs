@@ -303,6 +303,7 @@ test("D101: agents don't write .factory/, context repos or approvals through bas
     assert.equal(sh(cmd)?.rule, "approval", `should block: ${cmd}`);
   assert.equal(sh("grep -n 'Contract approved' .scratch/m/spec.md"), null, "reading the line is fine");
   assert.equal(check({ tool: "bash", input: { command: "scripts/factory/human.sh approve m" }, cwd: workerWt })?.rule, "approval", "a worker never runs a human gate");
+  assert.equal(check({ tool: "bash", input: { command: "scripts/factory/human.sh accept-size m 01-a why" }, cwd: workerWt })?.rule, "approval", "nor says a piece is small enough to review (D256)");
   mkdirSync(join(proj, ".scratch", "m"), { recursive: true });
   writeFileSync(join(proj, ".scratch/m/spec.md"), "# Spec\n\n**Contract approved:** 2026-10-01 — by Human\n");
   const at = (tool, input) => check({ tool, input, cwd: proj });

@@ -103,14 +103,20 @@ const STEPS = {
       path: `${m.factoryDir || ".scratch"}/${m.name}/issues/${t.name}.md` })),
     options: [{ label: "Approve", effect: "Workers start on the tickets with no blocker.", command: `/factory-approve ${m.name} tickets`, suggested: true },
       { label: "Edit, then approve", effect: "Change the files under issues/ yourself; the coverage check (G2) runs again.", command: "", suggested: false }] }),
-  coverage: (m) => ({ title: "Coverage (G2)", question: "The tickets don't cover every assertion of the contract.",
-    options: [{ label: "Fix the tickets", effect: "Add the missing ids to '## Covers'; G2 runs again.", command: "", suggested: true },
+  coverage: (m) => ({ title: "Coverage (G2)", question: "The ticket plan fails its check: an assertion no ticket covers, or a piece too big to review.",
+    options: [{ label: "Fix the tickets", effect: "Add the missing ids to '## Covers', or split the piece; G2 runs again.", command: "", suggested: true },
       { label: "Amend the contract", effect: "If an assertion should go, the contract changes and you approve it again.", command: `/factory-amend ${m.name} ${q("<the change>")}`, suggested: false }] }),
   setup: () => ({ title: "Project setup", question: "The factory has no test command for this project, and never integrates without tests (D44).",
     options: [{ label: "Find and rehearse the commands", effect: "Writes .factory/commands.env after running them; commit it.", command: "factory setup --write", suggested: true }] }),
   unverified: (m) => ({ title: "Unverified assertions", question: "A gate passed but left assertions unproven.",
     options: [{ label: "Prove them", effect: "Add a test or a check; the gate runs again.", command: "", suggested: true },
       { label: "Ship them as known limits", effect: "Listed under Known limits in the MR.", command: `/factory-accept-unverified ${m.name} ${q("<ids|ALL>")} ${q("<why>")}`, suggested: false }] }),
+  "too-big": (m) => {
+    const t = (String(m.next).match(/\/factory-accept-size \S+ (\S+)/) || [])[1] || "<ticket>";
+    return { title: "Too big to review", question: "A piece grew past what a person can review at once.",
+      options: [{ label: "Split it", effect: "Takes the ticket's code back; cut the ticket into smaller ones before the next run.", command: `scripts/factory/reset-ticket.sh ${m.name} ${t} --revert ${q("<why>")}`, suggested: true },
+        { label: "Take it as it is", effect: "The MR shows your reason.", command: `/factory-accept-size ${m.name} ${t} ${q("<why>")}`, suggested: false }] };
+  },
   pr: (m) => ({ title: "Ready for the MR", question: `${m.name} passed its gates. Open the merge request?`,
     options: [{ label: "Write the evidence, open the MR", effect: "/pr writes pr.md; mr.sh opens the MR and records mr.url, which closes the mission.", command: `/pr`, suggested: true },
       { label: "Close it without an MR", effect: "Records why in mr.url; the mission stops asking.", command: `scripts/factory/mr.sh ${m.name} --local ${q("<why>")}`, suggested: false }] }),

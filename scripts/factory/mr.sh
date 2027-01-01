@@ -66,14 +66,6 @@ if [ -n "$local_why" ]; then
   exit 0
 fi
 
-conf() { # conf NAME: environment first, then .factory/commands.env
-  local v="${!1:-}"
-  if [ -z "$v" ] && [ -f .factory/commands.env ]; then
-    v="$(sed -n "s/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}$1=[\"']\{0,1\}\([^\"']*\).*/\2/p" .factory/commands.env | tail -1)"
-  fi
-  printf '%s' "$v"
-}
-
 body_file=""
 for f in "$dir/pr.md" "/tmp/pr-body-$feature.md"; do [ -s "$f" ] && { body_file="$f"; break; }; done
 # D141: a draft the factory opens with no person's step gets a body from the
@@ -153,6 +145,19 @@ fi
 github="$(github_repo)"
 [ -n "$github" ] || [ -z "$draft" ] || title="Draft: $title"
 
+# D256: the pieces a person reviews, their real size, and why one is bigger.
+by_piece() {
+  local p n tf tk why over=""
+  local -A of=()
+  while IFS=$'\t' read -r p tk; do of[$p]+="${of[$p]:+, }$tk"; done < <(bash "$here/pieces.sh" members "$feature")
+  [ "${#of[@]}" -gt 1 ] && printf '\n## Review it piece by piece\n\nEach piece builds on the ones before it.\n\n| Piece | Tickets | Lines |\n|---|---|---|\n'
+  while IFS=$'\t' read -r p n; do [ "${#of[@]}" -le 1 ] || printf '| %s | %s | %s |\n' "$p" "${of[$p]:-}" "$n"; done < <(bash "$here/pieces.sh" sizes "$feature")
+  for tf in "$dir"/issues/*.md; do
+    tk="$(ticket_name "$tf")"; ! why="$(size_accepted "$feature" "$tk")" || over+="- $tk: $why"$'\n'
+  done
+  [ -z "$over" ] || printf '\n## Over the review limit\n\nMore than %s changed lines in one piece. A person took it as it is:\n\n%s' "$(review_limit)" "$over"
+}
+
 # D240: the mission's change in the pieces a person can review: one row per
 # ticket, with the integration commits still in force (a reverted one is left
 # out). Those commits hold the ticket's code only, never the mission's record.
@@ -173,6 +178,7 @@ by_ticket() {
     [ -z "$commits" ] || rows+="| $tk | $commits | $n | $nt |"$'\n'
   done
   [ -n "$rows" ] || return 0
+  by_piece
   printf '\n## Read it ticket by ticket\n\nEach commit holds one ticket'"'"'s code and nothing of the mission'"'"'s record. Lines are added plus removed.\n\n| Ticket | Commits | Lines | Of which tests |\n|---|---|---|---|\n%s' "$rows"
 }
 by_ticket >> "$desc" || true
