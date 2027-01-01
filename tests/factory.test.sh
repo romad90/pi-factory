@@ -2369,6 +2369,10 @@ tob_int maintenance pins && grep -q "passes on today's code" "$work/tob.log" || 
 if tob_int maintenance wrong; then fail "maintenance: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 grep -q "fail on today's code (maintenance mission): a characterization test must describe current behavior" .scratch/tob-maintenance/verdicts/01-a-code.md \
   && t "maintenance: a characterization test must pass on today's code" || fail "tob maintenance refuse" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"
+sed -i.bak 's/^FACTORY_TEST_CMD=.for f/FACTORY_TEST_CMD='"'"'echo "> pkg@1.0.0 test"; for f/' .factory/commands.env && rm .factory/commands.env.bak && grep -q 'pkg@1.0.0' .factory/commands.env   # npm names the script it runs
+rm -f .scratch/tob-maintenance/verdicts/01-a-code*; git commit -qam "test: a tool behind npm"; if bash scripts/factory/integrate.sh tob-maintenance 01-a "$work/tob-wrong.patch" >/dev/null 2>&1; then fail "tob silent npm"; fi
+grep -q "The test command printed nothing (exit 1): check that it ran a test at all" .scratch/tob-maintenance/verdicts/01-a-code.md \
+  && t "test on base: a command that fails without a word is not reported as a test that failed (server-split)" || fail "tob silent" "$(cat .scratch/tob-maintenance/verdicts/01-a-code.md)"
 tob_int refactor pins || fail "tob refactor ok" "$(cat "$work/tob.log")"
 if tob_int refactor wrong; then fail "refactor: a test failing on today's code must be refused" "$(cat "$work/tob.log")"; fi
 t "refactor: new tests must pass on the code before the refactor"
@@ -2417,7 +2421,15 @@ grep -q "error: the tests don't apply" .scratch/tob-feature/verdicts/01-a-code.m
 git reset -q --hard "$tobbase"
 printf 'FACTORY_TEST_CMD="definitely-not-a-command-xyz"\n' >> .factory/commands.env
 tob_rc tob-feature 01-a "$work/tob-adds.patch" "$tobbase"
-[ "$rc" = 2 ] && grep -q "error: the test command can't start" <<<"$out" && t "test on base: a test command that can't start is an error (D101)" || fail "tob can't start" "$rc $out"
+[ "$rc" = 3 ] && grep -q "setup: the test command can't start .*definitely-not-a-command-xyz" <<<"$out" && t "test on base: a test command that can't start is the setup's error, with the tool's own words (D101, D257)" || fail "tob can't start" "$rc $out"
+git commit -qam "test: a broken setup"; rc=0; bash scripts/factory/integrate.sh tob-feature 01-a "$work/tob-adds.patch" > "$work/tob.log" 2>&1 || rc=$?
+[ "$rc" = 4 ] && [ ! -e .scratch/tob-feature/verdicts/01-a-code.md ] && [ ! -e tests/tob/adds.check ] && grep -q "integrate.sh tob-feature 01-a $work/tob-adds.patch" "$work/tob.log" \
+  && t "integrate.sh: a broken setup is no round: nothing recorded, nothing applied, and it says how to integrate the same patch later (server-split)" || fail "tob setup round" "$rc $(cat "$work/tob.log")"
+git reset -q --hard "$tobbase"; echo 'FACTORY_EXTRA_CMD="! grep -qx 2 src/tob/value.txt || no-such-tool-xyz"' >> .factory/commands.env; git commit -qam "test: a tool the change breaks"
+rc=0; bash scripts/factory/integrate.sh tob-feature 01-a "$work/tob-adds.patch" > "$work/tob.log" 2>&1 || rc=$?
+[ "$rc" = 1 ] && [ -e .scratch/tob-feature/verdicts/01-a-code.md ] \
+  && t "integrate.sh: a command that only stops starting with the change is the change's fault: a round (D257)" || fail "tob change breaks tool" "$rc $(cat "$work/tob.log")"
+git reset -q --hard "$tobbase"
 git checkout -q -- .factory/commands.env
 mkdir -p tests/tob; echo 'exit 1' > tests/tob/red.check; git add -A; git commit -qm "test: a red base"; redbase="$(git rev-parse HEAD)"
 tob_rc tob-feature 01-a "$work/tob-adds.patch" "$redbase"
@@ -2735,6 +2747,16 @@ rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash sc
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
 [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ ! -f $r/verdicts/01-run-code.md ] && echo "$out" | grep -q 'provider error' \
   && t "run.sh: a 429 from a worker pauses the mission, no round, exit 3 (D58)" || fail "run.sh provider" "rc=$rc $out"
+# D257 (server-split): three workers' good work became three failed rounds, because the test tool could not start.
+cp -R "$(git rev-parse --show-toplevel)" "$work/setup"
+( cd "$work/setup/$(git rev-parse --show-prefix)"; export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/setup-fake.log" FAKE_STATE="$work/setup-fake"
+  touch "$FAKE_STATE.adm" "$FAKE_STATE.429" "$FAKE_STATE.proc"; cp .factory/commands.env "$work/setup.env"
+  echo 'FACTORY_TEST_CMD="no-such-tool-xyz"' >> .factory/commands.env; git add -A; git commit -qm "test: a broken setup"
+  rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?; echo "rc=$rc $out"
+  [ "$rc" = 2 ] && grep -q 'STOP .*the setup, not the code, stopped the integration of 01-run' <<<"$out" && [ ! -e $r/verdicts/01-run-code.md ] || exit 1
+  cmd="$(grep -om1 "scripts/factory/integrate.sh runner 01-run .*run.test.js.patch" <<<"$out")"; cp "$work/setup.env" .factory/commands.env; git commit -qam "test: the setup repaired"
+  bash $cmd && [ -e tests/run.test.js ] ) >"$work/setup.out" 2>&1 \
+  && t "run.sh: a broken setup stops the mission, no round; once repaired, the command it printed integrates the work already paid for (D257)" || fail "run.sh setup" "$(cat "$work/setup.out")"
 # D246: a reviewer, a validator or a steward that fixes the code passes code the PR does not carry.
 # In a copy of the repo, so the run below still starts from here.
 cp -R "$(git rev-parse --show-toplevel)" "$work/judge"

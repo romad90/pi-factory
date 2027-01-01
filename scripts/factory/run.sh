@@ -261,6 +261,21 @@ $out"
 }
 
 
+# integrate <ticket> <patch> <what to say when it fails>. A broken setup is no
+# round (D257): the wave's other tickets go on, then setup_stop ends the run.
+SETUP=""
+integrate() {
+  local rc=0 out; out="$(mktemp)"
+  bash "$here/integrate.sh" "$feature" "$1" "$2" 2>&1 | tee "$out" || rc="${PIPESTATUS[0]}"
+  if [ "$rc" = 4 ]; then SETUP+="${SETUP:+$'\n'}$1: $(grep -m1 '✗' "$out" | sed 's/^ *✗ //')"$'\n'"  $(sed -n 's/^  No round recorded.*works: /then run: bash /p' "$out")"
+  elif [ "$rc" != 0 ]; then say "$1: $3"; fi
+  rm -f "$out"
+}
+setup_stop() {
+  [ -z "$SETUP" ] || stop 2 "the setup, not the code, stopped the integration of $(grep -oE '^[^ :]+:' <<<"$SETUP" | tr -d : | paste -sd' ' -) (no round recorded). Repair it, then integrate the work already done, or it is built and paid for again:
+$SETUP"
+}
+
 # --- one build wave: what the lead does per ticket ----------------------------
 # Sets ASKED=1 when a worker's question waits for a human. Runs under set -e:
 # every step that may fail on purpose says so.
@@ -281,14 +296,16 @@ build() {
       # are on disk and integrate; the rest wait for the provider (B12).
       for t in $tickets; do
         patch=""; [[ "$line" != "provider hang"* ]] || patch="$(bash "$here/locate-patch.sh" "$feature" "$t" 2>/dev/null)" || patch=""
-        if [ -n "$patch" ]; then bash "$here/integrate.sh" "$feature" "$t" "$patch" || say "$t: integration failed, recorded as a round"
+        if [ -n "$patch" ]; then integrate "$t" "$patch" "integration failed, recorded as a round"
         else must record-no-patch.sh "$feature" "$t" --provider "$line"; fi
       done
+      setup_stop
       stop 3 "provider error, mission paused (no round): $line"
     fi
     if grep -qi 'timed out' <<<"$RESULT"; then
       say "wave timed out: salvaging the workers' worktrees"
-      for t in $tickets; do bash "$here/integrate.sh" "$feature" "$t" null || say "$t: salvage failed, recorded as a round"; done
+      for t in $tickets; do integrate "$t" null "salvage failed, recorded as a round"; done
+      setup_stop
       return 0
     fi
     stop 2 "the build wave failed: $RESULT"
@@ -334,11 +351,12 @@ Files that make the tree dirty: $(dirty_names "$(worktree_dirty)")"
     fi
     [ -n "$patch" ] || patch="$(bash "$here/locate-patch.sh" "$feature" "$t" 2>/dev/null)" || patch=""
     if [ -n "$patch" ]; then
-      bash "$here/integrate.sh" "$feature" "$t" "$patch" || say "$t: integration failed, recorded as a round"
+      integrate "$t" "$patch" "integration failed, recorded as a round"
     else
       must record-no-patch.sh "$feature" "$t"
     fi
   done <<<"$rows"
+  setup_stop
   [ -z "$dead" ] || key_refused "$dead" "the build wave"
 }
 

@@ -10,8 +10,8 @@
 #   the mission's first integration (D161).
 # Exit: 0 as expected or not checked (the line says which), 1 mismatch
 # (the reason on stdout), 2 error or inconclusive (the tests don't apply on
-# the base, no temporary worktree, the test command can't start, the base is
-# already red; D101). The test output goes to the mission's logs.
+# the base, the base is already red; D101), 3 the setup (no temporary worktree,
+# the test command can't start; D257). The test output goes to the mission's logs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh

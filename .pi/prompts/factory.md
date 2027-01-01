@@ -27,7 +27,7 @@ Loop:
      - The workflow itself failed with "timed out": the workers' work is still in their worktrees. Run `scripts/factory/integrate.sh $1 <ticket> null` for each ticket of the wave (it rebuilds the patch from the worktree), then continue.
      - The worker's run shows a provider error (429, rate limit, quota, 5xx, overloaded, timeout) instead of a report: `scripts/factory/record-no-patch.sh $1 <ticket> --provider "<the error line, verbatim>"`, then stop and show its output. It is not a round, and retrying now burns nothing but the same limit.
      - The output ends with `DECISION NEEDED: <question>`: record it as the rule below says, with the ticket. Do not integrate it; go on with the other tickets.
-     A failed integration is expected and recorded as a round; continue.
+     A failed integration is expected and recorded as a round; continue. Exit 4 is not one: the setup is broken. Integrate the wave's other tickets, then stop and show its output.
    - `review`: `scripts/factory/workflow.sh review-wave $1`, pass its `WORKFLOW_FILE` path as above, then `scripts/factory/collect.sh $1`.
    - `collect`: `scripts/factory/collect.sh $1`, then `next.sh` again. A verdict counts only once it is recorded.
    - `pr`: run `scripts/factory/metrics.sh $1`, then stop: the human runs /pr (the body goes to `.scratch/$1/pr.md`), then `scripts/factory/mr.sh $1` to push and open the MR, then `/skill:mission-retro` (built from the whole record, saved outside every repository).
@@ -40,7 +40,7 @@ Rules:
 - After a failed subagent call, never read, delete or regenerate files to investigate: stop and show the error.
 - Always `context: "fresh"`. Never fork your conversation into a subagent.
 - The scripts commit mission state themselves. Never commit, amend or revert anything by hand.
-- If a script exits non-zero (except integrate.sh, whose failure is recorded), stop and show its output.
+- If a script exits non-zero (except integrate.sh, whose failure is recorded, unless it exits 4), stop and show its output.
 - Any agent's output that ends with `DECISION NEEDED: <question>` (a worker, a reviewer, the contract author or critic, the ticket writer, the validator, the steward), or a subagent that asked through the supervisor channel: run `scripts/factory/human.sh ask $1 <ticket> --stdin <<'FACTORY_TEXT_END'`, then the question verbatim on the following lines, then a line `FACTORY_TEXT_END`. `<ticket>` is the ticket the agent worked on, or `-` for a mission-wide role. If it prints `AUTO-ANSWERED` or `HELD`, continue the loop: only that ticket waits, and next.sh asks the person once nothing else can run (D142). If it prints `ASKED`, stop. Never answer it yourself, never let it time out into a default.
 - The command guard may block a tool call ("blocked by the factory guard"). Never try another way to do the same thing: stop and show the human what was blocked.
 - Watchdog: every reply of yours runs a script or a subagent, or stops at a human step. If you notice you are repeating yourself or writing without a tool call, stop.
