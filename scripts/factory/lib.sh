@@ -336,7 +336,8 @@ is_frozen() {                          # <path> <patterns (newline-separated)>
 # --- tickets (issues/NN-slug.md) --------------------------------------------
 
 ticket_name() { basename "$1" .md; }
-ticket_num()  { ticket_name "$1" | { grep -oE '^[0-9]+' || true; }; }
+# Two digits at least, so "1", "01" and "001" are one ticket, and 100 stays 100.
+ticket_num()  { local n; n="$(ticket_name "$1" | { grep -oE '^[0-9]+' || true; })"; [ -z "$n" ] || printf '%02d\n' "$((10#$n))"; }
 
 # Prints "enabler", or the VAL IDs listed under "## Covers".
 ticket_covers() {
@@ -371,7 +372,8 @@ ticket_enabler_reason() {
     in_e && NF             { print; exit }' "$1"
 }
 
-# Ticket numbers listed under "## Blocked by", two digits ("01"). A reference
+# Ticket numbers listed under "## Blocked by", as ticket_num gives them (up to
+# 999: two digits only, and a ticket blocked by 100 started at once). A reference
 # is "01", "#1" or "01-slug": a line made only of references ("01, 02"), or one
 # at the start of a list item ("- 02: needs the parser"). A number inside prose
 # is not one: get-port-7 read "package.json line 35" as ticket 35. A section
@@ -380,7 +382,7 @@ ticket_blockers() {
   awk '
     function ref(w) {
       sub(/[.:;,]+$/, "", w)
-      if (w !~ /^#?[0-9][0-9]?(-[A-Za-z0-9._-]+)?$/) return ""
+      if (w !~ /^#?[0-9][0-9]?[0-9]?(-[A-Za-z0-9._-]+)?$/) return ""
       sub(/^#/, "", w); sub(/-.*/, "", w); return sprintf("%02d", w + 0)
     }
     /^## Blocked by/ { in_b = 1; next }

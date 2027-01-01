@@ -762,6 +762,8 @@ tb() { printf '# t\n## Blocked by\n%b\n## Notes\n12\n' "$1" > "$work/tb.md"; bas
 [ -z "$(tb 'None. It needs the hand commit: package.json line 35 still holds ^5.1.1')" ] && [ -z "$(tb 'It needs package.json line 35.')" ] \
   && [ "$(tb '01, #2 and 03-slug')" = 01,02,03 ] && [ "$(tb '- 04: the parser\n1. `05-x`')" = 04,05 ] \
   && t "Blocked by: None, or a number in prose, is no blocker; 01, #2, 03-slug and list items are (get-port-7)" || fail "ticket_blockers" "$(tb 'It needs line 35.')|$(tb '- 04: the parser\n1. `05-x`')"
+[ "$(tb '- 100: the parser\n- 007: and this\n- 1234: no ticket')" = 07,100 ] && [ "$(bash -c '. scripts/factory/lib.sh; for n in 1-a 007-b 08-c 100-d; do ticket_num "issues/$n.md"; done' | paste -sd, -)" = 01,07,08,100 ] \
+  && t "a mission can have more than 99 tickets: 100 blocks like any other, and 007 is 07" || fail "three-digit tickets" "$(tb '- 100: the parser\n- 007: and this')"
 br() { printf '# t\n## Blocked by\n%b\n## Notes\nx\n' "$1" > "$work/tb.md"; bash -c '. scripts/factory/lib.sh; ticket_blocker_reason "$1" "$2"' _ "$work/tb.md" "$2"; }
 br '- 01: needs its parser' 01 && br '- `02-count`: reads the file it writes' 02 && br '1. #3 uses the new route' 03 \
   && ! br '01, 03' 01 && ! br '01 and 02' 01 && ! br '- 01' 01 && ! br '- 01:' 01 && ! br '- 01: needs it\n- 02' 02 \

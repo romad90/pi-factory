@@ -18,7 +18,7 @@ You write the tickets the factory builds. A human approves them before any build
 
 1. List the active assertions. Group them by seam (the place in the code where the behavior lives), not by story.
 2. One ticket per seam, **sized for the efficient worker**: at most two assertions of core logic per ticket. Split anything bigger. Mark `**Size:**` honestly; L goes to the heavy worker.
-3. Order by dependency: enablers first (`## Covers: enabler` + what it unblocks), then core, then edges. `## Blocked by` with two-digit numbers.
+3. Order by dependency: enablers first (`## Covers: enabler` + what it unblocks), then core, then edges. `## Blocked by` with two-digit numbers (three in every ticket when there are more than 99).
 4. Check: every active assertion is covered at least once; no ticket covers an assertion it can't make true alone.
 5. **Fix tickets** (when your brief names findings): one ticket per finding (root cause), named `NN-fix-<slug>.md`, numbered after the last ticket, covering the assertions or `QB-` items the finding names, with its directive. Never one ticket per failed case.
 
