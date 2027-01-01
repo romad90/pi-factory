@@ -118,14 +118,15 @@ allowed agents "make a worker's worktree, sparse, and commit in it" 'w="$(dirnam
 allowed agents "use mktemp and ps" 'f="$(mktemp)" && d="$(mktemp -d)" && [ -f "$f" ] && [ -d "$d" ] && [ "$(ps -o ppid= -p $$ | tr -d " ")" = "$PPID" ] && echo FINE'
 allowed check "use mktemp and write its reports" 'mktemp -d >/dev/null && mkdir coverage && echo x > coverage/x && echo FINE'
 # server-split: the mission in a worktree of its own, its dependencies linked into the copy that test on base makes.
+# On Linux the folders above an open one have a name inside, and nothing else in them.
 # A folder of its own (an install there), then a link to the main clone's, as `factory runner` makes it.
 for how in folder link; do
   new_repo; mkdir node_modules; echo FINE > node_modules/tool; echo node_modules > .gitignore; git add .gitignore; git commit -qm i
   rm -rf "$secret/m"; git worktree add -q "$secret/m"; cp .factory/commands.env "$secret/m/.factory/"; mkdir -p "$secret/copy"
   if [ "$how" = folder ]; then cp -R node_modules "$secret/m/"; else ln -s "$work/p/node_modules" "$secret/m/node_modules"; fi
   out="$(cd "$secret/m"; . "$root/scripts/factory/lib.sh"; load_commands; git worktree add -q --detach "$secret/copy/wt"; link_deps "$secret/copy/wt"; cd "$secret/copy/wt"
-    sandboxed check bash -c "cat node_modules/tool; cat '$secret/id_ed25519' 2>/dev/null; ls -a '$real_home' 2>/dev/null" 2>&1 || true)"
-  grep -q FINE <<<"$out" && ! grep -q 'top-secret\|pi-factory-sandbox-test' <<<"$out" && ok "a check in a copy of a mission's worktree reads its dependencies ($how), and still not the owner's home" || no "dependencies of a copy ($how): $out"
+    sandboxed check bash -c "cat node_modules/tool; cat '$secret/id_ed25519' 2>/dev/null; ls -a '$secret' '$real_home' 2>/dev/null" 2>&1 || true)"
+  grep -q FINE <<<"$out" && ! grep -q 'top-secret\|id_ed25519\|^\.profile$' <<<"$out" && ok "a check in a copy of a mission's worktree reads its dependencies ($how), and still not the owner's home" || no "dependencies of a copy ($how): $out"
   git worktree remove --force "$secret/copy/wt"; git worktree remove --force "$secret/m"
 done
 # srt on Linux makes empty files in the project for what it covers. git must work
