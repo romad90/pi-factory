@@ -950,6 +950,17 @@ out="$(bash scripts/factory/collect.sh demo)"
 grep -q 'judged too little again' <<<"$out" && [ -f $m/state/01-hello.stuck ] && grep -q 'factory guard blocked' $m/state/01-hello.stuck \
   && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] && [ ! -f $m/verdicts/01-hello-code.r3.md ] \
   && t "a second review in a row that judged too little (1 pass, 2 unverified) escalates, with the reviewer's reasons (D117)" || fail "review not run twice" "$out $(cat $m/state/01-hello.stuck 2>&1)"
+# server-split: nothing was wrong with the contract, and the stop said "/factory-amend". The next reviewer was not told what stopped the last one.
+printf 'two reviews in a row judged too little (no assertion failed, most unverified); the reviewer said:\n- [process] listen EPERM on a socket\n' > $m/state/01-hello.stuck
+nx="$(bash scripts/factory/next.sh demo 2>&1)"
+grep -q 'The reviewer: \[process\] listen EPERM on a socket' <<<"$nx" && grep -q '/factory-rereview demo 01-hello' <<<"$nx" && ! grep -q 'factory-amend' <<<"$nx" \
+  && t "a review the setup stopped escalates with the reviewer's reason, and does not send the person to the contract (server-split)" || fail "process escalation" "$nx"
+bash scripts/factory/reset-ticket.sh demo 01-hello --review "sockets go in the temp folder" >/dev/null 2>&1
+rb="$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")"
+grep -q 'This review was asked for again: sockets go in the temp folder' <<<"$rb" && grep -q 'An earlier review of this commit could not finish' <<<"$rb" && grep -q 'The factory guard blocked the test command' <<<"$rb" \
+  && t "the reviewer's brief says why the review runs again and what stopped the last one (server-split)" || fail "rereview reason in brief" "$(tail -40 <<<"$rb")"
+! grep -q 'unix socket' <<<"$rb" && grep -q 'unix socket.*os.tmpdir()' <<<"$(FACTORY_SANDBOX=srt bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
+  && t "with the sandbox on, the brief says where a unix socket can be made (server-split: two reviews lost to EPERM)" || fail "sandbox line in brief"
 rm -f $m/state/01-hello.stuck $m/state/01-hello.not-run $m/state/01-hello.not-run-verdict.md $m/verdicts/01-hello-code.md
 # D142 (end-issue-845, server-survives-bad-input): an integrated fix failed on
 # evidence no worker can produce, went back to build, and lost two rounds.
