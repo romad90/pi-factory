@@ -1,0 +1,8 @@
+<svg width="528" height="240" viewBox="0 0 528 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 0H48V96H144V240H0V0ZM48 144V192H96V144H48Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FAFAFA"/>
+<path d="M192 0H240V240H192V0Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FAFAFA"/>
+<path d="M288 0H336V48H288V0Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FAFAFA"/>
+<path d="M288 96H336V240H288V96Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FAFAFA"/>
+<path d="M432 48H480V96H528V144H480V192H528V240H432V144H384V96H432V48Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FAFAFA"/>
+<path d="M96 0H144V48H96V0Z" fill-rule="evenodd" clip-rule="evenodd" fill="#60A5FA"/>
+</svg>
