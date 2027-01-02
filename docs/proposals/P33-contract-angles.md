@@ -1,6 +1,6 @@
 # P33. Several angles on the contract at once: an adversary, a grounding check and a naive reader
 
-**Status:** draft: the eslint-10 replay decides between it and P28 alone (see the [November assessment](assessment-2026-11.md)) · **Effort:** M · **Depends on:** the contract step (`workflow.sh contract`), P28 (packs feed the adversary)
+**Status:** folded into P28 (2027-01-02): an empty critique runs again (B6), rounds are capped (D140), a known fact can carry its proof (D196) · **Effort:** M · **Depends on:** the contract step (`workflow.sh contract`), P28 (packs feed the adversary)
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # P52. Every piece of a mission is small enough for a person to review, and arrives when it is ready
 
-**Status:** draft · **Effort:** M to L, in four steps that are each useful alone · **Depends on:** the ticket commits (D34, D240), the cockpit's inbox (D119, D218, D224), a reviewer's comment (D222), `merge.sh` (D233)
+**Status:** step 1 built (D256, D259); steps 2 and 3 are fourth after 1.4.0, with the next large mission (2027-01-02) · **Effort:** M to L, in four steps that are each useful alone · **Depends on:** the ticket commits (D34, D240), the cockpit's inbox (D119, D218, D224), a reviewer's comment (D222), `merge.sh` (D233)
 
 ## Problem
 

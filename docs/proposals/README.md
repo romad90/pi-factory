@@ -4,6 +4,8 @@ Changes too large to decide in a pull request. Each proposal states the problem 
 
 Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **rejected** (kept, with the reason).
 
+The owner settled the order on 2027-01-02, for after 1.4.0: P28, then P30 with P32, then the mission half of P34, then steps 2 and 3 of P52. No open proposal goes into 1.4.0.
+
 | # | Proposal | Status | Depends on |
 |---|---|---|---|
 | P1 | [Several gateways, fallback chain, production budget](P1-gateways.md) | keep, later | — |
@@ -17,35 +19,35 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P9 | [Rounds that converge: reproduce first, carry what was learned, doubt the contract early](P9-converging-rounds.md) | done | — |
 | P10 | [Front page: every subagent, at every stage, on one page](P10-front-page.md) | done | — (P2 completes the events) |
 | P11 | [Install the factory once per machine; onboard a project with only what is its own](P11-install-once.md) | done | — |
-| P12 | [A durable runner: the mission survives a closed laptop, and the human answers from anywhere](P12-durable-run.md) | keep, later | P2 |
+| P12 | [A durable runner: the mission survives a closed laptop, and the human answers from anywhere](P12-durable-run.md) | dropped: P47 and D202 cover it | P2 |
 | P13 | [Context repos: investigate across services, change only one](P13-context-repos.md) | done | — |
 | P14 | [Measure and improve: a run archive, a benchmark from our own tickets, scoring](P14-measure-and-improve.md) | done | — (P5 builds on it) |
 | P15 | [The factory improves itself: agents that read failed runs and propose changes to the factory](P15-factory-improves-itself.md) | running | P14 |
-| P16 | [Issue in, MR out: the factory works where the team already looks](P16-issue-in-mr-out.md) | keep, later | P2 (P12 keeps it running) |
+| P16 | [Issue in, MR out: the factory works where the team already looks](P16-issue-in-mr-out.md) | dropped: D214, D222 and the cockpit replace it; the rest is P48 | P2 (P12 keeps it running) |
 | P17 | [Plans that leave no decision: readiness, reuse, plain words, drift](P17-plans-that-leave-no-decision.md) | folded | D94, P14 |
 | P18 | [Setup by rehearsal: the factory finds its own commands and proves them as a worker would](P18-setup-by-rehearsal.md) | done | P11 |
 | P19 | [Proactive systems: work that starts before anyone sits down](P19-proactive-systems.md) | keep, later | P12, P16, P14, P4 |
 | P20 | [Token budget: every agent fits a known budget, measured before it is cut](P20-token-budget.md) | keep, low | D97, D85 |
 | P21 | [Security layer: a scanner gate in code, then a security axis that reads what the scanner can't](P21-security-layer.md) | keep, later | D62, P20 |
-| P22 | [One entry, derived process: the change sets the tier, a function in code sets the steps](P22-one-entry-derived-process.md) | keep, later | lanes, P20, P21 |
+| P22 | [One entry, derived process: the change sets the tier, a function in code sets the steps](P22-one-entry-derived-process.md) | dropped: D245 and D256 cover its core | lanes, P20, P21 |
 | P23 | [Gates that can't be fooled: checks in code where code can decide, every gate's recall measured](P23-gates-that-cannot-be-fooled.md) | keep | D98, P14 |
 | P24 | [Code health as a closed loop, for any language](P24-code-health-loop.md) | keep, later | — |
-| P25 | [What the first real job found](P25-first-job-findings.md) | must-fixes 1–6 built | D113 |
+| P25 | [What the first real job found](P25-first-job-findings.md) | closed: must-fixes 1–6 built, the rest to the nightly run | D113 |
 | P26, P27 | The learning loop from raw records, and lessons between machines: built without a proposal page (ADR D114, D115) | done | D97 |
-| P28 | [Checklist packs: what a good contract looks like for a kind of change, asked in round 1](P28-checklist-packs.md) | draft, first | — |
-| P29 | [A patch stays inside its ticket: a scope check in code, flagged first](P29-ticket-scope-check.md) | draft | D125 |
-| P30 | [Gate yield: what each gate catches, gets wrong, and costs the person](P30-gate-yield.md) | draft, early | D97, P23 |
+| P28 | [Checklist packs: what a good contract looks like for a kind of change, asked in round 1](P28-checklist-packs.md) | next, first | — |
+| P29 | [A patch stays inside its ticket: a scope check in code, flagged first](P29-ticket-scope-check.md) | dropped: nothing records the flags it waited for | D125 |
+| P30 | [Gate yield: what each gate catches, gets wrong, and costs the person](P30-gate-yield.md) | next, second, with P32 | D97, P23 |
 | P31 | [Dependency bumps without hands: a scripted install step, outside the agents](P31-scripted-install.md) | steps 1 and 2 built (D140) | D124, P19 |
-| P32 | [Every hand touch is a learning event](P32-hand-touches-are-events.md) | draft; first part scheduled (issue #211) | D114, D89 |
-| P33 | [Several angles on the contract at once: an adversary, a grounding check, a naive reader](P33-contract-angles.md) | draft | P28 |
-| P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | draft, early for mission drift | C10, P17 |
+| P32 | [Every hand touch is a learning event](P32-hand-touches-are-events.md) | next, second, with P30 | D114, D89 |
+| P33 | [Several angles on the contract at once: an adversary, a grounding check, a naive reader](P33-contract-angles.md) | folded into P28 | P28 |
+| P34 | [Drift report: the spec says what was decided, the docs say what the code does](P34-drift-report.md) | next, third, the mission half | C10, P17 |
 | P35 | [Before and after, by a script: every agent reads one comparison instead of building its own](P35-before-after.md) | steps 1 and 2 built (D234, D238) | D96, D145 |
 | P36 | [Merge train: a mission merges only after its checks pass on the master it lands on](P36-merge-train.md) | step 1 built (D233) | `mr.sh`, P35 |
 | P37 | [The command guard refuses the forge's CLI to every agent](P37-guard-forge-cli.md) | done (D201) | D51, D101 |
 | P38 | [Triage before a spec: reproduce the issue on today's master, then say what kind of job it is](P38-issue-triage.md) | built (D213); its 16-issue test failed on the class: 9 of 16, then 11 and 10 with the class list v2 (D220) | D99, P37 |
 | P39 | [An issue's text is data: the spec lines that act are a person's](P39-issue-text-is-data.md) | built in part (D213, D214) | D68, D141 |
 | P40 | [Label intake by polling: who added the label, what the issue said then, at most N an hour](P40-label-intake-by-polling.md) | built for GitHub (D214) and GitLab (D221, not yet tried on a real GitLab) | P37, P39; P16 step 1 |
-| P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | step 1 built (D248) | D168, D91 |
+| P41 | [A spend cap per mission, checked between waves](P41-spend-cap.md) | step 1 built (D248); steps 2 and 3 dropped | D168, D91 |
 | P42 | [Agents run in a container with no network but the gateway](P42-sandboxed-runs.md) | built with srt instead of Docker, off by default (D252) | P7, D101, P37 |
 | P43 | [A red CI check on the draft PR becomes one fix round, at most twice](P43-ci-failure-round.md) | draft, later | D189, D41 |
 | P44 | [A model decides the merge](P44-model-merge-gate.md) | rejected | — |
@@ -55,8 +57,8 @@ Status: **draft** (open for discussion) · **accepted** (in the roadmap) · **re
 | P48 | [From an approved triage to a spec: the factory drafts, a person decides, then the mission is queued](P48-triage-to-spec.md) | draft | P38, P39, P47 |
 | P49 | [A comment on the merge request sends the mission back](P49-review-comment-sends-back.md) | built (D222), not yet tried on a real pull request | P47, D214, D217 |
 | P50 | [A triage may say the issue does not say enough, and the author is asked](P50-triage-unclear-issue.md) | built (D223), its 16-issue test: `unclear` never used, match as develop (8 of 16) | P38, D219, D220 |
-| P51 | [Fewer decisions per mission, so one person can run more of them: rules first, a lead agent in shadow](P51-fewer-person-decisions.md) | draft | P47, D70, D224, D225 |
-| P52 | [Every piece of a mission is small enough for a person to review, and arrives when it is ready](P52-human-reviewable-pieces.md) | draft | D34, D119, D222, D233, D240 |
+| P51 | [Fewer decisions per mission, so one person can run more of them: rules first, a lead agent in shadow](P51-fewer-person-decisions.md) | closed: the count is built (D226), the shadow agent dropped | P47, D70, D224, D225 |
+| P52 | [Every piece of a mission is small enough for a person to review, and arrives when it is ready](P52-human-reviewable-pieces.md) | step 1 built (D256, D259); steps 2 and 3 next, fourth | D34, D119, D222, D233, D240 |
 
 ## Why these four, in this order
 

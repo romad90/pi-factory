@@ -1,6 +1,6 @@
 # P30. Gate yield: what each gate catches, what it gets wrong, and what it costs the person
 
-**Status:** draft, early: the measure the others wait on (see the [November assessment](assessment-2026-11.md)) · **Effort:** M · **Depends on:** D97 (run archive), `metrics.sh`; complements P23 (recall on seeded faults)
+**Status:** next, second after 1.4.0, together with P32 (2027-01-02); a person's decisions are already counted apart from the factory's (D226) · **Effort:** M · **Depends on:** D97 (run archive), `metrics.sh`; complements P23 (recall on seeded faults)
 
 ## Problem
 

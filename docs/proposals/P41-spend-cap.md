@@ -1,6 +1,6 @@
 # P41. A spend cap per mission, checked between waves
 
-**Status:** step 1 built (D248: exit 2, not 3); steps 2 and 3 draft · **Effort:** S · **Depends on:** `usage.tsv` (D168), `run.sh` (D91)
+**Status:** step 1 built (D248: exit 2, not 3); steps 2 and 3 dropped (2027-01-02): the scheduler's day cap (D207) covers them · **Effort:** S · **Depends on:** `usage.tsv` (D168), `run.sh` (D91)
 
 ## Problem
 

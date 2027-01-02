@@ -66,7 +66,7 @@ Built between 1.2 and 1.4.0-rc.78, from the proposals (the ADR has each decision
 | Dependency lane, real paths in tickets, the critic's "Passes wrongly", Node check | D124–D127 |
 | Fixes from the nightly loop | D128, D129, D131, D132 |
 
-## Now: run missions and learn
+## Until 1.4.0: run missions and learn
 
 Decided on 2026-11-12: nothing new is built until missions show which item is worth it. The [November assessment](proposals/assessment-2026-11.md) sorts every proposal and every item that was open here.
 
@@ -81,22 +81,29 @@ The measure that sorts them, on the gym: $3.93 of model cost per MR, 11 logged d
 
 The nightly loop keeps fixing factory bugs from the records (its backlog is in the scheduled task, not here).
 
+## After 1.4.0, in this order
+
+Decided by the owner on 2027-01-02. No open proposal goes into 1.4.0.
+
+| # | Item | Effort |
+|---|---|---|
+| 1 | P28: the checklist for configuration upgrades, and the rule that an unanswered question blocks | S |
+| 2 | P30 and P32: why a person had to step in, per gate, read by the learning run | S to M |
+| 3 | P34, the mission half: a merged contract says what was decided | S to M |
+| 4 | P52, steps 2 and 3: one pull request per reviewable piece, with the next large mission | S, then M |
+
 ## Waiting on evidence
 
 | Item | What would start it |
 |---|---|
-| P28 checklist packs, P33 contract angles | evidence in hand (eslint-10: 6 blocking findings over four rounds); the replay decides between them |
-| P30 gate yield, P32 hand touches as events | early: they are the measure the rest waits on; the hand-commit count is fixed first |
-| P34 drift report (was C10) | early for mission drift: two stale values are on the gym's master |
-| P29 ticket scope check | 10 flags |
+| P34 drift report, the project half | a hand-run comparison of the gym's docs with its code |
 | P35 before and after | steps 1 and 2 built (`compare.sh`, D234; the review and validate waves run it, D238); step 3 waits on two missions with step 2 |
 | P36 merge train | step 1 built (`merge.sh`, D233); steps 2 and 3 wait on a mission started from a stale checkout, and on P35 |
 | P31 scripted install | steps 1 and 2 built for npm (D140); the clean-copy proof and audit wait on a dependency mission that needs them |
 | P23 seeded-fault bench (with X2) | 3 more missions |
 | P20 token budget | a mission that stops on a token limit |
 | P1 fallback chain | a mission that stops on a provider with another one free |
-| P12 durable runner (was X13), P16 issue in, MR out (was F13) | P2 in use; `mr.sh` gets its GitHub path first |
-| P19 proactive systems, P22 tiers | their entry criteria; P30's numbers |
+| P19 proactive systems | its entry criteria |
 | P21 security layer (with S6) | before a mission on production code that handles untrusted input |
 | P24 code health loop | the first refactor mission |
 | P7 launch gate, X8 rollout template | the first service that runs |
@@ -104,6 +111,19 @@ The nightly loop keeps fixing factory bugs from the records (its backlog is in t
 | X1 bot harness | a mission that needs it |
 | S2 intake scan of vendored skills | before the next skill re-pin |
 | F12 attack the premise at escalation | the next escalation |
+
+## Dropped or folded (January 2027)
+
+| Item | Where it went |
+|---|---|
+| P12 durable runner (was X13) | the scheduler (P47) and the steps saved on the remote (D202) |
+| P16 issue in, MR out (was F13) | label intake (D214), comments on the pull request (D222), the cockpit; the rest is P48 |
+| P22 tiers | criticality (D245) and the review limit (D256) |
+| P25, what was left | the nightly learning run |
+| P29 ticket scope check | nothing recorded the flags it waited for; a scoring file samples the same fault |
+| P33 contract angles | P28 |
+| P41 steps 2 and 3 | the scheduler's day cap (D207) |
+| P51 lead agent in shadow | dropped; the count is built (D226) |
 
 ## Dropped or folded (November 2026)
 
