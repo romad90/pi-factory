@@ -38,7 +38,7 @@ add() {                     # <key> <agent> <worktree:true|false> <brief args...
   for f in $(grep -oE '(docs/agents|scripts/factory)/[A-Za-z0-9_.-]+\.(md|sh|mjs)' "$tmp/$key.brief" | sort -u); do
     [ -e "$f" ] || missing="$missing $f"
   done
-  [ -z "$missing" ] || die "the $agent brief names files this project doesn't have:$missing. Run factory link (or factory onboard) here, then run again; no agent was started"
+  [ -z "$missing" ] || die "the $agent brief names files this project doesn't have:$missing. Run blit link (or blit onboard) here, then run again; no agent was started"
   printf '%s\t%s\t%s\t%s\n' "$key" "$agent" "$wt" "$tmp/$key.brief" >> "$items"
 }
 
@@ -135,7 +135,7 @@ return out;'
         # It passes its check: it goes back only on the critic's blocking findings for this version.
         sh12="$(sha256 "$d/strategy.md" | cut -c1-12)"
         grep -q "^\*\*Strategy:\*\* $sh12" "$d/strategy-critique.md" 2>/dev/null && grep -qE '^(- )?\[blocking\]' "$d/strategy-critique.md" \
-          || die "$d/strategy.md passes its check: approve it (/factory-approve $feature strategy), or delete it to plan again"
+          || die "$d/strategy.md passes its check: approve it (/blit-approve $feature strategy), or delete it to plan again"
         problems="The strategy critic's blocking findings (.scratch/$feature/strategy-critique.md):"$'\n'"$(grep -E '^(- )?\[blocking\]' "$d/strategy-critique.md")"
       fi
       n=1; while [ -e "$d/state/strategy.rejected-$n.md" ]; do n=$((n + 1)); done
@@ -171,7 +171,7 @@ return { output: r.output };'
 
   tickets)
     # D52: tickets (or fix tickets from a verdict's findings) by a fresh agent;
-    # a human approves them (/factory-approve <feature> tickets) before any build.
+    # a human approves them (/blit-approve <feature> tickets) before any build.
     task="${3:?usage: workflow.sh tickets <feature> <all|fix-behavior|fix-health>}"
     d="$(mission_dir "$feature")"; mkdir -p "$d/state" "$d/issues"
     printf '**Task:** %s\n**Requested:** %s\n' "$task" "$(date +%F)" > "$d/state/tickets.pending"

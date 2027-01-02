@@ -81,7 +81,7 @@ keep_remote() {
   if GIT_TERMINAL_PROMPT=0 git push -q origin "HEAD:refs/factory/$feature" >/dev/null 2>&1; then kept="$head"
   elif [ -z "$keep_warned" ]; then keep_warned=1; say "could not push refs/factory/$feature to origin: the mission goes on, on this disk only"; fi
 }
-# D254: while a mission runs here, factory start does not change the scripts it runs.
+# D254: while a mission runs here, blit start does not change the scripts it runs.
 mark="${PI_FACTORY_HOME:-$HOME/.pi-factory}/running/$$"
 { mkdir -p "${mark%/*}" && : > "$mark"; } 2>/dev/null || true
 # D258: what this run is doing, for the cockpit: a mission's files are half done
@@ -194,7 +194,7 @@ key_refused() {
     say "the key was refused in $2 and is renewed: going on, no round recorded"
     FACTORY_KEY_RENEWED=$((n + 1)) exec bash "$here/run.sh" "$feature" ${args[@]+"${args[@]}"}
   fi
-  stop 3 "the key was refused in $2, mission paused (no round). Renew it (factory start), then run again: $line"
+  stop 3 "the key was refused in $2, mission paused (no round). Renew it (blit start), then run again: $line"
 }
 
 # failed <wave>: a wave that failed. A provider error or hang pauses the

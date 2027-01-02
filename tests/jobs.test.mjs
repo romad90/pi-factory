@@ -1,4 +1,4 @@
-// factory enqueue and factory jobs (D206, P47 stage 1) through the dispatcher,
+// blit enqueue and blit jobs (D206, P47 stage 1) through the dispatcher,
 // against a real control plane.
 // Run: node --test tests/jobs.test.mjs   (Node 22.13 or newer)
 import { test } from "node:test";

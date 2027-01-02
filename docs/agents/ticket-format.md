@@ -1,6 +1,6 @@
 # Ticket format
 
-Tickets live in `.scratch/<feature>/issues/NN-<slug>.md`, numbered in build order. Written by the ticket writer (or by hand), approved by a human with `/factory-approve <feature> tickets`. `coverage.sh` (G2) checks them.
+Tickets live in `.scratch/<feature>/issues/NN-<slug>.md`, numbered in build order. Written by the ticket writer (or by hand), approved by a human with `/blit-approve <feature> tickets`. `coverage.sh` (G2) checks them.
 
 ```markdown
 # NN <title in the GLOSSARY's words>

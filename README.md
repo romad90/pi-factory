@@ -1,6 +1,6 @@
-# pi-factory
+# Blit
 
-**An agnostic, agentic software factory for [Pi](https://github.com/badlogic/pi-mono).** It builds and maintains whatever you work on (a bot, an API, a front end, a batch job, in any language) with one disciplined loop. What it knows about *your* kind of software and *your* company's taste comes from files you own: `AGENTS.md`, the quality bar, and optional practice packs.
+**An AI-native software factory for [Pi](https://github.com/badlogic/pi-mono): a machine for software development, from issue to reviewed pull request.** It builds and maintains whatever you work on (a bot, an API, a front end, a batch job, in any language) with one disciplined loop. What it knows about *your* kind of software and *your* company's taste comes from files you own: `AGENTS.md`, the quality bar, and optional practice packs.
 
 ## Why it exists
 
@@ -43,7 +43,7 @@ A useful way to read this repository: each level exists because the one below it
 | 4. Feedback | a retry learns from the last one | the verdict and the journal reach the next round, an integration that fails twice the same way stops | a review that fails twice on the same assertions goes on, by choice: 3 cases on the gym, all passed later (D250) |
 | 5. Shape | work runs in parallel where it can | tickets with `Covers` and `Blocked by`, up to four workers at once | a blocker without a reason is noted, not refused (D249) |
 | 6. Gates | mistakes stay small | integrated tickets are not rebuilt, criticality decides what is asked (D245), a person merges | |
-| 7. Learning | the same failure does not come back | the run archive, `factory learn`, a nightly loop that proposes one fix | no benchmark result yet proves a gain: see the next section |
+| 7. Learning | the same failure does not come back | the run archive, `blit learn`, a nightly loop that proposes one fix | no benchmark result yet proves a gain: see the next section |
 
 To find your next step in a project, take the first row whose failure you still see. Not the one after it.
 
@@ -64,15 +64,15 @@ The instruments. Everything below runs on your machine; transcripts and retros s
 
 | Instrument | What it answers | Where |
 |---|---|---|
-| Run archive | What did each agent read, run and answer? | `factory archive` (D97) |
-| `factory tokens` | Where do the tokens go, request by request? | P20 |
-| `factory frictions` | Where did agents fight their setup: failed, repeated, refused calls? | P23 |
+| Run archive | What did each agent read, run and answer? | `blit archive` (D97) |
+| `blit tokens` | Where do the tokens go, request by request? | P20 |
+| `blit frictions` | Where did agents fight their setup: failed, repeated, refused calls? | P23 |
 | `measure.sh` | What is this project (API, bot, batch, library), how strong are its tests, where is change risky? | D105, D106 |
 | `verify.sh` | Does the mission meet its done condition, by command? | D106 |
 | `metrics.sh` | Rounds, first-pass rate, decisions, cost per mission | D85 |
 | Benchmark | Is this model, brief or factory version better on our own past tickets? Paired, with a confidence interval; every mission adds its cases | `bench.sh` (D98, D146) |
 | Retro | What went wrong, with evidence; after the merge, what the team found that the gates missed | `retro.sh pack`, `save`, `close` |
-| `factory learn` | Which findings recur across missions and projects? Scrubbed to share | P15 groundwork |
+| `blit learn` | Which findings recur across missions and projects? Scrubbed to share | P15 groundwork |
 
 The rule for every improvement: count before judging, compare on the same cases, and trust a judge only once it has been checked against labelled cases.
 
@@ -134,25 +134,25 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    J[Human: /factory-job, one line] --> M[measure.sh: the code's numbers, no model]
+    J[Human: /blit-job, one line] --> M[measure.sh: the code's numbers, no model]
     M --> AR[architect: lenses, options, choice, missions]
     AR --> SC[check by script, then critic of another family]
     SC -- blocking --> AR
-    SC --> AS{Human, once: /factory-approve job strategy}
+    SC --> AS{Human, once: /blit-approve job strategy}
     AS --> IN
     A[Or by hand: /grill-with-docs, /to-spec] --> IN[install.sh, when the spec lists npm dependencies: installed and committed, no model]
     IN --> B[contract wave: author, then critic, up to 2 rounds]
-    B --> G1{G1: /factory-approve, or itself when nothing blocks or the critic's rounds are used}
+    B --> G1{G1: /blit-approve, or itself when nothing blocks or the critic's rounds are used}
     G1 -- amend --> B
     G1 --> DS[designer: program design for feature and refactor]
-    DS --> G1b{G1b: /factory-approve design}
+    DS --> G1b{G1b: /blit-approve design}
     G1b --> T[ticket writer drafts tickets]
-    T --> TA{Human: /factory-approve tickets, or itself when Covers equal the contract IDs}
+    T --> TA{Human: /blit-approve tickets, or itself when Covers equal the contract IDs}
     TA --> G2{G2: coverage, tests configured}
     G2 --> W[build wave: up to 4 workers in parallel worktrees]
     W -- patch --> I[integrate.sh: patch guard, lint, tests, extra]
     W -- no patch --> R[recorded failed round]
-    W -- DECISION NEEDED --> D[Human: /factory-decide, asked when nothing else can run]
+    W -- DECISION NEEDED --> D[Human: /blit-decide, asked when nothing else can run]
     D --> W
     I -- red --> R
     R -- round 2+ --> W
@@ -173,7 +173,7 @@ flowchart TD
     PR --> RT[retro: pack, save; after the merge, close]
 ```
 
-You type `/factory <mission>` once. The lead loops on `scripts/factory/next.sh`, which prints a `STEP:` code. Machine steps run on their own, and human steps stop the loop and notify you. A ticket that fails three rounds escalates to you; the cause is usually a wrong contract or a ticket that is too big.
+You type `/blit <mission>` once. The lead loops on `scripts/factory/next.sh`, which prints a `STEP:` code. Machine steps run on their own, and human steps stop the loop and notify you. A ticket that fails three rounds escalates to you; the cause is usually a wrong contract or a ticket that is too big.
 
 **Hands off until the draft PR (D140–D142).** The contract author applies the critic's blocking findings itself, for up to 2 critic rounds. With auto-approval on (`FACTORY_AUTO_APPROVE=on` in `.factory/commands.env`, or `flag` and the spec line `**Auto-approve:** yes`), G1 approves itself when the critic's last round has nothing blocking or its rounds are used, the design when it names exactly the contract IDs, ticket approval approves itself when the tickets' Covers equal the contract IDs, and `mr.sh` opens a draft PR. Each of these is a `decisions.tsv` row by `factory (auto)`. How much still waits for you depends on the mission's criticality, which a script works out from the spec (D245): a critical one stops at the contract and the design. A ticket's question waits while other tickets can still run; you are asked only when nothing else can. The merge stays yours.
 
@@ -209,20 +209,20 @@ The factory is installed **once per machine**, as a Pi package; a project keeps 
 git clone <this repo or your mirror> ~/pi-factory
 pi install npm:pi-subagents@0.90.0
 pi install ~/pi-factory
-alias factory="$HOME/pi-factory/scripts/factory/factory.sh"   # in your shell profile
+alias blit="$HOME/pi-factory/scripts/factory/factory.sh"   # in your shell profile
 scripts/factory/install-pi-config.sh          # worktree hook that hides instrument/, concurrency
 
 # 2. Your models, once per machine (never in a repository)
 #    ~/.pi-factory/models.json: a model and thinking level per agent, an allow list, the families
 #    an agent a new version brings gets a pinned model close to its role, written back here (D108)
-factory models apply --user
+blit models apply --user
 
 # 3. In each project (a monorepo project: its folder), on its own branch
-factory onboard                               # writes the project's own files, links the rest
-factory setup                                 # finds and rehearses its test and lint commands
-factory models-lint                           # MODELS: PASS (judges and workers in different families)
-factory models-probe --stamp                  # every agent answers on its model, tool calls work
-factory doctor
+blit onboard                               # writes the project's own files, links the rest
+blit setup                                 # finds and rehearses its test and lint commands
+blit models-lint                           # MODELS: PASS (judges and workers in different families)
+blit models-probe --stamp                  # every agent answers on its model, tool calls work
+blit doctor
 #    then commit, open an MR, and in GitLab: Settings → Merge requests → "Pipelines must succeed"
 ```
 
@@ -232,22 +232,22 @@ In Pi, from the project: trust it once (that loads the command guard), then `/su
 
 | You want to | Type |
 |---|---|
-| Start, on any machine or project | `factory start`: the version, the models, the key and the project, in one command (D254) |
-| Give the factory a job in one line | `/factory-job <name> "<what you want>"`, then `/factory-approve <name> strategy` once; each mission gets its own stacked branch and MR |
-| Start or continue a mission (or a job) | `/factory <mission>` |
-| Approve the contract (G1) | `/factory-approve <mission>` |
-| Approve the proposed tickets | `/factory-approve <mission> tickets` |
-| Change the contract | `/factory-amend <mission> "<change>"` |
-| Answer the question a worker raised | `/factory-decide <mission> <answer> "<why>"` |
-| Take a piece that is too big to review, as it is | `/factory-accept-size <mission> <ticket> "<why>"` |
-| Ship assertions you can't prove yet | `/factory-accept-unverified <mission> <ids\|ALL> "<why>"` |
-| Stop for now | `/factory-pause <mission>` → later `/factory <mission>` |
-| Make a small fix without a mission | `/factory-fix <slug> start "<what>"`, commit, `/factory-fix <slug> check` |
-| See where a mission is | `factory next <mission>`, or the read-only cockpit: `factory cockpit` |
-| Open the merge request | `factory mr <mission>` (title and description from `pr.md`) |
+| Start, on any machine or project | `blit start`: the version, the models, the key and the project, in one command (D254) |
+| Give the factory a job in one line | `/blit-job <name> "<what you want>"`, then `/blit-approve <name> strategy` once; each mission gets its own stacked branch and MR |
+| Start or continue a mission (or a job) | `/blit <mission>` |
+| Approve the contract (G1) | `/blit-approve <mission>` |
+| Approve the proposed tickets | `/blit-approve <mission> tickets` |
+| Change the contract | `/blit-amend <mission> "<change>"` |
+| Answer the question a worker raised | `/blit-decide <mission> <answer> "<why>"` |
+| Take a piece that is too big to review, as it is | `/blit-accept-size <mission> <ticket> "<why>"` |
+| Ship assertions you can't prove yet | `/blit-accept-unverified <mission> <ids\|ALL> "<why>"` |
+| Stop for now | `/blit-pause <mission>` → later `/blit <mission>` |
+| Make a small fix without a mission | `/blit-fix <slug> start "<what>"`, commit, `/blit-fix <slug> check` |
+| See where a mission is | `blit next <mission>`, or the read-only cockpit: `blit cockpit` |
+| Open the merge request | `blit mr <mission>` (title and description from `pr.md`) |
 | Write the retro, privately | `/skill:mission-retro`, then after the merge `scripts/factory/retro.sh close <mission>` |
 | Keep a correction as a project rule | after `retro.sh close`, edit and tick the drafts in `.scratch/<mission>/proposed-rules.md`, then `scripts/factory/retro.sh rules-accept <mission>` |
-| See where tokens and friction went | `factory tokens <mission>`, `factory frictions <mission>` |
+| See where tokens and friction went | `blit tokens <mission>`, `blit frictions <mission>` |
 
 What stays manual, what is automatic and why, the full list of commands, troubleshooting and model notes: [the cheat sheet](CHEATSHEET.md).
 
@@ -292,7 +292,7 @@ npm install -g @anthropic-ai/sandbox-runtime@0.0.84
 
 Linux also needs `bubblewrap`, `socat` and `ripgrep` from its packages, and the right to make user namespaces. Ubuntu 24.04 and later refuse it until an administrator allows it. So does a container: with Docker, `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` is enough, without `--privileged` or root (D255).
 
-Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. Run missions with `factory run <mission>` from a terminal: `/factory` refuses while the sandbox is on, because its agents would run outside (D263). `tests/sandbox.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
+Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. Run missions with `blit run <mission>` from a terminal: `/blit` refuses while the sandbox is on, because its agents would run outside (D263). `tests/sandbox.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
 
 **Still open:** the light lane's reviewer runs outside the sandbox. Agents can read the model key and, on macOS, reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
 
@@ -328,7 +328,7 @@ Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it c
 ```
 .pi/agents/factory/        14 factory agents (model + thinking in frontmatter; your models override them per machine)
 .pi/extensions/            factory-guard.ts: the command guard
-.pi/prompts/               /factory, /factory-job, /factory-approve|decide|amend|accept-unverified|accept-size|pause|fix|light
+.pi/prompts/               /blit, /blit-job, /blit-approve|decide|amend|accept-unverified|accept-size|pause|fix|light
 .pi/skills/                mattpocock/skills v1.3.1 (pinned) + contract, contract-critic, verify-behavior, ticket-writer, code-steward, mission-retro, deep-prompt, repository-retrospective
 .pi/settings.json          builtins off, model scope, retry for shared quotas
 .factory/                  briefs, skills pin, model families, commands.env, behavior-paths, VERSION
@@ -348,7 +348,7 @@ tests/                     an end-to-end mission without models (about 330 check
 | v1.1 | Code health (G5: ratchet + code steward), command and patch guards, ticket writer, practice packs |
 | v1.2–v1.3 | Monorepo projects, child-pipeline CI, a models profile per machine |
 | **v1.4** (release candidates) | Installed once per machine, program design, context repos and investigation, the run archive and the benchmark, setup by rehearsal, merge requests in one command, token measurement, private retros and `learn`, paired benchmark, verdict and git-state fixes, friction and post-merge review |
-| next | [P23](docs/proposals/P23-gates-that-cannot-be-fooled.md): the human's checks as commands (`factory prepare`, `factory verify`), canary releases, assertions checked by scripts, gate recall on seeded faults |
+| next | [P23](docs/proposals/P23-gates-that-cannot-be-fooled.md): the human's checks as commands (`blit prepare`, `blit verify`), canary releases, assertions checked by scripts, gate recall on seeded faults |
 
 Earlier items and their status: [docs/ROADMAP.md](docs/ROADMAP.md). Larger changes, each with its evidence: [docs/proposals](docs/proposals/README.md).
 

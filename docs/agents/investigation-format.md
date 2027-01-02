@@ -49,7 +49,7 @@ An answer to a question is `.scratch/<mission>/context/answers/Q<n>.md`: the que
 ```
 
 - Questions are asked in waves: each `investigate` round answers the open ones with fresh explorers, then the investigator updates this file. `FACTORY_INVESTIGATE_ROUNDS` (default 3) bounds the rounds.
-- A human approves the conclusion: `/factory-approve <mission> conclusion` adds `**Conclusion approved:** <date>` under `## Conclusion`.
+- A human approves the conclusion: `/blit-approve <mission> conclusion` adds `**Conclusion approved:** <date>` under `## Conclusion`.
 - Fix here (bugfix): the reproduction ticket comes first; once it is integrated, its `**Test:**` file is frozen (D93): later tickets fix the code, never that test.
 - Fix elsewhere: `finding-for-<repo>.md` goes to that repo's team; the mission changes nothing here.
 - Exploration: the approved investigation is the deliverable.
@@ -72,4 +72,4 @@ The conclusion has a class in place of `**Fix belongs:**`, and writes no ticket:
 - `wish`: the code does its job as it stands, and the issue asks for more (a feature, a doc, a clearer error). `not-a-bug` is a usage question the docs already answer.
 - `unclear` (D223): the issue lacks what the triage needs to check it. Or its readings lead to different classes, and its words do not pick one. `**Cause:**` names each thing missing. The intake then asks the author in fixed words.
 - When two classes fit (D220): `elsewhere` before `reproduced`, `needs-environment` before `not-reproduced`, `wish` before `not-a-bug`. Any other class comes before `unclear` when it fits the reporter's own reading. An issue with several readings gets each one tested and named in `**Cause:**`.
-- A human approves the class (`/factory-approve <mission> conclusion`). The mission ends there: a fix starts as a new mission, from a spec a person writes.
+- A human approves the class (`/blit-approve <mission> conclusion`). The mission ends there: a fix starts as a new mission, from a spec a person writes.

@@ -29,7 +29,7 @@ Effort: S < half a day · M ≈ 1–2 days · L > 2 days.
 | F2 | Staleness scoped to behavior paths | M | ✅ 1.0.0 |
 | F3 | One-word human gates | N | ✅ 1.0.0 |
 | F4 | Automatic checkpoints | N | ✅ 1.0.0 |
-| F5 | Pre-flight before every `/factory` | M, N | ✅ 1.0.0 |
+| F5 | Pre-flight before every `/blit` | M, N | ✅ 1.0.0 |
 | F6 | Notify on human steps | N | ✅ 1.0.0 (herdr "blocked" state still open) |
 | F7 | Pause / pickup, auto-pause on context | P | ✅ 1.0.0 |
 | F9 | Lead watchdog | M | ✅ 1.0.0 (playbook rule) |

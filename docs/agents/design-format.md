@@ -1,10 +1,10 @@
 # Program design format
 
-Lives at `.scratch/<feature>/design.md`. Written by the designer after the contract is approved (G1) and before any ticket; approved by a human with `/factory-approve <feature> design` (G1b). With auto-approval on, a design that names exactly the contract's assertion IDs approves itself (D243). Feature and refactor missions get one; others only when the spec says `**Design:** yes` (`**Design:** no` skips it).
+Lives at `.scratch/<feature>/design.md`. Written by the designer after the contract is approved (G1) and before any ticket; approved by a human with `/blit-approve <feature> design` (G1b). With auto-approval on, a design that names exactly the contract's assertion IDs approves itself (D243). Feature and refactor missions get one; others only when the spec says `**Design:** yes` (`**Design:** no` skips it).
 
 The design is the shape of the code, not the code: every decision here is one the reviewer would otherwise make in code review, the most expensive moment to change your mind (D94). Keep it short enough to read in ten minutes.
 
-The approval line is not in the skeleton: `/factory-approve <feature> design` writes `**Design approved:** <date> — by <name>` under the title. The designer leaves no line or placeholder for it; the guard refuses one (D163).
+The approval line is not in the skeleton: `/blit-approve <feature> design` writes `**Design approved:** <date> — by <name>` under the title. The designer leaves no line or placeholder for it; the guard refuses one (D163).
 
 ```markdown
 # Design: <mission>

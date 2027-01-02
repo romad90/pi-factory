@@ -14,7 +14,7 @@ mkdirSync(join(proj, ".git")); mkdirSync(join(proj, ".scratch", "m"), { recursiv
 const write = (path, content) => check({ tool: "write", input: { path, content }, cwd: proj });
 
 // The recorded call (a designer, 2026-11-29): it copied the skeleton's approval line as a placeholder.
-const recorded = "# Design: m\n**Design approved:** <!-- written by /factory-approve, never by the designer -->\n\nThe change is one function in an existing module.\n";
+const recorded = "# Design: m\n**Design approved:** <!-- written by /blit-approve, never by the designer -->\n\nThe change is one function in an existing module.\n";
 
 test("the recorded placeholder line stays refused (the guard is right)", () => {
   assert.equal(write(".scratch/m/design.md", recorded)?.rule, "approval");

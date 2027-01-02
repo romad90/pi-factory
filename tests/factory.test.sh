@@ -147,7 +147,7 @@ const ls = (d, re) => fs.readdirSync(d).filter(f => re.test(f)).map(f => path.jo
 const read = fs => fs.map(f => require("fs").readFileSync(f, "utf8")).join("\n");
 const cheat = fs.readFileSync("CHEATSHEET.md", "utf8"), steps = cheat.split("## 7. STEP codes")[1].split("\n## ")[0], next = fs.readFileSync("scripts/factory/next.sh", "utf8");
 for (const c of new Set([...next.matchAll(/\bstep ([a-z0-9-]+) "/g)].map(m => m[1]))) if (!new RegExp("^\\| [^|]*`" + c + "`", "m").test(steps)) bad.push("STEP " + c + " has no row in CHEATSHEET §7");
-for (const p of ls(".pi/prompts", /\.md$/)) { const n = "/" + path.basename(p, ".md"); if (!new RegExp(n.replace(/[-/]/g, "\\$&") + "(?![-\\w])").test(cheat)) bad.push(n + " is not in CHEATSHEET"); }
+for (const p of ls(".pi/prompts", /^blit.*\.md$/)) { const n = "/" + path.basename(p, ".md"); if (!new RegExp(n.replace(/[-/]/g, "\\$&") + "(?![-\\w])").test(cheat)) bad.push(n + " is not in CHEATSHEET"); }
 const code = read([...ls("scripts/factory", /\.(sh|mjs)$/), ...ls(".pi/extensions", /\.ts$/)]);
 const docs = read(["README.md", "CHEATSHEET.md", ...ls("docs", /\.md$/), ...ls("docs/agents", /\.md$/)]);
 const listed = new Set(fs.readFileSync("tests/docs-undocumented.txt", "utf8").split("\n").filter(l => l && !l.startsWith("#")));
@@ -155,6 +155,10 @@ const vars = new Set(code.match(/\bFACTORY_[A-Z0-9_]*[A-Z0-9]\b/g));
 for (const v of vars) { const documented = new RegExp("\\b" + v + "\\b").test(docs); if (!documented && !listed.has(v)) bad.push(v + " is read by the code but named in no doc"); if (documented && listed.has(v)) bad.push(v + " is documented now: remove it from tests/docs-undocumented.txt"); }
 for (const v of listed) if (!vars.has(v)) bad.push(v + " is gone from the code: remove it from tests/docs-undocumented.txt");
 console.log(bad.join("\n"))')"
+# D265: every /blit command is a file, and its old /factory name is a link to it: one text, never two.
+old="$(cd "$root/.pi/prompts" && for f in blit*.md; do [ ! -L "$f" ] && [ "$(readlink "factory${f#blit}")" = "$f" ] || echo "$f"; done; for f in factory*.md; do [ -f "$f" ] && [ -L "$f" ] || echo "$f"; done)"
+[ -z "$old" ] && [ "$(ls "$root"/.pi/prompts/blit*.md | wc -l)" -ge 13 ] && t "every /blit command keeps its old /factory name, as a link to the same file (D265)" || fail "old command names" "$old"
+[ "$(node -p 'const b=require(process.argv[1]).bin;b.blit===b.factory&&b.blit' "$root/package.json")" = scripts/factory/factory.sh ] && t "blit and factory are one program (D265)" || fail "bin"
 [ -z "$drift" ] && t "docs keep up with the code: STEP codes, prompts, FACTORY_* settings" || fail "docs drift" "$drift"
 rc=0; out="$(cd "$root" && node scripts/factory/models-lint.mjs 2>&1)" || rc=$?
 [ "$rc" = 2 ] && grep -q "the factory's own folder, not a project" <<<"$out" \
@@ -341,10 +345,10 @@ depq='Someone has to run npm install to upgrade tap and write package-lock.json:
 r="$(bash scripts/factory/resolve.sh maint 01-doc "$depq" || true)"; r2="$(bash scripts/factory/resolve.sh depsm 01-up "$depq" || true)"
 [ "${r%%$'\t'*}" = dependencies ] && [ -z "$r2" ] && t "resolver: installing goes to the person when the mission's scope names a manifest, else the rule says no (D124)" || fail "resolver deps" "$r / $r2"
 depbase="$(git rev-parse HEAD)"
-# get-port-7: "/factory-deps get-port-7" was refused twice with a bare usage line.
+# get-port-7: "/blit-deps get-port-7" was refused twice with a bare usage line.
 if bash scripts/factory/human.sh deps depsm >"$work/deps.log" 2>&1; then fail "human.sh deps must refuse without what changed"; fi
-grep -q 'what you changed is required: .* e.g. human.sh deps depsm ' "$work/deps.log" && grep -qF '/factory-deps <mission> [<sha>] <what changed>' .pi/prompts/factory-deps.md \
-  && t "/factory-deps states its form, and human.sh deps says what changed is required, with an example (get-port-7)" || fail "deps form" "$(cat "$work/deps.log")"
+grep -q 'what you changed is required: .* e.g. human.sh deps depsm ' "$work/deps.log" && grep -qF '/blit-deps <mission> [<sha>] <what changed>' .pi/prompts/blit-deps.md \
+  && t "/blit-deps states its form, and human.sh deps says what changed is required, with an example (get-port-7)" || fail "deps form" "$(cat "$work/deps.log")"
 if bash scripts/factory/human.sh deps depsm "nothing changed" >"$work/deps.log" 2>&1; then fail "human.sh deps must refuse a commit with no manifest" "$(cat "$work/deps.log")"; fi
 mkdir -p vendor-demo; printf '{"devDependencies":{"tap":"^21.8.1"}}\n' > vendor-demo/package.json; printf '{"lockfileVersion":3}\n' > vendor-demo/package-lock.json
 git add vendor-demo; git commit -qm "chore(deps): tap 21 by hand"; depc="$(git rev-parse --short HEAD)"
@@ -460,7 +464,7 @@ expect_step approve "the critic's summary line '**Findings:** 0 [blocking]' is n
 printf '**Critique result:** FINDINGS\n\n- [blocking] VAL-HELLO-001: a hole.\n  Passes wrongly: a bot that never greets.\n' > $m/contract-critique.md
 out="$(bash scripts/factory/next.sh demo 2>&1)"
 [ "$(head -1 <<<"$out")" = "STEP: contract" ] && grep -q 'Critic round 1 of 2 left \[blocking\] findings: the author applies them in round 2, no person needed' <<<"$out" \
-  && t "critic round 1's [blocking] findings go back to the author without /factory-amend (D140)" || fail "auto round" "$out"
+  && t "critic round 1's [blocking] findings go back to the author without /blit-amend (D140)" || fail "auto round" "$out"
 cb="$(bash scripts/factory/brief.sh contract-critic demo)"; ab="$(bash scripts/factory/brief.sh contract-author demo)"
 grep -q 'This is critic round 2 of 2\.' <<<"$cb" && grep -q 'From round 2 on, a wrong change that nobody wrote or saw is only imagined' <<<"$cb" \
   && grep -q 'Apply every \[blocking\] finding of the critique yourself' <<<"$ab" \
@@ -487,13 +491,13 @@ rm -rf $m/amendments $m/workflows; echo "No findings. Critique result: approve" 
 cp $m/spec.md "$work/spec.bak"; printf '\n**Contract approved:** %s\n' "$(date +%F)" >> $m/spec.md
 out="$(bash scripts/factory/next.sh demo 2>&1)"
 gate_out="$(bash scripts/factory/gate.sh mission demo 2>&1 || true)"
-[ "$(head -1 <<<"$out")" = "STEP: approve" ] && grep -q 'no /factory-approve record in decisions.tsv' <<<"$out" \
-  && grep -q 'G1: the approval line has no /factory-approve record' <<<"$gate_out" \
+[ "$(head -1 <<<"$out")" = "STEP: approve" ] && grep -q 'no /blit-approve record in decisions.tsv' <<<"$out" \
+  && grep -q 'G1: the approval line has no /blit-approve record' <<<"$gate_out" \
   && ! bash scripts/factory/workflow.sh design demo >/dev/null 2>&1 \
   && t "a hand-written approval line counts nowhere: next.sh, gate.sh and workflow.sh agree (D101)" || fail "self-approval" "$out$gate_out"
 cp "$work/spec.bak" $m/spec.md
 bash scripts/factory/human.sh approve demo >/dev/null
-grep -qE '^\*\*Contract approved:\*\* [0-9]{4}-' $m/spec.md && t "/factory-approve writes the approval line" || fail "approve line"
+grep -qE '^\*\*Contract approved:\*\* [0-9]{4}-' $m/spec.md && t "/blit-approve writes the approval line" || fail "approve line"
 out="$(bash scripts/factory/human.sh approve demo 2>&1)"
 grep -q 'already approved' <<<"$out" && [ "$(grep -c $'\tapprove\t' $m/decisions.tsv)" = 1 ] \
   && t "G1 approved twice is one decision, not two" || fail "G1 twice" "$out $(cat $m/decisions.tsv)"
@@ -543,12 +547,12 @@ grep -q '^STEP: approve-design' <<<"$out" && grep -q 'and jdoe, who will review 
   && t "an unapproved design waits for the human and the MR's reviewer (G1b)" || fail "approve-design" "$out"
 cp $m/design.md "$work/design.bak"; printf '**Design approved:** %s\n' "$(date +%F)" | cat - "$work/design.bak" > $m/design.md
 out="$(bash scripts/factory/next.sh demo)"
-grep -q '^STEP: approve-design' <<<"$out" && grep -q 'no /factory-approve record' <<<"$out" \
-  && t "a hand-written design approval waits for /factory-approve (D101)" || fail "design self-approval" "$out"
+grep -q '^STEP: approve-design' <<<"$out" && grep -q 'no /blit-approve record' <<<"$out" \
+  && t "a hand-written design approval waits for /blit-approve (D101)" || fail "design self-approval" "$out"
 cp "$work/design.bak" $m/design.md
 FACTORY_APPROVER="Test Human" bash scripts/factory/human.sh approve demo design >/dev/null
 sed -n 2p $m/design.md | grep -qE '^\*\*Design approved:\*\* [0-9-]+ — by Test Human' && grep -q $'\tapprove-design\t' $m/decisions.tsv \
-  && [ -z "$(git status --porcelain -- .scratch)" ] && t "/factory-approve <f> design writes the line under the title, logs it, checkpoints" || fail "approve design" "$(head -3 $m/design.md)"
+  && [ -z "$(git status --porcelain -- .scratch)" ] && t "/blit-approve <f> design writes the line under the title, logs it, checkpoints" || fail "approve design" "$(head -3 $m/design.md)"
 expect_step tickets "approved, no tickets"
 # D241: in the batch of 2026-12-15 master had moved, five of six specs named the
 # older commit, and only the reviewer was told where the mission really started.
@@ -602,7 +606,7 @@ grep -q "':(exclude).scratch' ':(exclude).factory'" <<<"$rb" \
   && t "the mission's diff for cross-cutting assertions leaves out the factory's own files" || fail "factory files in mission diff" "$(grep -n 'exclude' <<<"$rb")"
 expect_step approve-tickets "proposed tickets wait for a human"
 bash scripts/factory/human.sh approve demo tickets >/dev/null
-grep -q $'\tapprove-tickets\t' $m/decisions.tsv && t "/factory-approve <f> tickets logs the approval" || fail "approve tickets"
+grep -q $'\tapprove-tickets\t' $m/decisions.tsv && t "/blit-approve <f> tickets logs the approval" || fail "approve tickets"
 expect_step setup "no FACTORY_TEST_CMD"
 printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="test -f src/tools/a.js"\n' > .factory/commands.env
 git add -A; git commit -q -m "chore: commands"
@@ -955,10 +959,10 @@ out="$(bash scripts/factory/collect.sh demo)"
 grep -q 'judged too little again' <<<"$out" && [ -f $m/state/01-hello.stuck ] && grep -q 'factory guard blocked' $m/state/01-hello.stuck \
   && [ "$(bash scripts/factory/next.sh demo 2>&1 | head -1)" = "STEP: escalate" ] && [ ! -f $m/verdicts/01-hello-code.r3.md ] \
   && t "a second review in a row that judged too little (1 pass, 2 unverified) escalates, with the reviewer's reasons (D117)" || fail "review not run twice" "$out $(cat $m/state/01-hello.stuck 2>&1)"
-# server-split: nothing was wrong with the contract, and the stop said "/factory-amend". The next reviewer was not told what stopped the last one.
+# server-split: nothing was wrong with the contract, and the stop said "/blit-amend". The next reviewer was not told what stopped the last one.
 printf 'two reviews in a row judged too little (no assertion failed, most unverified); the reviewer said:\n- [process] listen EPERM on a socket\n' > $m/state/01-hello.stuck
 nx="$(bash scripts/factory/next.sh demo 2>&1)"
-grep -q 'The reviewer: \[process\] listen EPERM on a socket' <<<"$nx" && grep -q '/factory-rereview demo 01-hello' <<<"$nx" && ! grep -q 'factory-amend' <<<"$nx" \
+grep -q 'The reviewer: \[process\] listen EPERM on a socket' <<<"$nx" && grep -q '/blit-rereview demo 01-hello' <<<"$nx" && ! grep -qE '(blit|factory)-amend' <<<"$nx" \
   && t "a review the setup stopped escalates with the reviewer's reason, and does not send the person to the contract (server-split)" || fail "process escalation" "$nx"
 bash scripts/factory/reset-ticket.sh demo 01-hello --review "sockets go in the temp folder" >/dev/null 2>&1
 rb="$(bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")"
@@ -1187,8 +1191,8 @@ grep -q 'irreversib\|production' <<<"$(cat $m/state/open-question.md)" && t "a p
 bash scripts/factory/human.sh decide demo --stdin >/dev/null <<'A'
 B, keep data: `rm` is irreversible, "$HOME" stays text
 A
-grep -q $'02-count\tdecide\tDelete old counts' $m/decisions.tsv && t "/factory-decide logs question and answer" || fail "decide log" "$(cat $m/decisions.tsv)"
-grep -qF 'B, keep data: `rm` is irreversible, "$HOME" stays text' $m/decisions.tsv && t "/factory-decide keeps backticks, quotes and \$ as text (--stdin)" || fail "decide quoting" "$(cat $m/decisions.tsv)"
+grep -q $'02-count\tdecide\tDelete old counts' $m/decisions.tsv && t "/blit-decide logs question and answer" || fail "decide log" "$(cat $m/decisions.tsv)"
+grep -qF 'B, keep data: `rm` is irreversible, "$HOME" stays text' $m/decisions.tsv && t "/blit-decide keeps backticks, quotes and \$ as text (--stdin)" || fail "decide quoting" "$(cat $m/decisions.tsv)"
 [ -z "$(git status --porcelain -- $m)" ] && t "a decision is committed with the mission state" || fail "decision not committed" "$(git status --short)"
 expect_step build "answered, ticket 02 builds"
 
@@ -1948,9 +1952,9 @@ mk="$(cat .scratch/maint/state/02-tests.integrated)"
 printf '# Verdict: 02-tests\n**Result:** FAIL\n**Commit:** %s\n\n## Assertions\n- VAL-M-001: FAIL — outside the file scope\n' "$mk" > .scratch/maint/verdicts/02-tests-code.md
 cp .scratch/maint/verdicts/02-tests-code.md .scratch/maint/verdicts/02-tests-code.r1.md; git add .scratch/maint; git commit -qm "test: a scope FAIL on an integrated ticket"
 printf '**Ticket:** 02-tests\n\nNothing to change: hand over as is?\n' > .scratch/maint/state/open-question.md
-grep -q '/factory-rereview maint 02-tests' <<<"$(bash scripts/factory/next.sh maint 2>&1)" \
+grep -q '/blit-rereview maint 02-tests' <<<"$(bash scripts/factory/next.sh maint 2>&1)" \
   && t "a question about an integrated ticket names the way to review it again instead of rebuilding it" || fail "rereview hint" "$(bash scripts/factory/next.sh maint 2>&1 | tail -3)"
-# The /factory-rereview template, as the lead runs it: /bin/bash is 3.2 on
+# The /blit-rereview template, as the lead runs it: /bin/bash is 3.2 on
 # macOS, where an apostrophe inside "$(cat <<'END' ... END)" fails to parse.
 /bin/bash -s >"$work/rr.log" 2>&1 <<'LEAD' && rr=0 || rr=1
 bash scripts/factory/reset-ticket.sh maint 02-tests --review --stdin <<'FACTORY_TEXT_END'
@@ -2032,7 +2036,7 @@ mkdir -p "$work/held"; for f in .scratch/maint/issues/0[123]-*.md; do cp "$f" "$
 git rm -q .scratch/maint/issues/0[123]-*.md; echo "No findings. Critique result: approve" > .scratch/maint/contract-critique.md
 git add .scratch/maint; git commit -qm "test: only the person's ticket left"; bash scripts/factory/human.sh approve maint >/dev/null
 nh="$(bash scripts/factory/next.sh maint 2>&1)"
-[ "$(head -1 <<<"$nh")" = "STEP: hand" ] && grep -q '/factory-deliver maint 04-ci' <<<"$nh" && grep -qE '04-ci +by hand' <<<"$nh" \
+[ "$(head -1 <<<"$nh")" = "STEP: hand" ] && grep -q '/blit-deliver maint 04-ci' <<<"$nh" && grep -qE '04-ci +by hand' <<<"$nh" \
   && t "next.sh: a ticket for the person → STEP: hand, with the command that records it" || fail "STEP hand" "$nh"
 echo 'readme' >> README.md; git commit -qam "docs: not the ticket"
 if bash scripts/factory/human.sh deliver maint 04-ci "matrix" >"$work/dl.log" 2>&1; then fail "deliver must refuse a commit that doesn't touch the ticket's files" "$(cat "$work/dl.log")"; fi
@@ -2103,14 +2107,14 @@ bash scripts/factory/doctor.sh --quick >"$work/pre.log" 2>&1 && grep -q '! gw/ve
   && ! grep -q 'vendor-b' "$work/pre.log" \
   && t "pre-flight names a model whose archived runs never read from cache, and still passes (B13)" || fail "cache warning" "$(cat "$work/pre.log")"
 rm -rf "$ca"
-# B8: the CHEATSHEET named /factory-deps and pi had no such prompt. Pre-flight
+# B8: the CHEATSHEET named /blit-deps and pi had no such prompt. Pre-flight
 # fails on a prompt the docs name and the prompts folder lacks, naming it. The
 # docs are the package's: this copy's own when it is a copied install.
 pkg="$(bash -c '. scripts/factory/lib.sh; printf %s "$FACTORY_PACKAGE_ROOT"')"
 if [ "$pkg" = "$(pwd -P)" ]; then
-  printf 'Run `/factory-nope <m>`.\n' >> README.md; want='README.md names /factory-nope, and .* has no factory-nope.md'
+  printf 'Run `/blit-nope <m>`.\n' >> README.md; want='README.md names /blit-nope, and .* has no blit-nope.md'
 else
-  mkdir -p .pi/prompts; printf 'x\n' > .pi/prompts/factory.md; want='CHEATSHEET.md names /factory-deps, and .pi/prompts has no factory-deps.md'
+  mkdir -p .pi/prompts; printf 'x\n' > .pi/prompts/blit.md; want='CHEATSHEET.md names /blit-deps, and .pi/prompts has no blit-deps.md'
 fi
 if bash scripts/factory/doctor.sh --quick >"$work/pre.log" 2>&1; then fail "a documented prompt missing must fail pre-flight"; fi
 if [ "$pkg" = "$(pwd -P)" ]; then git checkout -q -- README.md; else rm -rf .pi/prompts; fi
@@ -2207,12 +2211,12 @@ printf '**Ticket:** 02-count\n\nShould the count start at zero?\n' > $m/state/op
 bash scripts/factory/status.sh --all --json > "$work/all.json"
 node -e '
 const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const m = s.missions.find((x) => x.name === "demo");
-process.exit(m && m.step === "decide" && m.needs[0].kind === "decide" && m.needs.some((n) => /start at zero/.test(n.text) || /factory-decide/.test(n.text)) ? 0 : 1);' "$work/all.json" \
+process.exit(m && m.step === "decide" && m.needs[0].kind === "decide" && m.needs.some((n) => /start at zero/.test(n.text) || /blit-decide/.test(n.text)) ? 0 : 1);' "$work/all.json" \
   && t "status.sh --all: every mission, an open question shows as needs-you" || fail "status all" "$(head -c 2000 "$work/all.json")"
 node -e '
 const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const c = s.inbox.find((x) => x.mission === "demo");
 process.exit(s.contract === 1 && s.waitingOn.who === "you" && c && c.question === "Should the count start at zero?"
-  && c.options[0].command.startsWith("/factory-decide demo ") && s.missions.find((x) => x.name === "demo").phase === "needs-you" ? 0 : 1);' "$work/all.json" \
+  && c.options[0].command.startsWith("/blit-decide demo ") && s.missions.find((x) => x.name === "demo").phase === "needs-you" ? 0 : 1);' "$work/all.json" \
   && t "status.sh --all: contract v1, the open question is a Needs-you card with its command, and waitingOn says you (D119)" || fail "status contract" "$(head -c 2000 "$work/all.json")"
 mkdir -p "$work/learn"; printf 'id\twhen_utc\tmission\tevent\tcost\tcause_class\tcause\tsufficient\tevidence\tstatus\nE39\t17:48\tdemo\treviewer refused\t1 round\tfactory_bug\tguard did not expand $PWD\tyes\tguard.log\tfixed #133\n' > "$work/learn/taxonomy.tsv"
 FACTORY_LEARN_DIR="$work/learn" FACTORY_STATUS_METRICS=0 bash scripts/factory/status.sh --all --json > "$work/health.json"
@@ -2293,8 +2297,8 @@ grep -q "title: feat(demo): $(sed -n 's/^# //p' $m/spec.md | head -1)" <<<"$out"
 cp "$work/pr.keep" $m/pr.md
 bash scripts/factory/mr.sh --help | grep -q '^Usage: scripts/factory/mr.sh' && t "mr.sh --help prints its usage" || fail "mr help" "$(bash scripts/factory/mr.sh --help 2>&1)"
 fh="$(bash scripts/factory/factory.sh help)"
-grep -q '^One entry point' <<<"$fh" && grep -q 'alias factory=' <<<"$fh" && grep -q 'learn-export' <<<"$fh" && ! grep -q 'set -euo' <<<"$fh" \
-  && t "factory help prints its whole header, first line to last, and nothing after" || fail "factory help" "$fh"
+grep -q '^One entry point' <<<"$fh" && grep -q 'alias blit=' <<<"$fh" && grep -q 'learn-export' <<<"$fh" && ! grep -q 'set -euo' <<<"$fh" \
+  && t "blit help prints its whole header, first line to last, and nothing after" || fail "blit help" "$fh"
 git init -q --bare "$work/origin.git"; git remote remove origin 2>/dev/null || true; git remote add origin "$work/origin.git"
 mkdir -p "$work/bin"; cat > "$work/bin/glab" <<'GLAB'
 #!/usr/bin/env bash
@@ -2984,7 +2988,7 @@ FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory
 git clone -q "$work/keep-origin.git" "$work/keep-clone" 2>/dev/null
 out="$(cd "$work/keep-clone" && bash "$OLDPWD/scripts/factory/restore.sh" runner "$work/keep-restored" 2>&1)" || fail "restore.sh" "$out"
 [ "$(git -C "$work/keep-restored" rev-parse HEAD)" = "$(git rev-parse HEAD)" ] && [ "$(git -C "$work/keep-restored" branch --show-current)" = mission/runner ] \
-  && [ -f "$work/keep-restored/$(git rev-parse --show-prefix)$r/spec.md" ] && grep -q '^NEXT: cd .* factory run runner' <<<"$out" \
+  && [ -f "$work/keep-restored/$(git rev-parse --show-prefix)$r/spec.md" ] && grep -q '^NEXT: cd .* blit run runner' <<<"$out" \
   && t "restore.sh: a clone with an empty disk gets the mission back on its branch, from the hidden ref (D202)" || fail "restore.sh" "$out"
 out="$(cd "$work/keep-clone" && bash "$OLDPWD/scripts/factory/restore.sh" nosuch "$work/keep-none" 2>&1)" && fail "restore.sh must refuse a mission origin does not have"
 grep -q 'origin has no refs/factory/nosuch' <<<"$out" && t "restore.sh: says so when origin has no such mission" || fail "restore.sh nosuch" "$out"
@@ -3557,7 +3561,7 @@ grep -q 'a reproduction ticket' <<<"$(bash scripts/factory/next.sh inv)" && t "a
 mkdir -p .scratch/inv/issues; printf '# 01-reproduce-dup\n**Test:** `tests/dup.test.js`\n## Covers: enabler\nA replayed sync duplicates.\n' > .scratch/inv/issues/01-reproduce-dup.md
 [ "$(istep)" = "STEP: approve-conclusion" ] && t "the conclusion waits for the human" || fail "approve-conclusion" "$(bash scripts/factory/next.sh inv 2>&1)"
 cp .scratch/inv/investigation.md "$work/inv.bak"; printf '\n**Conclusion approved:** %s\n' "$(date +%F)" >> .scratch/inv/investigation.md
-[ "$(istep)" = "STEP: approve-conclusion" ] && grep -q 'no /factory-approve record' <<<"$(bash scripts/factory/next.sh inv)" \
+[ "$(istep)" = "STEP: approve-conclusion" ] && grep -q 'no /blit-approve record' <<<"$(bash scripts/factory/next.sh inv)" \
   && t "a hand-written conclusion approval approves nothing (D101)" || fail "conclusion self-approval" "$(bash scripts/factory/next.sh inv 2>&1)"
 cp "$work/inv.bak" .scratch/inv/investigation.md
 bash scripts/factory/human.sh approve inv conclusion >/dev/null 2>&1 || fail "approve conclusion" "$(bash scripts/factory/human.sh approve inv conclusion 2>&1)"
@@ -3678,9 +3682,9 @@ rm -rf $capm; git add -A .scratch; git commit -qm "test: capped mission done" >/
 # ponytail: the loop itself is not run here (a poll needs the forge and 60 seconds); only what it refuses.
 bad=0; for v in "" 5 59 abc "60 extra"; do
   # shellcheck disable=SC2086
-  out="$(bash scripts/factory/factory.sh intake --every $v 2>&1)" && bad=1; grep -q 'usage: factory intake --every <seconds>' <<<"$out" || bad=1
+  out="$(bash scripts/factory/factory.sh intake --every $v 2>&1)" && bad=1; grep -q 'usage: blit intake --every <seconds>' <<<"$out" || bad=1
 done
-[ "$bad" = 0 ] && t "factory intake --every refuses no number, a number under 60, and a word after it (D216)" || fail "intake --every" "$out"
+[ "$bad" = 0 ] && t "blit intake --every refuses no number, a number under 60, and a word after it (D216)" || fail "intake --every" "$out"
 
 echo "Sandbox (P42, D252)"
 # srt and uname are stand-ins here, so this runs on Linux too. What the real
@@ -3723,8 +3727,8 @@ grep -q '^agents|.*pi dir/pi bin -p x$' "$SRT_LOG" && grep -q 'sandboxed agents 
   && t "run.sh starts Pi in the sandbox, a path with spaces included (D252)" || fail "sandbox pi" "$(cat "$SRT_LOG")"
 # setup.mjs rehearses a person's own commands before any agent; bench.sh says it isn't covered.
 out="$(boxed bash scripts/factory/doctor.sh --quick demo --lead 2>&1 || true)"; out2="$(boxed bash scripts/factory/doctor.sh --quick demo 2>&1 || true)"
-grep -q '✗ sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. .*factory run demo' <<<"$out" && grep -q '✓ sandbox: with factory run, agents' <<<"$out2" \
-  && grep -q 'doctor.sh --quick \$1 --lead' "$root/.pi/prompts/factory.md" && t "pre-flight: with the sandbox on, /factory is refused and factory run is not (D263)" || fail "sandbox lead" "$out"
+grep -q '✗ sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. .*blit run demo' <<<"$out" && grep -q '✓ sandbox: with blit run, agents' <<<"$out2" \
+  && grep -q 'doctor.sh --quick \$1 --lead' "$root/.pi/prompts/blit.md" && t "pre-flight: with the sandbox on, /blit is refused and blit run is not (D263)" || fail "sandbox lead" "$out"
 naked="$(grep -nE 'bash -c "\$(FACTORY_(TEST|LINT|EXTRA|HEALTH)_CMD|cmd|c|2)"' scripts/factory/*.sh | grep -vE 'sandboxed check bash -c|/bench\.sh:' || true)"
 [ -z "$naked" ] && t "every script runs the project's commands through the sandbox (D252)" || fail "commands outside the sandbox" "$naked"
 if [ -n "$models_keep" ]; then printf '%s' "$models_keep" > "$PI_CODING_AGENT_DIR/models.json"; else rm -f "$PI_CODING_AGENT_DIR/models.json"; fi
@@ -3772,7 +3776,7 @@ cp .factory/commands.env "$work/env.new"
 bash "$root/scripts/factory/onboard.sh" --no-setup >/dev/null 2>&1
 grep -qx 'FACTORY_TEST_CMD="npm test"' .factory/commands.env && grep -qx '# FACTORY_AUTO_APPROVE=flag' .factory/commands.env \
   && grep -qx '# FACTORY_CONTRACT_ROUNDS=2' .factory/commands.env && ! grep -qE '^FACTORY_(AUTO_APPROVE|CONTRACT_ROUNDS)=' .factory/commands.env \
-  && [ "$(grep -c '^# Added by factory onboard' .factory/commands.env)" = 1 ] && cmp -s "$work/env.new" .factory/commands.env \
+  && [ "$(grep -c '^# Added by blit onboard' .factory/commands.env)" = 1 ] && cmp -s "$work/env.new" .factory/commands.env \
   && grep -q 'commands.env += commented: FACTORY_CONTRACT_ROUNDS FACTORY_AUTO_APPROVE' "$work/onboard3.log" \
   && [ "$(head -c "$(wc -c < "$work/env.old")" .factory/commands.env | cmp -s - "$work/env.old" && echo same)" = same ] \
   && t "onboard adds the settings an older commands.env lacks, commented, once; the person's values stay" || fail "commands.env new settings" "$(diff "$work/env.old" .factory/commands.env; cat "$work/onboard3.log")"
@@ -3816,7 +3820,7 @@ printf '{"agents":{"factory-worker":{"model":"gw/maker-1","thinking":"medium"},"
 bash "$root/scripts/factory/factory.sh" models apply --user "$work/profile.json" >/dev/null
 node -e 'const s=require(process.argv[1]).subagents;process.exit(s.agentOverrides["factory-worker"].model==="gw/maker-1"&&s.modelScope.allow[0]==="gw/*"?0:1)' "$PI_CODING_AGENT_DIR/settings.json" \
   && [ "$(node scripts/factory/effective-models.mjs | awk -F'\t' '$1 == "factory-reviewer" { print $2 }')" = gw/judge-1 ] \
-  && t "factory models apply --user: this machine's models, for every project" || fail "apply --user" "$(cat "$PI_CODING_AGENT_DIR/settings.json")"
+  && t "blit models apply --user: this machine's models, for every project" || fail "apply --user" "$(cat "$PI_CODING_AGENT_DIR/settings.json")"
 printf '{"agents":{"factory-designer":{"model":"gw/maker-2","thinking":"high"}}}' > "$work/profile-old.json"
 out="$(bash "$root/scripts/factory/factory.sh" models apply --user "$work/profile-old.json")"
 grep -q "factory-architect: not in the profile, given factory-designer's model (gw/maker-2)" <<<"$out" \
@@ -3832,7 +3836,7 @@ grep -q "factory-architect: not in the profile, given factory-investigator's mod
   && grep -q "factory-strategy-critic: not in the profile, given factory-validator's model (gw/judge-1)" <<<"$out" \
   && t "a new agent's stand-in: a pinned model before a floating one, a judge of another family than what it judges" || fail "stand-in choice" "$out"
 rm -f "$PI_CODING_AGENT_DIR/settings.json"
-bash "$root/scripts/factory/factory.sh" version | grep -q "project expects: $(cat "$root/.factory/VERSION")" && t "factory version: installed and expected" || fail "factory version"
+bash "$root/scripts/factory/factory.sh" version | grep -q "project expects: $(cat "$root/.factory/VERSION")" && t "blit version: installed and expected" || fail "blit version"
 echo 99.0.0 > .factory/VERSION
 bash scripts/factory/doctor.sh --quick >"$work/pre.log" 2>&1 || true
 grep -q 'older than this project expects (99.0.0)' "$work/pre.log" && grep -q 'linked to the factory package' "$work/pre.log" \
@@ -4063,9 +4067,9 @@ grep -q "! this machine runs Node $here_node; the project's CI tests pull reques
 $out2"
 printf 'FACTORY_TEST_CMD="node_modules/.bin/jest"\nFACTORY_EXTRA_CMD="curl -H \\"Authorization: Bearer abcdefghijklmnop1234\\" https://x"\n' > .factory/commands.env
 out="$(node "$root/scripts/factory/report.mjs" --full 2>&1)"
-grep -q '^factory report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"$out" && grep -q 'floating alias' <<<"$out" && grep -q '^Commands' <<<"$out" \
+grep -q '^blit report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"$out" && grep -q 'floating alias' <<<"$out" && grep -q '^Commands' <<<"$out" \
   && ! grep -q abcdefghijklmnop1234 <<<"$out" && grep -q REDACTED <<<"$out" && [ -f "$(git rev-parse --git-common-dir)/pi-factory/report.txt" ] \
-  && t "factory report: one redacted text (models and routes, commands, setup, pre-flight), kept out of the repository" || fail "report" "$out"
+  && t "blit report: one redacted text (models and routes, commands, setup, pre-flight), kept out of the repository" || fail "report" "$out"
 rm -f "$PI_CODING_AGENT_DIR/models.json" "$PI_CODING_AGENT_DIR/settings.json"
 
 # B16 (D198): a person's correction becomes a proposed project rule, never a

@@ -41,7 +41,7 @@ function atG1() {
   const s = structuredClone(gym), m = structuredClone(gym.missions.find((x) => x.name === MISSION));
   const crit = parseCritique(readFileSync(GATES + "eslint-10/contract-critique.md", "utf8"));
   Object.assign(m, { name: "eslint-10", title: "eslint-10", intent: "maintenance", step: "approve", human: true, mr: "", otherBranch: "",
-    next: "G1, human: read the contract and .scratch/eslint-10/contract-critique.md, then /factory-approve eslint-10.",
+    next: "G1, human: read the contract and .scratch/eslint-10/contract-critique.md, then /blit-approve eslint-10.",
     contract: { total: 14, approved: false }, counts: { total: 0 }, tickets: [], timeline: [], workers: [], needs: [], log: [],
     critique: { ...crit, round: 2, at: "2026-11-10T11:56:00Z", afterContract: false } });
   s.missions = [m, ...s.missions];
@@ -85,7 +85,7 @@ test("the ticket 03 stop is a card on the home page: question, the rounds, the c
   const card = page.locator(`[data-card="${MISSION}:ticket:${T03}"]`);
   assert.match(await card.textContent(), /failed 3 review rounds/);
   assert.equal(await card.locator(".ev li").count(), 3);
-  assert.equal(await card.locator(".opt.sug code").textContent(), `/factory-rereview ${MISSION} ${T03} "<what changed since the review, or why it judged nothing>"`);
+  assert.equal(await card.locator(".opt.sug code").textContent(), `/blit-rereview ${MISSION} ${T03} "<what changed since the review, or why it judged nothing>"`);
 });
 
 test("\"where are we?\": a mission with mr.url is Closed, whatever step it last showed (1 click)", { skip }, async () => {
@@ -194,7 +194,7 @@ test("\"what does the critic say, and about which assertion?\": the G1 card open
   // The fix is said once, in its box, not again in the finding's prose.
   assert.doesNotMatch(await f1.locator(":scope > .md").textContent(), /retain the exception/);
   assert.match(await page.textContent(".banner"), /older than the contract/);
-  assert.equal(await page.locator(".opt.sug code").first().textContent(), '/factory-amend eslint-10 "<the change>"');
+  assert.equal(await page.locator(".opt.sug code").first().textContent(), '/blit-amend eslint-10 "<the change>"');
   // Formatted, not raw Markdown: no ** or ### left anywhere on the page.
   assert.doesNotMatch(await page.textContent("#app"), /\*\*|###/);
 });

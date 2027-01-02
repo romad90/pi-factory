@@ -30,10 +30,10 @@ The headings follow the cheat sheet's sections.
 ## A mission
 
 - `FACTORY_ROUND_LIMIT` is the number of fix rounds a ticket gets before it escalates to you. It defaults to `3`. Set it in the environment.
-- `FACTORY_MODE`, `FACTORY_STABLE_REF`: read by `factory start` (D254) from the environment, `~/.pi-factory/start.env`, then the team's `start.env`. The first is the mode of a person who never chose one. The second is the branch or tag on origin that this machine follows; unset, the factory never updates itself.
+- `FACTORY_MODE`, `FACTORY_STABLE_REF`: read by `blit start` (D254) from the environment, `~/.pi-factory/start.env`, then the team's `start.env`. The first is the mode of a person who never chose one. The second is the branch or tag on origin that this machine follows; unset, the factory never updates itself.
 - `FACTORY_TEAM_DIR` is the team's folder, by default `pi-factory-team` next to the factory. `PI_FACTORY_HOME` is the person's, by default `~/.pi-factory`.
 - `FACTORY_REVIEW_MAX_LINES` is the most changed lines a person is asked to review at once (D256): added plus removed, tests included, without lockfiles, generated files and the mission's record. It defaults to `400`; `0` is no limit. A plan keeps to it. Real code may go a fifth over (480) before a person is asked (D259). Set it in `.factory/commands.env` or the environment.
-- `FACTORY_MAX_COST` is how many dollars one mission may cost (D248). At the cap, `factory run` starts no new wave and stops for you. A wave that is running finishes, so a mission can pass the cap by one wave. It has no default; `0` is no cap. It counts only runs that report a cost.
+- `FACTORY_MAX_COST` is how many dollars one mission may cost (D248). At the cap, `blit run` starts no new wave and stops for you. A wave that is running finishes, so a mission can pass the cap by one wave. It has no default; `0` is no cap. It counts only runs that report a cost.
 - `FACTORY_SANDBOX` set to `srt` runs the agents and the project's own commands in a sandbox (D252, macOS). In `.factory/commands.env` it wins over the environment. It is off by default. The cheat sheet says what it closes.
 - `FACTORY_MISSION_BRANCHES` set to `0` keeps a mission on the branch you started it from. It defaults to `1`, which gives each mission its own `mission/<f>` branch.
 - `FACTORY_FROZEN_MAINTENANCE` lists paths that a maintenance mission may not change, space-separated. It defaults to `src/`. Set it in the environment.
@@ -92,16 +92,16 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_JUDGE_BIN` is one judge executable as a path, spaces allowed. When set, it replaces `FACTORY_JUDGE_CMD`.
 - `FACTORY_JUDGE_MODELS` lists the judge models for `score.sh`, space-separated. It defaults to the factory's judge roles.
 - `FACTORY_SCORE_SAMPLE` is how many runs per dimension `mr.sh` has judged when it keeps the mission's data. It defaults to `3`; `0` judges none. The sample is the same runs each time.
-- `FACTORY_REMOTE_CHECKPOINT` makes `factory run` push the mission's commits to `refs/factory/<mission>` on `origin` after each step. That ref is not a branch: it opens no pull request. It defaults to `1`; `0` pushes nothing before the draft PR. `factory restore <mission>` brings a mission back from it. When the PR opens, the agents' working files and the saved tickets stay on that ref and leave the PR (D260); with `0` they stay in the PR.
-- `FACTORY_SCHEDULER_PASSWORD` is the person's token on the scheduler's control plane. The control plane does not start without it. `factory enqueue` and `factory jobs` send it.
+- `FACTORY_REMOTE_CHECKPOINT` makes `blit run` push the mission's commits to `refs/factory/<mission>` on `origin` after each step. That ref is not a branch: it opens no pull request. It defaults to `1`; `0` pushes nothing before the draft PR. `blit restore <mission>` brings a mission back from it. When the PR opens, the agents' working files and the saved tickets stay on that ref and leave the PR (D260); with `0` they stay in the PR.
+- `FACTORY_SCHEDULER_PASSWORD` is the person's token on the scheduler's control plane. The control plane does not start without it. `blit enqueue` and `blit jobs` send it.
 - `FACTORY_SCHEDULER_RUNNERS` lists the runners the control plane accepts, as `name:token,name:token`. A runner's token names it.
 - `FACTORY_SCHEDULER_DB` is the control plane's SQLite file. It defaults to `store.db`; the image sets `/data/store.db`, on its volume.
 - `FACTORY_SCHEDULER_PORT` is the port the control plane listens on. It defaults to `7400`.
-- `FACTORY_SCHEDULER_DAY_CAP` is how many dollars the control plane's runs may cost in a day, from 00:00 UTC. At the cap no new run starts, and `factory jobs` says why; runs in progress finish. It defaults to `25`; `0` is no cap.
-- `FACTORY_SCHEDULER_URL` is where `factory runner`, `factory enqueue` and `factory jobs` find the control plane. It defaults to `http://127.0.0.1:7400`.
-- `FACTORY_INTAKE_PER_HOUR` is how many triages `factory intake` may queue in an hour. It defaults to `2`; `0` queues none. An issue past the limit waits for a later poll (D214).
-- `FACTORY_INTAKE_ANSWER=off` keeps `factory intake` from writing to the forge. By default, when a person has approved a triage's class, the intake says the class in a comment on the issue, in a fixed text, and removes the label (D219).
-- `FACTORY_RUNNER_TOKEN` is the token `factory runner` sends: one of the tokens in `FACTORY_SCHEDULER_RUNNERS`. The runner does not start without it.
+- `FACTORY_SCHEDULER_DAY_CAP` is how many dollars the control plane's runs may cost in a day, from 00:00 UTC. At the cap no new run starts, and `blit jobs` says why; runs in progress finish. It defaults to `25`; `0` is no cap.
+- `FACTORY_SCHEDULER_URL` is where `blit runner`, `blit enqueue` and `blit jobs` find the control plane. It defaults to `http://127.0.0.1:7400`.
+- `FACTORY_INTAKE_PER_HOUR` is how many triages `blit intake` may queue in an hour. It defaults to `2`; `0` queues none. An issue past the limit waits for a later poll (D214).
+- `FACTORY_INTAKE_ANSWER=off` keeps `blit intake` from writing to the forge. By default, when a person has approved a triage's class, the intake says the class in a comment on the issue, in a fixed text, and removes the label (D219).
+- `FACTORY_RUNNER_TOKEN` is the token `blit runner` sends: one of the tokens in `FACTORY_SCHEDULER_RUNNERS`. The runner does not start without it.
 - `FACTORY_CONTEXT_BUDGET` is the token budget `tokens.mjs` uses when `--budget` is not given. It defaults to `0`, no budget.
 - `FACTORY_USAGE_DIRS` lists the folders `usage.sh` searches for Pi run records, space-separated. It defaults to `.pi/subagents`, `~/.pi/agent` and the temp folder.
 

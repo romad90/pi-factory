@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pause and pick up a mission (D45). State already lives in files; this adds
 # what a new session needs to continue: where it stopped, open questions,
-# and why it paused. /factory resumes from it in a fresh session.
+# and why it paused. /blit resumes from it in a fresh session.
 #
 # Usage: scripts/factory/pause.sh <feature> [reason]
 #        scripts/factory/pause.sh resume <feature>
@@ -53,4 +53,4 @@ else if (/quota/.test(low) && /\bminute\b/.test(low)) console.log(fmt(now + 3000
   if [ -f "$dir/state/open-question.md" ]; then echo; echo '## Open question'; cat "$dir/state/open-question.md"; fi
 } > "$p"
 bash "$here/checkpoint.sh" "$feature" >/dev/null
-echo "Paused${after:+ until $after (a quota window)}. Then start a new session and run: /factory $feature"
+echo "Paused${after:+ until $after (a quota window)}. Then start a new session and run: /blit $feature"

@@ -15,7 +15,7 @@
 #    Then this machine's models profile, if any, is applied (a new agent gets a
 #    model, written back into the profile), and with --projects in each project.
 # 4. --projects: for each project listed in ~/.pi-factory/projects (one path
-#    per line), when its tree is clean: factory onboard --no-setup, then commit
+#    per line), when its tree is clean: blit onboard --no-setup, then commit
 #    .factory/VERSION and .factory/package-sha on its current branch. A project
 #    with local changes is skipped and named; onboard's other changes are left
 #    for you to review.
@@ -69,11 +69,11 @@ if [ -n "$push" ]; then git -C "$mirror" push -q && echo "mirror: pushed"; fi
 # source; nothing else is changed.
 prof="${PI_FACTORY_MODELS:-$HOME/.pi-factory/models.json}"
 if [ -f "$prof" ]; then
-  node "$dst/scripts/factory/models-profile.mjs" apply --user "$prof" 2>&1 | sed 's/^/models: /' || echo "models: apply --user failed (run: factory models apply --user)"
+  node "$dst/scripts/factory/models-profile.mjs" apply --user "$prof" 2>&1 | sed 's/^/models: /' || echo "models: apply --user failed (run: blit models apply --user)"
 fi
 
 # 4. The projects.
-[ -n "$projects" ] || { echo "projects: run factory onboard --no-setup in each (or rerun with --projects)"; exit 0; }
+[ -n "$projects" ] || { echo "projects: run blit onboard --no-setup in each (or rerun with --projects)"; exit 0; }
 list="$HOME/.pi-factory/projects"
 [ -f "$list" ] || { echo "projects: no $list (one project path per line)"; exit 0; }
 # What blocks a project: its own tracked changes, inside its folder (in a
@@ -87,7 +87,7 @@ while IFS= read -r p; do
   # Nothing in the loop reads the project list: onboard, git and its hooks get no stdin.
   ( cd "$p" && bash "$dst/scripts/factory/onboard.sh" --no-setup </dev/null >/dev/null 2>&1 ) || { echo "  $p: onboard failed (run it there to see why)"; continue; }
   # The profile's family rules and model scope, so nobody runs apply by hand.
-  if [ -f "$prof" ]; then ( cd "$p" && node "$dst/scripts/factory/models-profile.mjs" apply "$prof" </dev/null >/dev/null 2>&1 ) || echo "  $p: models apply failed (run: factory models apply)"; fi
+  if [ -f "$prof" ]; then ( cd "$p" && node "$dst/scripts/factory/models-profile.mjs" apply "$prof" </dev/null >/dev/null 2>&1 ) || echo "  $p: models apply failed (run: blit models apply)"; fi
   git -C "$p" add -- .factory/VERSION .factory/package-sha .factory/model-families.json .pi/settings.json 2>/dev/null || true
   if git -C "$p" diff --cached --quiet; then echo "  $p: already at $v"
   else git -C "$p" commit -q -m "chore: pi-factory $v" </dev/null >/dev/null 2>&1 && echo "  $p: $v, committed on $(git -C "$p" branch --show-current)"; fi

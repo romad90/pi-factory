@@ -1,6 +1,6 @@
 # Strategy format (the architect's plan for a job)
 
-Written by `factory-architect` to `.scratch/<job>/strategy.md` from `job.md` (the person's one line) and `measures.md` (computed by `scripts/factory/measure.sh`, no model). Checked by `scripts/factory/strategy.mjs check` before a person sees it; approved with `/factory-approve <job> strategy`, which turns each mission below into its own `spec.md`. Keep the headings and field names exact: scripts read them.
+Written by `factory-architect` to `.scratch/<job>/strategy.md` from `job.md` (the person's one line) and `measures.md` (computed by `scripts/factory/measure.sh`, no model). Checked by `scripts/factory/strategy.mjs check` before a person sees it; approved with `/blit-approve <job> strategy`, which turns each mission below into its own `spec.md`. Keep the headings and field names exact: scripts read them.
 
 ```markdown
 # Strategy: <job>

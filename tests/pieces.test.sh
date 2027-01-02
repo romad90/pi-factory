@@ -60,7 +60,7 @@ for i in 2 3; do ticket 01-a $'**Piece:** 1\n**Lines:** ~900'; printf '**Task:**
 [ "$(head -1 <<<"$out")" = "STEP: approve-tickets" ] && grep -q 'VIOLATION  piece 1' <<<"$out" && [ ! -d $m/state/tickets-refused-3 ] && t "after two refusals the person gets the plan, with what is wrong" || fail "third plan" "$out"
 
 bash "$s/human.sh" approve m tickets > "$work/h.log" 2>&1; out="$(next)"
-[ "$(head -1 <<<"$out")" = "STEP: coverage" ] && grep -q '/factory-accept-size m 01-a' <<<"$out" && t "approving it is not enough: the coverage gate still holds it, and says how to take it" || fail "approved big plan" "$(cat "$work/h.log"; echo "$out")"
+[ "$(head -1 <<<"$out")" = "STEP: coverage" ] && grep -q '/blit-accept-size m 01-a' <<<"$out" && t "approving it is not enough: the coverage gate still holds it, and says how to take it" || fail "approved big plan" "$(cat "$work/h.log"; echo "$out")"
 bash "$s/human.sh" accept-size m 01-a "a generated table" > "$work/h.log" 2>&1; out="$(next)"
 [ "$(head -1 <<<"$out")" = "STEP: build" ] && t "accept-size lets a planned piece through too" || fail "accepted plan" "$(cat "$work/h.log"; echo "$out")"
 printf '**Task:** all\n' > $m/state/tickets.pending; rm $m/issues/*; sed -i.bak '/accept-size/d' $m/decisions.tsv; rm $m/decisions.tsv.bak; commit_state

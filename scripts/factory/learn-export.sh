@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# factory learn-export [--source <label>] <project-dir>...: the learning loop's
+# blit learn-export [--source <label>] <project-dir>...: the learning loop's
 # evidence from a machine whose records must stay there (P27, D115). Runs
 # learn-loop on each project (records stay in its private data folder), then
 # writes one lesson file built only from the factory's vocabulary to
@@ -13,7 +13,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source="work"
 if [ "${1:-}" = "--source" ]; then source="${2:?--source needs a label}"; shift 2; fi
-[ $# -gt 0 ] || { echo "usage: factory learn-export [--source <label>] <project-dir>..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: blit learn-export [--source <label>] <project-dir>..." >&2; exit 2; }
 data="${FACTORY_DATA_DIR:-$HOME/.pi-factory/data}"
 day="$(date +%F)"
 pairs=()

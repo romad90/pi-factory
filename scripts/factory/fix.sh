@@ -33,7 +33,7 @@ case "$cmd" in
     fi
     bash "$here/checkpoint.sh" --light "$slug" >/dev/null
     echo "Fix $slug started at $(git rev-parse --short HEAD)."
-    echo "Make the smallest change, commit it (Conventional Commit), then: /factory-fix $slug check"
+    echo "Make the smallest change, commit it (Conventional Commit), then: /blit-fix $slug check"
     ;;
 
   check)

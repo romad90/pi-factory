@@ -9,7 +9,7 @@
 #   REPLAY_OUT               where the store and the logs go (default: a new temp folder)
 #   REPLAY_MAX_MINUTES       default 120
 # A mission is named after its spec's file. A job that waits for a person keeps
-# the replay waiting: answer it with `factory jobs answer`, from another shell.
+# the replay waiting: answer it with `blit jobs answer`, from another shell.
 #
 # Exit 0 when every job ended with an open pull request and no more than
 # <slots> missions ever ran at once; 1 otherwise. The last lines give the
@@ -49,7 +49,7 @@ while :; do
   read -r running open waiting < <(sample) || { sleep 5; continue; }
   printf '%s\t%s\t%s\t%s\n' "$(date '+%T')" "$running" "$open" "$waiting" >>"$out/samples.tsv"
   [ "$running" -le "$most" ] || most="$running"
-  [ "$waiting" -le "$was" ] || { waits=$((waits + waiting - was)); echo "replay: a job waits for a person (factory jobs)"; }
+  [ "$waiting" -le "$was" ] || { waits=$((waits + waiting - was)); echo "replay: a job waits for a person (blit jobs)"; }
   was="$waiting"
   [ "$open" -gt 0 ] || break
   [ $(( $(date +%s) - start )) -lt $(( ${REPLAY_MAX_MINUTES:-120} * 60 )) ] || { echo "replay: still not done after ${REPLAY_MAX_MINUTES:-120} minutes" >&2; break; }
@@ -78,7 +78,7 @@ for spec in "$@"; do
   [ -n "$twice$lost" ] || echo "replay: $m: $(echo "$tickets" | grep -c . || true) ticket(s), each integrated once, each with its verdict"
 done
 
-# Looking changes nothing (D199, P47 test 8): what a person runs (factory jobs)
+# Looking changes nothing (D199, P47 test 8): what a person runs (blit jobs)
 # and what a runner's heartbeat runs (status.sh) leave every mission as it was.
 look() { for spec in "$@"; do m="$(basename "$spec" .md)"; [ -d "$top-$m" ] || continue; (cd "$top-$m" && git rev-parse HEAD && git status --porcelain && find . -path ./node_modules -prune -o -path "*/$m/*" -type f -exec cksum {} + | sort); done | cksum; }
 before="$(look "$@")"
@@ -86,5 +86,5 @@ for _ in 1 2 3; do
   (cd "$clone" && bash "$root/scripts/factory/factory.sh" jobs >/dev/null)
   for spec in "$@"; do m="$(basename "$spec" .md)"; [ ! -d "$top-$m" ] || (cd "$top-$m/$(cd "$clone" && git rev-parse --show-prefix)" && bash "$root/scripts/factory/status.sh" "$m" --json >/dev/null) || true; done
 done
-[ "$(look "$@")" = "$before" ] && echo "replay: looking changed no mission (factory jobs and status.sh, three times each)" || { echo "replay: FAIL: looking at the jobs changed a mission"; bad=1; }
+[ "$(look "$@")" = "$before" ] && echo "replay: looking changed no mission (blit jobs and status.sh, three times each)" || { echo "replay: FAIL: looking at the jobs changed a mission"; bad=1; }
 exit "$bad"

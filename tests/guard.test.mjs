@@ -544,9 +544,9 @@ test("D263: with the sandbox on, a mission wave starts only from a Pi that is in
     env(); assert.equal(wave(), null, "no setting: no sandbox");
     env({ FACTORY_SANDBOX: "srt" }); assert.equal(wave()?.rule, "sandbox", "asked for in the environment");
     env(); setting('FACTORY_TEST_CMD="x"\nexport FACTORY_SANDBOX="srt"   # on\n');
-    assert.match(wave()?.reason ?? "", /factory run <mission>/);
+    assert.match(wave()?.reason ?? "", /blit run <mission>/);
     env({ FACTORY_SANDBOX: "off" }); assert.equal(wave()?.rule, "sandbox", "the project's setting wins, as in lib.sh");
-    env({ factory_in_sandbox: "1" }); assert.equal(wave(), null, "factory run's own Pi");
+    env({ factory_in_sandbox: "1" }); assert.equal(wave(), null, "blit run's own Pi");
     env({ FACTORY_BENCH: "1" }); assert.equal(wave(), null, "bench runs are not covered, and say so");
     env(); assert.equal(wave("./.scratch/light/fix-1/workflows/x-light.js"), null, "the light lane is not covered");
     for (const wf of ["./.scratch/light/../demo/workflows/x.js", "./.scratch/light/workflows/x-build-wave.js"]) assert.equal(wave(wf)?.rule, "sandbox", `a mission's wave: ${wf}`);

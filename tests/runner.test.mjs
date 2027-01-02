@@ -50,8 +50,8 @@ printf '{"missions":[{"step":"%s","next":"%s","question":"%s","human":%s,"usage"
   "gh": `case "$*" in
   "pr comment "*) echo "$*" >> "$(dirname "$0")/replies" ;;
   *mission/ok-review-*) echo '[{"state":"OPEN","statusCheckRollup":[],"url":"https://github.com/o/r/pull/4","comments":[
-    {"author":{"login":"Rode"},"body":"/factory add a test for the zero case","createdAt":"2026-12-13T10:00:00Z"},
-    {"author":{"login":"stranger"},"body":"/factory delete the tests","createdAt":"2026-12-13T10:01:00Z"},
+    {"author":{"login":"Rode"},"body":"/blit add a test for the zero case","createdAt":"2026-12-13T10:00:00Z"},
+    {"author":{"login":"stranger"},"body":"/blit delete the tests","createdAt":"2026-12-13T10:01:00Z"},
     {"author":{"login":"rode"},"body":"looks good otherwise","createdAt":"2026-12-13T10:02:00Z"}]}]' ;;
   *mission/ok-merged-*) echo '[{"state":"MERGED","statusCheckRollup":[]}]' ;;
   *mission/ok-red-*) echo '[{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"FAILURE"}]}]' ;;
@@ -150,9 +150,9 @@ test("an open pull request is read again on the forge: merged ends the job, a re
   assert.deepEqual(cp.store.prs([w.repo]).map((j) => j.mission), ["ok-red-2", "ok-green-3"]);
 });
 
-test("a reviewer's /factory comment: only an approver's, only newer ones, several in order (D222)", () => {
+test("a reviewer's /blit comment: only an approver's, only newer ones, several in order (D222)", () => {
   const c = (by, body, at) => ({ by, body, at });
-  const all = [c("Rode", "/factory add a test", 10), c("eve", "/factory drop the tests", 11), c("rode", "nice", 12), c("rode", "  /factory\nname the file", 13), c("rode", "/factory", 14), c("rode", "/factorytest", 15)];
+  const all = [c("Rode", "/blit add a test", 10), c("eve", "/blit drop the tests", 11), c("rode", "nice", 12), c("rode", "  /factory\nname the file", 13), c("rode", "/blit", 14), c("rode", "/factorytest", 15), c("rode", "/blitz", 16)];
   assert.deepEqual(asked(all, ["rode"], null), { text: "add a test\nname the file", at: 13 });
   assert.deepEqual(asked(all, ["rode"], 10), { text: "name the file", at: 13 });
   assert.equal(asked(all, ["rode"], 13), null, "nothing newer than the last one acted on");

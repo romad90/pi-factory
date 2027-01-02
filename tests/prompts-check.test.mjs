@@ -1,4 +1,4 @@
-// B8: CHEATSHEET.md named /factory-deps, and pi said it had no such command:
+// B8: CHEATSHEET.md named /blit-deps, and pi said it had no such command:
 // the session had been started before the prompt was added. Pre-flight checks
 // that every prompt the docs name exists, and says to restart pi when the
 // prompts are newer than the pi process doctor runs under.
@@ -15,39 +15,39 @@ const root = mkdtempSync(join(tmpdir(), "factory-prompts-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 const script = new URL("../scripts/factory/prompts-check.mjs", import.meta.url).pathname;
 
-// A package as it was for deps-node-22: the CHEATSHEET names /factory-deps,
+// A package as it was for deps-node-22: the CHEATSHEET names /blit-deps,
 // the prompts folder doesn't have it yet.
 const pkg = join(root, "pkg"), prompts = join(pkg, ".pi/prompts");
 mkdirSync(join(pkg, "docs/agents"), { recursive: true }); mkdirSync(prompts, { recursive: true });
-writeFileSync(join(pkg, "CHEATSHEET.md"), "| `/factory <mission>` | run |\n| `/factory-deps <mission> \"<what>\"` | deps |\n| `/factory-approve`| ok |\n");
-writeFileSync(join(pkg, "docs/agents/factory.md"), "Ask with `/factory-decide m \"x\"`. The guard is `.pi/extensions/factory-guard.ts`; see /factory-guard.\n");
-writeFileSync(join(pkg, "docs/adr.md"), "History: `/factory-old` was renamed.\n");
+writeFileSync(join(pkg, "CHEATSHEET.md"), "| `/blit <mission>` | run |\n| `/blit-deps <mission> \"<what>\"` | deps |\n| `/blit-approve`| ok |\n");
+writeFileSync(join(pkg, "docs/agents/factory.md"), "Ask with `/blit-decide m \"x\"`. The guard is `.pi/extensions/factory-guard.ts`; see /factory-guard.\n");
+writeFileSync(join(pkg, "docs/adr.md"), "History: `/blit-old` was renamed.\n");
 mkdirSync(join(pkg, "docs/adr")); writeFileSync(join(pkg, "docs/adr/ADR.md"), "`/factory-gone` in a decision record.\n");
-for (const p of ["factory", "factory-approve", "factory-decide"]) writeFileSync(join(prompts, `${p}.md`), "x\n");
+for (const p of ["blit", "blit-approve", "blit-decide"]) writeFileSync(join(prompts, `${p}.md`), "x\n");
 
 test("the prompts the docs name in backticks, ADRs and proposals left out", () => {
   assert.deepEqual([...namedPrompts(pkg, prompts).keys()].sort(),
-    ["factory", "factory-approve", "factory-decide", "factory-deps", "factory-old"]);
+    ["blit", "blit-approve", "blit-decide", "blit-deps", "blit-old"]);
 });
 
 test("a named prompt with no file under .pi/prompts is reported with the file naming it (B8)", () => {
   assert.deepEqual(missingPrompts(pkg, prompts), [
-    { name: "factory-deps", file: "CHEATSHEET.md" },
-    { name: "factory-old", file: "docs/adr.md" },
+    { name: "blit-deps", file: "CHEATSHEET.md" },
+    { name: "blit-old", file: "docs/adr.md" },
   ]);
   const r = spawnSync("node", [script, pkg, prompts], { encoding: "utf8", env: { ...process.env, PROMPTS_CHECK_PI_STARTED_MS: "" } });
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /^missing\t\/factory-deps\tCHEATSHEET\.md$/m);
+  assert.match(r.stdout, /^missing\t\/blit-deps\tCHEATSHEET\.md$/m);
 });
 
 test("prompts newer than the running pi: restart pi (B8)", () => {
-  writeFileSync(join(prompts, "factory-deps.md"), "x\n"); writeFileSync(join(prompts, "factory-old.md"), "x\n");
+  writeFileSync(join(prompts, "blit-deps.md"), "x\n"); writeFileSync(join(prompts, "blit-old.md"), "x\n");
   const t = Date.now() / 1000 - 3600;
-  for (const p of ["factory", "factory-approve", "factory-decide", "factory-old"]) utimesSync(join(prompts, `${p}.md`), t, t);
-  assert.equal(newestPrompt(prompts).name, "factory-deps.md");
-  const started = String(Date.now() - 600000);   // pi started ten minutes ago, factory-deps.md written now
+  for (const p of ["blit", "blit-approve", "blit-decide", "blit-old"]) utimesSync(join(prompts, `${p}.md`), t, t);
+  assert.equal(newestPrompt(prompts).name, "blit-deps.md");
+  const started = String(Date.now() - 600000);   // pi started ten minutes ago, blit-deps.md written now
   const out = execFileSync("node", [script, pkg, prompts], { encoding: "utf8", env: { ...process.env, PROMPTS_CHECK_PI_STARTED_MS: started } });
-  assert.match(out, /^stale\tfactory-deps\.md\t/m);
+  assert.match(out, /^stale\tblit-deps\.md\t/m);
   const old = String(Date.now() + 60000);         // pi started after every prompt
   assert.equal(execFileSync("node", [script, pkg, prompts], { encoding: "utf8", env: { ...process.env, PROMPTS_CHECK_PI_STARTED_MS: old } }), "");
 });

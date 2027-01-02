@@ -10,7 +10,7 @@
 // it finds on the forge and keeps the runs it has (D209).
 //
 // Usage, on a machine with the factory installed:
-//   factory runner [--slots N] [<project folder>...]     default: 3 slots, this folder
+//   blit runner [--slots N] [<project folder>...]     default: 3 slots, this folder
 // Settings, from the environment:
 //   FACTORY_SCHEDULER_URL   the control plane (default http://127.0.0.1:7400)
 //   FACTORY_RUNNER_TOKEN    this runner's token, one of FACTORY_SCHEDULER_RUNNERS
@@ -103,13 +103,13 @@ export function mergeRequestIs(state, pipeline) {
 }
 
 // D222: what a reviewer asks on a mission's merge request. A comment counts when its text
-// starts with /factory, a login of .factory/approvers wrote it, and it is newer than the
+// starts with /blit (or its old name, /factory), a login of .factory/approvers wrote it, and it is newer than the
 // last one acted on (seen, in seconds). comments: [{ by, body, at }], at in seconds.
 // Returns { text, at } (several comments: their texts in order, the newest time), or null.
 export function asked(comments, approvers, seen) {
   const asks = comments
     .filter((c) => approvers.includes(String(c.by || "").toLowerCase()) && c.at > (seen ?? 0))
-    .map((c) => ({ at: c.at, m: /^\/factory\s+(\S[\s\S]*)$/.exec(String(c.body || "").trim()) }))
+    .map((c) => ({ at: c.at, m: /^\/(?:blit|factory)\s+(\S[\s\S]*)$/.exec(String(c.body || "").trim()) }))
     .filter((c) => c.m).sort((a, b) => a.at - b.at);
   return asks.length ? { text: asks.map((c) => c.m[1].trim()).join("\n"), at: asks.at(-1).at } : null;
 }
@@ -356,7 +356,7 @@ export async function runner({ url, token, folders, slots = 3, scripts = here, p
   // D217: a job stays "pr open" in the store until someone reads the forge. The runner has
   // the clone and the forge's login, so it reads each open pull request and says what became of it.
   // gh on GitHub, glab on any other forge (D221). ponytail: one call per open pull request (two on GitLab): read the list in one call if it grows.
-  // D222: the same read takes a reviewer's /factory comment, and the job goes back with it as an amendment.
+  // D222: the same read takes a reviewer's /blit comment, and the job goes back with it as an amendment.
   // ponytail: one page of comments (GitHub's first 100, GitLab's 100 notes); comments on a line of the diff are not read.
   const GONE = { MERGED: "merged", CLOSED: "closed" }, BAD = ["FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"], GOOD = ["SUCCESS", "SKIPPED", "NEUTRAL"];
   let reading = false, deaf = false;

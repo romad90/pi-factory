@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Factory Cockpit</title>
+<title>Blit Cockpit</title>
 <style>
 /* Tokens: shadcn/ui's names and neutral defaults, light then dark (D194). The
    status colours (success, warning, violet) and the tints are this page's own. */
@@ -204,7 +204,7 @@ button.copy,select{background:var(--background);border-color:var(--input);border
 </head>
 <body>
 <header>
-  <h1>Factory Cockpit</h1>
+  <h1>Blit Cockpit</h1>
   <nav class="crumbs" id="crumbs"></nav>
   <a class="waiting w-nobody" id="waiting" href="#/"></a>
   <span class="spacer"></span>
@@ -685,7 +685,7 @@ function healthView() {
   const STATUS = (st) => /^fixed|^merged/i.test(st) ? "s-pass" : /^open/i.test(st) ? "s-fail" : "s-blocked";
   return `<div class="grid recs mb-4">
       ${tile("Guard refusals", g.total, g.total ? `${g.allowed} allowed by today's guard (fixed since) · ${g.refused} still refused${g.unknown ? ` · ${g.unknown} not replayable (F10)` : ""}` : "none archived", g.refused ? "t-bad" : "")}
-      ${tile("Causes classified", c.total, c.total ? `${c.open} open · ${Object.entries(c.byClass).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}` : "no taxonomy.tsv on this machine (factory learn-loop)")}
+      ${tile("Causes classified", c.total, c.total ? `${c.open} open · ${Object.entries(c.byClass).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}` : "no taxonomy.tsv on this machine (blit learn-loop)")}
       ${tile("Decisions by a person", ms.reduce((a, m) => a + m.decisions, 0), `over ${ms.length} mission${ms.length === 1 ? "" : "s"}`)}
       ${tile("Model cost", "$" + ms.reduce((a, m) => a + m.cost, 0).toFixed(2), "archived runs, or usage.tsv")}
     </div>
@@ -698,7 +698,7 @@ function healthView() {
       <p class="muted small last">Allowed today: the refusal was a guard bug, fixed since. Still refused: either the guard is right, or the bug is still there; open the run from the mission's timeline to judge. Not replayable: guard.log cut the input at 300 characters (F10).</p>` : `<p class="empty">No refusal in the archived runs.</p>`}</div>
     <div class="panel"><h2>Causes · taxonomy.tsv</h2>
       ${(state.causes || []).length ? `<div class="scroll-x"><table><tr><th>Id</th><th>Class</th><th>Mission</th><th>What happened</th><th>Cause</th><th>Cost</th><th>Status</th></tr>${state.causes.map((x) => `<tr><td class="mono">${esc(x.id)}</td><td>${esc(x.class)}</td><td class="mono">${esc(x.mission)}</td><td>${esc(x.event)}</td><td>${esc(x.cause)}</td><td>${esc(x.cost)}</td><td><span class="pill ${STATUS(x.status)}">${esc(x.status || "?")}</span></td></tr>`).join("")}</table></div>`
-        : `<p class="empty">No classified cause on this machine. factory learn-loop writes the evidence; the classes go in .git/pi-factory/learn/taxonomy.tsv.</p>`}</div>`;
+        : `<p class="empty">No classified cause on this machine. blit learn-loop writes the evidence; the classes go in .git/pi-factory/learn/taxonomy.tsv.</p>`}</div>`;
 }
 
 // D193: what a steering committee reads: seven numbers per mission (D192),
