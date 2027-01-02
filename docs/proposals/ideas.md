@@ -233,6 +233,18 @@ Not taken:
 
 Both vendors sell factories, so their figures are claims.
 
+## From "The hidden cost of agentic loops" (Steve Sewell, December 2026)
+
+[The article](https://www.agent-native.com/articles/the-hidden-cost-of-agentic-loops/), read on 2027-01-02. Its author measured his own agent loops, at API prices. In one loop, cache writes were 90% of the cost. Claude read three times as many tokens from cache as it wrote, and the writes still cost 13 times more.
+
+| Idea | What we have today | For us | Fits |
+|---|---|---|---|
+| **Show what cache writes cost**, not only the share of tokens read from cache | `usage.tsv` and `run.json` record `cacheWrite`. `cache.mjs` (D152) reports the share of tokens read. The loop above would show a healthy 75% | `factory tokens` adds the share of a run's cost that went to cache writes, per role and per model. It needs each model's prices. A model with no known price shows "unknown", never 0 | P20, D152 |
+
+It changes no gate, model or route. What would show it failed: on the archived gym missions, no role spends more than a fifth of its cost on cache writes. Then the number tells us nothing to act on.
+
+Already here: agents start fresh with a generated brief (D32), and a fix round reads a short journal of the rounds before it (D84). That is the article's own advice for long loops. Its figures are one person's, and he promotes his own tool.
+
 ## From our own manual labor (onboarding mission 4, October 2026)
 
 Not borrowed: seen in our own evening of setup, each a person doing a script's job. Ranked by human time saved.
