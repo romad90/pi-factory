@@ -34,16 +34,19 @@ In subsystem scope:
 
 ### Multi-lens review (subsystem scope)
 
-Read the subsystem first. Then go through it again once per lens, one lens at a
-time, and finish a lens before you start the next. Do not start subagents: in a
-factory project the guard refuses them. The lenses:
+Read the subsystem first. Then start 2 to 3 read-only `factory-review-axis`
+subagents, one call each, all in the same turn:
+`subagent({ agent: "factory-review-axis", task: "<lens, explanation, file paths>", options: { context: "fresh" } })`.
+It is the only agent the factory's guard lets you start this way. If a call
+fails, go through that lens yourself and say so. Give each one lens:
 
 - **Boundaries**: coupling, ownership, dependency direction, drift from intent.
 - **Failure modes**: error handling, partial failure, retries, security, safe re-execution.
 - **Complexity**: unnecessary abstractions, duplication, dead code, simpler alternatives.
 
-For each lens, read the real code and write down findings with `path:line`
-evidence, labelled fact or assumption. Do not edit files.
+Give each subagent your explanation of the subsystem and its file paths. Tell
+it to read the real code and return findings with `path:line` evidence,
+labelled fact or assumption. Do not let subagents edit files.
 
 Then act as a pragmatic lead, not an aggregator:
 

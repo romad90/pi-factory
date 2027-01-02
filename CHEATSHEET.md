@@ -302,7 +302,7 @@ What holds (each rule has a test, D101):
 With the sandbox on, run missions from a terminal with `factory run <mission>`. `/factory` refuses, because agents it starts are outside the sandbox (D263).
 
 What the sandbox leaves open:
-- The light lane's reviewer (`/factory-fix`, `/factory-light`) runs outside it.
+- The light lane's reviewer (`/factory-fix`, `/factory-light`) and the lenses of `repository-retrospective` run outside it.
 - Agents can read the model key, and Pi's login file.
 - On macOS, the ports of this machine are open to agents and tests, the control plane's included.
 - `node_modules` can be written: run `npm ci` before you run a mission's code yourself.
