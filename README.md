@@ -1,4 +1,9 @@
-# Blit
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/blit-logo-on-dark.svg">
+    <img src="docs/assets/blit-logo-on-light.svg" alt="Blit" height="72">
+  </picture>
+</h1>
 
 **An AI-native software factory for [Pi](https://github.com/badlogic/pi-mono): a machine for software development, from issue to reviewed pull request.** It builds and maintains whatever you work on (a bot, an API, a front end, a batch job, in any language) with one disciplined loop. What it knows about *your* kind of software and *your* company's taste comes from files you own: `AGENTS.md`, the quality bar, and optional practice packs.
 
