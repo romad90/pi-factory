@@ -533,3 +533,24 @@ test("P37: what looks like the forge's CLI and is not still passes", () => {
   assert.equal(check({ tool: "read", input: { path: "docs/config/gh.md" }, cwd: main }), null);
   assert.equal(check({ tool: "read", input: { path: join(homedir(), ".pi-factory/data/x/notes.md") }, cwd: main }), null);
 });
+
+test("D263: with the sandbox on, a mission wave starts only from a Pi that is in it", () => {
+  const proj = mkdtempSync(join(tmpdir(), "guard-box-")); mkdirSync(join(proj, ".factory"));
+  const wave = (wf = "./.scratch/demo/workflows/x-build-wave.js") => check({ tool: "subagent", input: { workflow: wf, context: "fresh", async: false }, cwd: proj });
+  const setting = (s) => writeFileSync(join(proj, ".factory", "commands.env"), s);
+  const keep = { ...process.env };
+  const env = (o = {}) => { for (const k of ["FACTORY_SANDBOX", "factory_in_sandbox", "FACTORY_BENCH"]) delete process.env[k]; Object.assign(process.env, o); };
+  try {
+    env(); assert.equal(wave(), null, "no setting: no sandbox");
+    env({ FACTORY_SANDBOX: "srt" }); assert.equal(wave()?.rule, "sandbox", "asked for in the environment");
+    env(); setting('FACTORY_TEST_CMD="x"\nexport FACTORY_SANDBOX="srt"   # on\n');
+    assert.match(wave()?.reason ?? "", /factory run <mission>/);
+    env({ FACTORY_SANDBOX: "off" }); assert.equal(wave()?.rule, "sandbox", "the project's setting wins, as in lib.sh");
+    env({ factory_in_sandbox: "1" }); assert.equal(wave(), null, "factory run's own Pi");
+    env({ FACTORY_BENCH: "1" }); assert.equal(wave(), null, "bench runs are not covered, and say so");
+    env(); assert.equal(wave("./.scratch/light/fix-1/workflows/x-light.js"), null, "the light lane is not covered");
+    for (const wf of ["./.scratch/light/../demo/workflows/x.js", "./.scratch/light/workflows/x-build-wave.js"]) assert.equal(wave(wf)?.rule, "sandbox", `a mission's wave: ${wf}`);
+    assert.equal(check({ tool: "subagent", input: { action: "status", id: "a" }, cwd: proj }), null);
+    setting("FACTORY_SANDBOX=off\n"); env({ FACTORY_SANDBOX: "srt" }); assert.equal(wave(), null, "the project turned it off");
+  } finally { env(); for (const k of ["FACTORY_SANDBOX", "factory_in_sandbox", "FACTORY_BENCH"]) if (keep[k] !== undefined) process.env[k] = keep[k]; rmSync(proj, { recursive: true }); }
+});

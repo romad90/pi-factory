@@ -292,9 +292,9 @@ npm install -g @anthropic-ai/sandbox-runtime@0.0.84
 
 Linux also needs `bubblewrap`, `socat` and `ripgrep` from its packages, and the right to make user namespaces. Ubuntu 24.04 and later refuse it until an administrator allows it. So does a container: with Docker, `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` is enough, without `--privileged` or root (D255).
 
-Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. `tests/sandbox.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
+Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it can't start, nothing runs: the factory never goes on without it. Run missions with `factory run <mission>` from a terminal: `/factory` refuses while the sandbox is on, because its agents would run outside (D263). `tests/sandbox.test.sh` attacks it, and runs each attack without the sandbox too, to show that the attack works. On ldap-gym it added 0.2 to 0.7 seconds to each check, and a full mission cost no more with it.
 
-**Still open:** agents can read the model key and, on macOS, reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
+**Still open:** the light lane's reviewer runs outside the sandbox. Agents can read the model key and, on macOS, reach the ports of your machine. They can change `node_modules`, so run `npm ci` before you run a mission's code yourself. Your commit and push hooks don't run in a sandboxed mission. [The cheat sheet](CHEATSHEET.md#9-safety-what-agents-can-never-do) has the full list, D252 the reasons.
 
 ## What it guarantees, and what it doesn't
 

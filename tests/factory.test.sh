@@ -1241,6 +1241,26 @@ if bash scripts/factory/integrate.sh demo 02-count "$work/02b.patch" >"$work/int
 grep -q 'conflicts with the current code' "$work/int.log" && [ -z "$(git status --porcelain -- src)" ] && [ -z "$(git diff --name-only --diff-filter=U)" ] \
   && grep -q 'n \* 2' src/tools/count.js && grep -q 'conflicts with code integrated' $m/verdicts/02-count-code.md \
   && t "a conflicting 3-way apply restores the tree and records a failed round (D80)" || fail "conflict" "$(cat "$work/int.log"; git status --short)"
+# D262: in a copy of the repo, so what follows still starts from here.
+cp -R "$(git rev-parse --show-toplevel)" "$work/undo"
+( cd "$work/undo/$(git rev-parse --show-prefix)"; git remote remove origin 2>/dev/null || true
+  # Another ticket changed a line next to the patch's: it applies with a 3-way merge only, and can't be reversed as it is.
+  seq 1 12 > src/tools/lines.txt; git add src; git commit -qm "test: lines"
+  sed 's/^6$/six/' src/tools/lines.txt > "$work/l"; cp "$work/l" src/tools/lines.txt; git diff --full-index -- src > "$work/3way.patch"; git checkout -q -- src
+  sed 's/^4$/four/' src/tools/lines.txt > "$work/l"; cp "$work/l" src/tools/lines.txt; git commit -qam "test: the line next to it"
+  cp .factory/commands.env "$work/undo.env"; printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="echo FAIL lines; exit 1"\n' > .factory/commands.env; git commit -qam "test: a red suite"
+  rm -f $m/verdicts/02-count-code.md; rc=0; bash scripts/factory/integrate.sh demo 02-count "$work/3way.patch" || rc=$?
+  git status --short -- src; echo "red: rc=$rc"
+  [ "$rc" = 1 ] && [ -z "$(git status --porcelain -- src)" ] && grep -q 'Result:\*\* FAIL' $m/verdicts/02-count-code.md || exit 1
+  # A test run that rewrites other files, and stages one: none of it is in the commit.
+  printf 'FACTORY_LINT_CMD="echo lint >> src/tools/count.js"\nFACTORY_TEST_CMD="grep -q six src/tools/lines.txt && ! grep -q lint src/tools/count.js && echo sneaked >> src/tools/count.js && echo new > src/tools/new.js && git add src/tools/new.js"\n' > .factory/commands.env
+  git commit -qam "test: a suite that rewrites the code"
+  rc=0; bash scripts/factory/integrate.sh demo 02-count "$work/3way.patch" > "$work/rewrite.log" 2>&1 || rc=$?; cat "$work/rewrite.log"
+  git show --stat --format=%s "$(cat $m/state/02-count.integrated)"; git status --short -- src
+  [ "$rc" = 0 ] && [ "$(git show --name-only --format= "$(cat $m/state/02-count.integrated)" | sed 's#.*/##')" = lines.txt ] \
+    && grep -q 'lint changed tracked files, put back: .*count.js' "$work/rewrite.log" && grep -q 'tests changed tracked files, put back: .*count.js.*new.js' "$work/rewrite.log" \
+    && [ -z "$(git status --porcelain -- src)" ] ) > "$work/undo.out" 2>&1 \
+  && t "integrate.sh: a red 3-way patch is taken back and is a round; a check that rewrites the code puts nothing in the commit (D262)" || fail "integrate undo" "$(cat "$work/undo.out")"
 # D84: a round that fails exactly like the one before escalates at once.
 printf 'FACTORY_LINT_CMD="true"\nFACTORY_TEST_CMD="echo \\"FAIL tests/count.test.js > counts 12ms\\"; exit 1"\n' > .factory/commands.env; git commit -qam "test: a red suite"
 echo 'export const count = (n) => n - 1;' > src/tools/count.js; git diff -- src > "$work/02c.patch"; git checkout -q -- src
@@ -2826,6 +2846,20 @@ rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash sc
 rc=0; out="$(FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?
 [ "$rc" = 3 ] && [ -f $r/state/PAUSED.md ] && [ ! -f $r/verdicts/01-run-code.md ] && echo "$out" | grep -q 'provider error' \
   && t "run.sh: a 429 from a worker pauses the mission, no round, exit 3 (D58)" || fail "run.sh provider" "rc=$rc $out"
+# D262: the provider stopped the first ticket of a wave; the second one's finished work is integrated before the pause.
+cp -R "$(git rev-parse --show-toplevel)" "$work/starved"
+( cd "$work/starved/$(git rev-parse --show-prefix)"; export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/starve"
+  bash scripts/factory/pause.sh resume runner >/dev/null; sed 's/01-run/00-first/g' $r/issues/01-run.md > $r/issues/00-first.md
+  git add -A; git commit -qm "test: a second ticket"; bash scripts/factory/human.sh approve runner tickets >/dev/null
+  cat > "$work/bin/starve" <<'STARVE'
+#!/usr/bin/env bash
+case "$1" in *-build-wave*.js) ;; *) echo "unexpected wave $1"; exit 1 ;; esac
+echo "[{\"ticket\":\"00-first\",\"patch\":null,\"ok\":false,\"error\":\"429 Too Many Requests: rate limit\"},{\"ticket\":\"01-run\",\"patch\":\"$FAKE_PATCH\",\"ok\":true}]"
+STARVE
+  chmod +x "$work/bin/starve"; rc=0; out="$(bash scripts/factory/run.sh runner --no-preflight 2>&1)" || rc=$?; echo "rc=$rc $out"
+  [ "$rc" = 3 ] && grep -q 'provider error on 00-first, mission paused (no round)' <<<"$out" && [ -f $r/state/PAUSED.md ] && [ ! -e $r/verdicts/00-first-code.md ] \
+    && [ -s $r/state/01-run.integrated ] && [ -e tests/run.test.js ] ) >"$work/starved.out" 2>&1 \
+  && t "run.sh: a provider error on one ticket pauses the mission after the wave's other tickets are integrated (D262)" || fail "run.sh starved wave" "$(cat "$work/starved.out")"
 # D257 (server-split): three workers' good work became three failed rounds, because the test tool could not start.
 cp -R "$(git rev-parse --show-toplevel)" "$work/setup"
 ( cd "$work/setup/$(git rev-parse --show-prefix)"; export FACTORY_RUNNER=fake FACTORY_FAKE_RUNNER="$work/bin/fakerun" FAKE_LOG="$work/setup-fake.log" FAKE_STATE="$work/setup-fake"
@@ -3688,6 +3722,9 @@ boxed env PI_ARGS_LOG="$work/pi.args" FACTORY_PI_BIN="$work/pi dir/pi bin" CRIT_
 grep -q '^agents|.*pi dir/pi bin -p x$' "$SRT_LOG" && grep -q 'sandboxed agents "\${pi_cmd\[@\]}" -p --mode json' scripts/factory/run.sh \
   && t "run.sh starts Pi in the sandbox, a path with spaces included (D252)" || fail "sandbox pi" "$(cat "$SRT_LOG")"
 # setup.mjs rehearses a person's own commands before any agent; bench.sh says it isn't covered.
+out="$(boxed bash scripts/factory/doctor.sh --quick demo --lead 2>&1 || true)"; out2="$(boxed bash scripts/factory/doctor.sh --quick demo 2>&1 || true)"
+grep -q '✗ sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. .*factory run demo' <<<"$out" && grep -q '✓ sandbox: with factory run, agents' <<<"$out2" \
+  && grep -q 'doctor.sh --quick \$1 --lead' "$root/.pi/prompts/factory.md" && t "pre-flight: with the sandbox on, /factory is refused and factory run is not (D263)" || fail "sandbox lead" "$out"
 naked="$(grep -nE 'bash -c "\$(FACTORY_(TEST|LINT|EXTRA|HEALTH)_CMD|cmd|c|2)"' scripts/factory/*.sh | grep -vE 'sandboxed check bash -c|/bench\.sh:' || true)"
 [ -z "$naked" ] && t "every script runs the project's commands through the sandbox (D252)" || fail "commands outside the sandbox" "$naked"
 if [ -n "$models_keep" ]; then printf '%s' "$models_keep" > "$PI_CODING_AGENT_DIR/models.json"; else rm -f "$PI_CODING_AGENT_DIR/models.json"; fi

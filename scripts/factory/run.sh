@@ -326,7 +326,7 @@ build() {
       const text = String(r.output || "") + "\n" + String(r.error || "");
       console.log([t, r.patch || "-", r.ok === false ? "no" : "yes", Buffer.from(text).toString("base64")].join(" "));
     }' "$RESULT" $tickets)" || stop 2 "cannot read the build wave's result: $RESULT"
-  local dead=""
+  local dead="" starved="" why=""     # starved: the tickets a provider error stopped
   while read -r t patch ok out; do
     [ "$patch" != - ] || patch=""
     out="$(printf '%s' "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(Buffer.from(s,"base64").toString()))')"
@@ -335,8 +335,7 @@ build() {
       if [ -n "$(key_error_line "$out")" ]; then dead="$out"; continue; fi
       line="$(provider_error_line "$out")"
       if [ -n "$line" ]; then
-        must record-no-patch.sh "$feature" "$t" --provider "$line"
-        stop 3 "provider error on $t, mission paused (no round): $line"
+        starved+="${starved:+ }$t"; why="$line"; continue
       fi
     fi
     # dn-unescape-968: Pi refused to start the worker (a tree that isn't clean).
@@ -363,8 +362,10 @@ Files that make the tree dirty: $(dirty_names "$(worktree_dirty)")"
       must record-no-patch.sh "$feature" "$t"
     fi
   done <<<"$rows"
+  for t in $starved; do must record-no-patch.sh "$feature" "$t" --provider "$why"; done
   setup_stop
   [ -z "$dead" ] || key_refused "$dead" "the build wave"
+  [ -z "$starved" ] || stop 3 "provider error on $starved, mission paused (no round): $why"
 }
 
 # B6: the contract wave's critic must have written contract-critique.md in this

@@ -210,6 +210,20 @@ const isAxisDispatch = (i, cwd = process.cwd()) => i.agent === "factory-review-a
   && Object.keys(i).every((k) => AXIS_ALLOWED.has(k) || k === "output" || k === "label")
   && (i.cwd === undefined || (typeof i.cwd === "string" && projectRoot(resolve(cwd, i.cwd)) === projectRoot(cwd) && resolve(cwd, i.cwd) === projectRoot(cwd)));
 
+// D263: with FACTORY_SANDBOX on, only `factory run` starts Pi in the sandbox
+// (sandbox.sh sets factory_in_sandbox). A mission wave started from any other Pi
+// would run its agents outside. Read as lib.sh does: commands.env wins. Not
+// covered, and said so in the cheat sheet: the light lane and bench runs.
+function outsideSandbox(cwd, workflow) {
+  if (process.env.factory_in_sandbox || process.env.FACTORY_BENCH === "1" || /(^|\/)\.scratch\/light\/[^/]+\/workflows\/[^/]+$/.test(resolve(cwd, workflow))) return false;
+  let v = "";
+  try {
+    for (const m of readFileSync(join(projectRoot(cwd), ".factory", "commands.env"), "utf8").matchAll(/^\s*(?:export\s+)?FACTORY_SANDBOX=(.*)$/gm))
+      v = m[1].replace(/\s*#.*/, "").replace(/["']/g, "").trim();
+  } catch { /* no settings file: the environment decides */ }
+  return !["", "0", "off"].includes(v || process.env.FACTORY_SANDBOX || "");
+}
+
 // Paths no agent writes or edits.
 const PROTECTED_WRITE = /^(\.git\/|\.factory\/|scripts\/factory\/|\.pi\/|\.github\/|\.gitlab-ci\.yml$|\.husky\/|\.pre-commit-config\.yaml$|lefthook\.yml$)/;
 // Paths no agent reads.
@@ -521,7 +535,9 @@ export function check({ tool, input = {}, cwd = process.cwd() }) {
     }
     input = withoutFreshOptions(input);
     const extra = Object.keys(input).filter((k) => !SUBAGENT_ALLOWED.has(k));
-    if (typeof input.workflow === "string" && WORKFLOW_FILE.test(input.workflow) && !extra.length && input.async !== true) return null;
+    if (typeof input.workflow === "string" && WORKFLOW_FILE.test(input.workflow) && !extra.length && input.async !== true)
+      return !outsideSandbox(cwd, input.workflow) ? null
+        : { rule: "sandbox", reason: "FACTORY_SANDBOX is on, and this Pi runs outside the sandbox, so its agents would too. Stop, and tell the human to run the mission from a terminal: factory run <mission>: blocked by the factory guard" };
     if (isAxisDispatch(input, cwd)) return null;
     return { rule: "lead", reason: `factory agents start only from a generated workflow file: subagent({ workflow: "<the WORKFLOW_FILE path workflow.sh printed>", options: { context: "fresh" }, async: false })${extra.length ? `, without ${extra.join(", ")}` : ""}: blocked by the factory guard` };
   }
