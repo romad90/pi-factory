@@ -1,6 +1,6 @@
 # P51. Fewer decisions per mission, so one person can run more of them: rules first, a lead agent in shadow
 
-**Status:** draft · **Effort:** M (one metric, one store column, one route, one agent brief, a cockpit line) · **Depends on:** P47's control plane and runner (D205, D215, D224), `resolve.sh` (D70), `human.sh` (D43), D225
+**Status:** closed (2027-01-02): the count is built (D226), repeated answers still become rules; the lead agent in shadow is dropped · **Effort:** M (one metric, one store column, one route, one agent brief, a cockpit line) · **Depends on:** P47's control plane and runner (D205, D215, D224), `resolve.sh` (D70), `human.sh` (D43), D225
 
 ## Problem
 

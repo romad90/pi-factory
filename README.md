@@ -23,7 +23,7 @@ Delegation needs three things:
 
 You give a job in one line, or write the spec yourself. For a job, scripts measure the code: what kind of software it is (an API, a bot, a batch job, a library) and what it talks to, tests, nesting, churn, importers, mutation scores, the public surface, and the risks an SRE looks for first. An architect then works the way a distinguished engineer would: it picks the lenses the problem needs (software engineering, reliability, computer science, security, product) and shows the evidence behind each, compares two or three strategies by value and cost, and splits the chosen one into missions whose done conditions are commands. A script holds it to the expectations you'd otherwise repeat (no refactor of weakly tested code before it is pinned; a library's public surface checked by a command; a fix that starts from a reproduction; security defaults left to your team), and a critic from another model family attacks the plan before you see it. You approve the plan once. Each mission then starts at its contract and ends when its done condition passes, run by a script. A contract of numbered assertions is written, attacked by a critic, and approved by you before any ticket exists. Fresh-context agents build tickets in parallel worktrees; each patch passes a guard, lint and tests before a reviewer from another model family sees it; a validator checks behavior against cases the workers never see; a ratchet and a code steward hold code health. Scripts decide every next step and keep the record in files. CI enforces the gates on every merge request. You come back at a handful of human steps: approve the contract, the design, the tickets, the merge.
 
-The principles, borrowed from Factory's *Missions* and hardened over six missions:
+The principles, borrowed from Factory's *Missions* and hardened over its missions:
 
 - **Fresh context per role.** Every role is a new subagent with a generated brief of file paths and only what its job needs, never the lead's summary.
 - **The contract before the code.** Assertion IDs, written, attacked, approved; a wrong assertion becomes an amendment, never a quiet edit.
@@ -81,7 +81,7 @@ The instruments. Everything below runs on your machine; transcripts and retros s
 
 The rule for every improvement: count before judging, compare on the same cases, and trust a judge only once it has been checked against labelled cases.
 
-> **Where this stands:** v1.4 (release candidates), six missions run on real projects. The last three: 12 tickets at 66% first-pass review and 14 human decisions; then 8 tickets at 100% and 2; then 4 tickets at 100%, zero questions, and one defect that every gate missed. These counts are small: 4 of 4 fits a true rate anywhere from 51% to 100%, so they show no trend yet. Step 2 on Boris Cherny's adoption ladder; Step 3 waits on item 3 above. See [docs/LADDER.md](docs/LADDER.md) and the [next release plan](docs/proposals/P23-gates-that-cannot-be-fooled.md#release-plan-what-goes-into-the-next-release).
+> **Where this stands:** v1.4. D245 replayed its rule on 35 past missions of the test project, and D240 counted 31 merged mission pull requests. Three earlier missions: 12 tickets at 66% first-pass review and 14 human decisions; then 8 tickets at 100% and 2; then 4 tickets at 100%, zero questions, and one defect that every gate missed. These counts are small: 4 of 4 fits a true rate anywhere from 51% to 100%, so they show no trend yet. Step 2 on Boris Cherny's adoption ladder; Step 3 waits on item 3 above. See [docs/LADDER.md](docs/LADDER.md) and the [roadmap](docs/ROADMAP.md).
 
 **Start here:** [INTENT.md](docs/INTENT.md) (why it exists and how we measure the gain) · [DESIGN.md](docs/DESIGN.md) (how it works and why, one idea per section) · [CHEATSHEET.md](CHEATSHEET.md) (everything you type) · [ADR-001](docs/adr/ADR-001-agentic-factory.md) (every decision, in order) · [proposals](docs/proposals/README.md) (what comes next, with evidence) · [mission 1 case study](docs/case-studies/mission-01.md)
 
@@ -352,8 +352,8 @@ tests/                     an end-to-end mission without models (about 330 check
 | v1.0 | Records that can't overstate; humans in one word; fix lane |
 | v1.1 | Code health (G5: ratchet + code steward), command and patch guards, ticket writer, practice packs |
 | v1.2–v1.3 | Monorepo projects, child-pipeline CI, a models profile per machine |
-| **v1.4** (release candidates) | Installed once per machine, program design, context repos and investigation, the run archive and the benchmark, setup by rehearsal, merge requests in one command, token measurement, private retros and `learn`, paired benchmark, verdict and git-state fixes, friction and post-merge review |
-| next | [P23](docs/proposals/P23-gates-that-cannot-be-fooled.md): the human's checks as commands (`blit prepare`, `blit verify`), canary releases, assertions checked by scripts, gate recall on seeded faults |
+| **v1.4** | Installed once per machine, program design, context repos and investigation, the run archive and the benchmark, setup by rehearsal, merge requests in one command, token measurement, private retros and `learn`, paired benchmark, verdict and git-state fixes, friction and post-merge review |
+| next | A checklist for configuration upgrades (P28), why a person had to step in (P30, P32), contracts that keep up with decisions (P34), one pull request per reviewable piece (P52): [docs/ROADMAP.md](docs/ROADMAP.md) |
 
 Earlier items and their status: [docs/ROADMAP.md](docs/ROADMAP.md). Larger changes, each with its evidence: [docs/proposals](docs/proposals/README.md).
 

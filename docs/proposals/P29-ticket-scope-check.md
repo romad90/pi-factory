@@ -1,6 +1,6 @@
 # P29. A patch stays inside its ticket: a scope check in code, flagged first, blocking once measured
 
-**Status:** draft: wait for 10 flags (see the [November assessment](assessment-2026-11.md)) · **Effort:** S · **Depends on:** coverage.sh's path reader (D125); changes `patch-guard.sh`, so a "guard change"
+**Status:** dropped (2027-01-02): it waited for 10 flags and nothing records a flag; `.factory/scoring/outside-ticket.md` samples the same fault · **Effort:** S · **Depends on:** coverage.sh's path reader (D125); changes `patch-guard.sh`, so a "guard change"
 
 ## Problem
 

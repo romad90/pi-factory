@@ -1,6 +1,6 @@
 # P25. What the first real job found
 
-Status: must-fixes 1–6 built (D113); the rest to re-read against the nightly backlog (see the [November assessment](assessment-2026-11.md)).
+Status: closed (2027-01-02): must-fixes 1–6 built (D113); the rest goes to the nightly learning run, not rechecked one by one.
 
 The job: a one-line refactor job on a TypeScript library inside a monorepo, run on the installed package (D105–D112). The architect step, the strategy critic, stacked job branches and the quota pause all ran for real. What broke, each with its fix:
 

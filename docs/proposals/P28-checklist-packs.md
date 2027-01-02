@@ -1,10 +1,10 @@
 # P28. Checklist packs: what a good contract looks like for a kind of change, asked in round 1
 
-**Status:** draft, first: evidence in hand (eslint-10) (see the [November assessment](assessment-2026-11.md)) · **Effort:** S · **Depends on:** nothing new (the slot exists)
+**Status:** next, first after 1.4.0 (2027-01-02); it takes P33's check of real values · **Effort:** S · **Depends on:** nothing new (the slot exists)
 
 ## Problem
 
-The contract author and the critic already read `docs/agents/contract-checklist-<domain>.md` (`.pi/skills/contract/SKILL.md`, line 10; `.pi/skills/contract-critic/SKILL.md`, line 10; both briefs say "every docs/agents/contract-checklist-*.md present"). No pack exists, in the factory or in any project. The eslint-10 critiques each say there are no domain checklist packs.
+The contract author and the critic already read `docs/agents/contract-checklist-<domain>.md` (`.pi/skills/contract/SKILL.md`, line 10; `.pi/skills/contract-critic/SKILL.md`, line 10; both briefs say "every docs/agents/contract-checklist-*.md present"). Two packs exist, `api` and `batch` (`packs/`), and neither fits a configuration change. The eslint-10 critiques each say there are no domain checklist packs.
 
 eslint-10 shows the cost. The change was a lint configuration, and the critic found its weak spots one at a time:
 

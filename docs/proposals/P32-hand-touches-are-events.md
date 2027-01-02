@@ -1,6 +1,6 @@
 # P32. Every hand touch is a learning event: fix the factory, not the feature
 
-**Status:** draft, early: fix the hand-commit count first (see the [November assessment](assessment-2026-11.md)) · **Effort:** S · **Depends on:** D114 (learning loop), D89 (hand commits counted)
+**Status:** next, second after 1.4.0, together with P30 (2027-01-02); hand edits are recorded with a reason (D186), the learning run does not read them yet · **Effort:** S · **Depends on:** D114 (learning loop), D89 (hand commits counted)
 
 ## Problem
 

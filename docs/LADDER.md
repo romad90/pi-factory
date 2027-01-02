@@ -12,7 +12,7 @@ flowchart LR
     style S3 stroke-dasharray: 5 5
 ```
 
-**Now:** Step 2 mechanics, trust layer, code-health gate and practice packs built (v1.1.0). **Evidence: 1 mission of 4.**
+**Now:** Step 2 mechanics, trust layer, code-health gate and practice packs built, now at v1.4. **Evidence:** more than 30 missions ran on the test project (D245), but nobody filled the log below after mission 1, so the exit criteria are not judged yet.
 **Target:** declare Step 2 solidly, from a laptop. **Long-term goal:** Step 3, still from a laptop.
 
 ---
@@ -72,10 +72,10 @@ Step 3 means agents delegate to agents and you supervise outcomes and exceptions
 | Nested delegation (reviewer → axes) | ✅ depth 2 in use |
 | Durable missions, resumable from files | ✅ state in files, pause/pickup (v1.0) |
 | Escalation only on exceptions | ✅ STEP codes + notifications; ⚠️ the contract and tickets are still yours |
-| Supervision you can read at a glance | ❌ READY report (v1.2), dashboard (v1.3) |
-| Safe autonomy: sandbox, least privilege, kill switch, no default egress | ⚠️ guards in place (D51); OS sandbox for commands next (S8, srt), micro-VM spike (X14), whole-mission isolation for Step 3 (S5, X13). Study: [research/agent-sandboxing.md](research/agent-sandboxing.md) |
-| Unattended missions that survive crashes, steerable from anywhere | ❌ candidate: a thin runner on Pi Durable (X13), after Step 2 |
+| Supervision you can read at a glance | ✅ the cockpit (D119–D123), and one page for every job (D215) |
+| Safe autonomy: sandbox, least privilege, kill switch, no default egress | ⚠️ guards (D51) and an OS sandbox (D252, D255), off by default; no forge account of its own (P46). Study: [research/agent-sandboxing.md](research/agent-sandboxing.md) |
+| Unattended missions that survive crashes, steerable from anywhere | ⚠️ the scheduler resumes a killed run (D202, D205) and a person answers from its page (D215); no runner in a container yet (P47) |
 | Code that stays understandable without a human reading every line | ✅ G5 steward + ratchet; your MR review becomes a spot check |
-| Triggered work (issue → mission) | ❌ after Step 2 is declared |
+| Triggered work (issue → mission) | ⚠️ a label starts a triage (D214, D221), not yet tried on a real GitLab; a person writes the spec (P48) |
 
-**Next:** run mission 2 on v1.1.0, do the retro, then contract quality and supervision (v1.2).
+**Next:** fill the evidence log from the run archive, then judge the four criteria.
