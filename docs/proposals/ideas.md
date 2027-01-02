@@ -205,6 +205,34 @@ Not taken: the plugin (interactive harnesses only, one-question modal gates), it
 
 To check first: `oxlint` and `@oxlint/plugins` at matching versions on the work machine's Node. After the next mission, one change at a time.
 
+## From Warp's factory files and Port's PortCon write-ups (January 2027)
+
+Read on 2027-01-02: the captions of Warp's [factory walkthrough](https://youtu.be/xOApfT-zMQ0) (machine-made, the screen not seen), Warp's [core factory components](https://github.com/warpdotdev/factory-components) and [course checkpoints](https://github.com/warpdotdev-demos/warp-learn-factory-checkpoints), and articles from both blogs. Most of what they show is here under other names. Four ideas are not, in the order to try them. A Claude session compared each one with `develop` at 1.4.0-rc.182.
+
+| Idea | Source | What we have today | For us | Fits |
+|---|---|---|---|---|
+| **Property tests**: state a rule that holds for every input, and let a tool search for an input that breaks it | Warp, [verification loop](https://www.warp.dev/blog/fix-your-agent-verification-loop): a round-trip rule on a Markdown editor found 8 edge cases at once | The contract checklists, the quality bar and the `tdd` skill never ask for one; only `diagnosing-bugs` mentions a fuzz loop | The contract author adds one property assertion when a mission touches a parser, a serializer or an escape rule ("parse, then format, gives the same value"). Seeded, for QB-TEST-03. The library is a new dependency, so a person approves it | P28, P23 |
+| **Score useless tests**: for each new test, which real defect would it alone catch? | Warp, the `test-quality` scorer | D97 names "redundant tests" and "a settled question asked again" as scoring dimensions; `.factory/scoring/` has neither file. The reviewer asks whether a test is missing, not whether one is surplus | Two files in `.factory/scoring/`. Evidence only, as D97 says. Keep Warp's exceptions: a small regression test, or a near-copy that reaches another branch, is not surplus | P14, P23 |
+| **Prior-art parity**: a new entry point is compared with the nearest existing one that does the same job, and each check the new one lacks is a finding | Warp, the `security-check` stage | No security axis yet (P21 is "keep, later") | One question for the reviewer when the diff adds an entry point. It names the file and line of both paths, and says what it did not check. A first step of P21 that needs no scanner | P21 |
+| **Merge risk on a draft the factory opens**: can it be undone, and what could it break | Warp, the [merge-risk skill](https://www.warp.dev/merge-risk) | The `/pr` template has "Door" and "Blast radius". The body `mr.sh` writes for a draft (D141) gives the criticality (D245) and neither of these | The same two lines in that draft, written from the record and labelled as a model's opinion. It changes no gate | D141, D245 |
+
+What would show each one failed:
+
+- **Property tests.** On the next three missions that touch a parser, they find no defect the example tests missed, and add review rounds.
+- **Useless tests.** A person reads the first 20 findings and disagrees with more than a quarter.
+- **Parity.** Seed a diff whose new entry point lacks a check its neighbour has. The reviewer misses it, or raises findings on the clean version.
+- **Merge risk.** Over ten drafts the two lines never change what the person reads first.
+
+To measure before deciding: Warp reports that one agent per stage cost much more than one agent for most of the work. Our reviewers and validators stay fresh and separate on purpose (D31, D32). The bench (D98) could compare the building steps only.
+
+Not taken:
+
+- An agent that merges its own low-risk work. P44 stays rejected: 3 of 20 mission PRs were wrong after every gate ([December review](review-tactics-2026-12.md)).
+- A model that picks the next stage from a prompt: `next.sh` decides (D91).
+- The hosted platforms.
+
+Both vendors sell factories, so their figures are claims.
+
 ## From our own manual labor (onboarding mission 4, October 2026)
 
 Not borrowed: seen in our own evening of setup, each a person doing a script's job. Ranked by human time saved.
@@ -258,5 +286,6 @@ Each of these tools keeps something we don't want to give away: the runtime (Ope
 - [Machinist](https://github.com/owainlewis/machinist)
 - [afonsoft/skills](https://github.com/afonsoft/skills)
 - [Warp Factories documentation](https://docs.warp.dev/factories/), [Latent Space: software factories](https://latent.space/p/software-factories)
+- [Warp factory components](https://github.com/warpdotdev/factory-components), [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), [Port on its own bug line](https://www.port.io/blog/ai-agents-fix-bugs), [Port on Cursor's factory](https://www.port.io/blog/cursor-ai-agents-software-factory)
 - [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model)
 - [anti-slop](https://github.com/dmmulroy/anti-slop)
