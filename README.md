@@ -329,7 +329,7 @@ Then put `FACTORY_SANDBOX=srt` in the project's `.factory/commands.env`. If it c
 .pi/agents/factory/        14 factory agents (model + thinking in frontmatter; your models override them per machine)
 .pi/extensions/            factory-guard.ts: the command guard
 .pi/prompts/               /factory, /factory-job, /factory-approve|decide|amend|accept-unverified|accept-size|pause|fix|light
-.pi/skills/                mattpocock/skills v1.3.1 (pinned) + contract, contract-critic, verify-behavior, ticket-writer, code-steward, mission-retro, deep-prompt
+.pi/skills/                mattpocock/skills v1.3.1 (pinned) + contract, contract-critic, verify-behavior, ticket-writer, code-steward, mission-retro, deep-prompt, repository-retrospective
 .pi/settings.json          builtins off, model scope, retry for shared quotas
 .factory/                  briefs, skills pin, model families, commands.env, behavior-paths, VERSION
 scripts/factory/           the factory: next, workflow, brief, integrate, collect, gate, human, fix, mr, bench, archive, tokens, frictions, retro, learn, …
