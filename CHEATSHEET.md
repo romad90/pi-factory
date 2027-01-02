@@ -302,7 +302,7 @@ What holds (each rule has a test, D101):
 With the sandbox on, run missions from a terminal with `factory run <mission>`. `/factory` refuses, because agents it starts are outside the sandbox (D263).
 
 What the sandbox leaves open:
-- The light lane's reviewer (`/factory-fix`, `/factory-light`) runs outside it.
+- The light lane's reviewer (`/factory-fix`, `/factory-light`) and the lenses of `repository-retrospective` run outside it.
 - Agents can read the model key, and Pi's login file.
 - On macOS, the ports of this machine are open to agents and tests, the control plane's included.
 - `node_modules` can be written: run `npm ci` before you run a mission's code yourself.
@@ -404,6 +404,7 @@ Every factory agent gets its role's skills, plus one it may load when its task c
 | `to-spec`, `to-tickets` | you, to turn a conversation into a spec or tickets outside a mission |
 | `pr`, `mission-retro`, `retro` | the lead or you, at `STEP: pr` and after the MR |
 | `handoff` | you, to pass a session on to another agent |
+| `repository-retrospective` | you, on a whole repository or one subsystem: what to keep, fix, simplify or delete, with evidence. On a whole repository it ends by updating `README.md` (D264) |
 | `improve-codebase-architecture`, `teach` | you: a report of design opportunities; a lesson on a concept |
 | `setup-matt-pocock-skills`, `setup-pre-commit` | you, once per repository |
 

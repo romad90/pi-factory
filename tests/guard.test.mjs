@@ -554,3 +554,12 @@ test("D263: with the sandbox on, a mission wave starts only from a Pi that is in
     setting("FACTORY_SANDBOX=off\n"); env({ FACTORY_SANDBOX: "srt" }); assert.equal(wave(), null, "the project turned it off");
   } finally { env(); for (const k of ["FACTORY_SANDBOX", "factory_in_sandbox", "FACTORY_BENCH"]) if (keep[k] !== undefined) process.env[k] = keep[k]; rmSync(proj, { recursive: true }); }
 });
+
+test("D264: the call repository-retrospective documents is one the guard allows", () => {
+  const skill = readFileSync(new URL("../.pi/skills/repository-retrospective/SKILL.md", import.meta.url), "utf8");
+  const call = skill.match(/`subagent\((\{.*\})\)`/);
+  assert.ok(call, "the skill shows its call");
+  const input = JSON.parse(call[1].replace(/([{,]\s*)(\w+):/g, '$1"$2":'));
+  assert.equal(check({ tool: "subagent", input, cwd: main }), null);
+  assert.equal(check({ tool: "subagent", input: { ...input, agent: "explore" }, cwd: main })?.rule, "lead");
+});

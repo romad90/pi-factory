@@ -4124,6 +4124,7 @@ miss=""
 for f in "$root"/.pi/agents/factory/*.md; do grep -Eq "^skills: .*\\bdeepen-prompt\\b" "$f" || miss+=" $(basename "$f"):deepen-prompt"; done
 grep -Eq "^skills: .*\\bdiagnosing-bugs\\b" "$root/.pi/agents/factory/factory-investigator.md" || miss+=" investigator:diagnosing-bugs"
 for d in "$root"/.pi/skills/*/; do s="$(basename "$d")"; grep -qF "\`$s\`" "$root/CHEATSHEET.md" || miss+=" cheatsheet:$s"; done
+! grep -rlq spawn_subagent "$root/.pi/skills" || miss+=" a skill names spawn_subagent, a tool Pi does not have (D264)"
 [ -z "$miss" ] && t "every agent may load the open skill, and the cheat sheet says who uses each skill (D197)" || fail "open skills" "$miss"
 # The release step that opens roadmap items as issues (CONTRIBUTING.md), on a
 # fixture with a stand-in gh: a dry run lists what is new and creates nothing.
