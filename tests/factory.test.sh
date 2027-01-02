@@ -966,6 +966,16 @@ grep -q 'This review was asked for again: sockets go in the temp folder' <<<"$rb
   && t "the reviewer's brief says why the review runs again and what stopped the last one (server-split)" || fail "rereview reason in brief" "$(tail -40 <<<"$rb")"
 ! grep -q 'unix socket' <<<"$rb" && grep -q 'unix socket.*os.tmpdir()' <<<"$(FACTORY_SANDBOX=srt bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" \
   && t "with the sandbox on, the brief says where a unix socket can be made (server-split: two reviews lost to EPERM)" || fail "sandbox line in brief"
+# E143-E146 (learn 2027-01-02): with the sandbox on, /tmp refused three workers
+# of one mission (EPERM), and no brief named a place for a worker's working
+# files: they tried node_modules/ and .factory/, and the guard refused four calls.
+wbs="$(FACTORY_SANDBOX=srt bash scripts/factory/brief.sh worker demo 01-hello "$c1")"
+grep -qF 'Working files you need (a probe, a diff, a log) go under .scratch/demo/tmp/ in your worktree' <<<"$wbs" \
+  && grep -qF 'Working files you need (a probe, a diff, a log) go under .scratch/demo/tmp/ in your worktree' <<<"$(bash scripts/factory/brief.sh worker demo 01-hello "$c1")" \
+  && ! grep -q "relative to the project at" <<<"$wbs" \
+  && t "the worker's brief names its working folder, .scratch/<mission>/tmp/ in its worktree (E143-E146)" || fail "worker working folder" "$(grep -n -i 'working\|tmp' <<<"$wbs")"
+grep -qF '<(...)' <<<"$wbs" && grep -qF '<(...)' <<<"$(FACTORY_SANDBOX=srt bash scripts/factory/brief.sh reviewer demo 01-hello "$c1")" && ! grep -qF '<(...)' <<<"$rb" \
+  && t "with the sandbox on, the brief says process substitution fails there (E149: diff <(...) got EPERM twice)" || fail "process substitution in brief"
 rm -f $m/state/01-hello.stuck $m/state/01-hello.not-run $m/state/01-hello.not-run-verdict.md $m/verdicts/01-hello-code.md
 # D142 (end-issue-845, server-survives-bad-input): an integrated fix failed on
 # evidence no worker can produce, went back to build, and lost two rounds.
