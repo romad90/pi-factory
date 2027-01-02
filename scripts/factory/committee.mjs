@@ -101,7 +101,7 @@ export function tsvRow(name, c) {
     l.production.added, l.production.deleted, l.tests.added, l.tests.deleted, l.docs.added, l.docs.deleted].map(v).join("\t");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
   if (a[0] === "--tsv") {
     console.log(COLS.join("\t"));
