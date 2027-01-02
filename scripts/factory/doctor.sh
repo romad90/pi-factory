@@ -3,7 +3,7 @@
 # CI covers the repo itself (skills pin, models, gates); this covers the laptop.
 #
 # Usage: scripts/factory/doctor.sh            full check (after install, model changes)
-#        scripts/factory/doctor.sh --quick [mission]
+#        scripts/factory/doctor.sh --quick [mission] [--lead]   (--lead: asked by /factory, D263)
 #                                             pre-flight before every /factory run (D46);
 #                                             with a mission, also its name and branch (D67)
 set -uo pipefail
@@ -47,7 +47,9 @@ if [ "${1:-}" = "--quick" ]; then
   if sandbox_on; then
     if out="$(sandboxed agents true 2>&1)"; then
       v="$("${FACTORY_SRT_BIN:-srt}" --version 2>/dev/null || true)"
-      ok "sandbox: agents and the project's commands run in srt ${v:-?}"
+      # D263: srt starts here, but a /factory lead's own agents are not in it.
+      if [ "${3:-}" = --lead ]; then bad "sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. Run the mission from a terminal: factory run ${2:-<mission>}"
+      else ok "sandbox: with factory run, agents and the project's commands run in srt ${v:-?}"; fi
       [ "$v" = "$SRT_VERSION" ] || printf '  ! srt is %s, the factory was tried with %s\n' "${v:-unknown}" "$SRT_VERSION"
     else bad "sandbox: ${out:-srt could not start}"; fi
   fi

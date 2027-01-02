@@ -299,7 +299,10 @@ What holds (each rule has a test, D101):
 - **Approvals need the human's `decisions.tsv` row.**
 - **The patch guard** re-checks every patch; MRs are opened by a person.
 
+With the sandbox on, run missions from a terminal with `factory run <mission>`. `/factory` refuses, because agents it starts are outside the sandbox (D263).
+
 What the sandbox leaves open:
+- The light lane's reviewer (`/factory-fix`, `/factory-light`) runs outside it.
 - Agents can read the model key, and Pi's login file.
 - On macOS, the ports of this machine are open to agents and tests, the control plane's included.
 - `node_modules` can be written: run `npm ci` before you run a mission's code yourself.

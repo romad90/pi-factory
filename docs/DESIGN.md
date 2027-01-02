@@ -99,6 +99,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 | The reviewer judges the mission's diff from the mission base; a FAIL the reviewer marks `**Cause:** process` is not a build round and goes back to review (D142) | A reviewer failed a file a later round had edited, and a review that couldn't finish cost a ticket one of its three rounds (6 of 8 retros). |
 | A mission stops for you at its cost cap, between waves (`FACTORY_MAX_COST`, D248) | Nothing stopped one mission for its cost: the step limit counts steps, and the day's cap (D207) holds back only new queued runs. |
 | Agents and the project's commands can run in a sandbox (`FACTORY_SANDBOX=srt`, D252, D255) | The guard reads command lines, and a script an agent writes gets past it (D101). The operating system does not read: it refuses. |
+| With the sandbox on, the guard refuses a mission wave started outside it (D263) | `/factory` started its agents outside while the pre-flight said they were inside. `factory run` starts them in it. |
 | Pre-flight and automatic checkpoints (D46) | A dropped VPN produced seven errors instead of one message; checkpoints were typed about ten times per mission. |
 
 The full table of what is manual, what is automatic and why is in [the cheat sheet §1](../CHEATSHEET.md#1-who-does-what-manual-automatic-and-why).
@@ -140,6 +141,7 @@ The factory builds and maintains bots, APIs, front ends and batch jobs, in any l
 | Models set once per machine (D55) | Re-entering nine models per repo is error-prone busywork, and the rules (families, scope) don't change between repos. |
 | Gates in a child pipeline (D57) | A gate that never starts, or whose failure doesn't block, is worse than none: it looks enforced. Child pipelines need the MR passed down and `strategy: depend`. |
 | A provider error is not a round (D58) | Escalation measures the code, not the gateway. A 429 that counts as a round escalates tickets nobody wrote; pausing keeps the rounds for real failures. |
+| A check's own changes never land, and a red patch goes back path by path (D262) | The patch guard reads the patch, not what a test run writes afterwards. A reversed patch can fail after a 3-way apply and leave the change behind. |
 | Probe the gateway, not only the config (D59) | A config can be valid and still fail on the gateway: refused model, thinking level, message order, quota. Two small requests per model find it in seconds, before a wave spends rounds. |
 | The worktree is the patch of last resort (D60) | A run that changed files must never count as "no patch". When the wave returns no path, `integrate.sh` rebuilds the patch from the worker's worktree instead of trusting the lead to look for it. |
 | A contract can freeze paths (D61) | A maintenance mission must not change the code it describes. Prose didn't stop a worker; the patch guard does, before anything is applied. Tests next to the code stay allowed. |

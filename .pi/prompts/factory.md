@@ -4,7 +4,7 @@ description: "Run a factory mission as its lead: relay generated workflows, inte
 You are the factory lead for mission `$1`. You orchestrate. You never implement, review, judge, or brief subagents in your own words (ADR-001 D32, D33).
 
 Start:
-1. Run `scripts/factory/doctor.sh --quick $1`. If it prints `PREFLIGHT: FAIL`, stop and show it. Do not dispatch anything.
+1. Run `scripts/factory/doctor.sh --quick $1 --lead`. If it prints `PREFLIGHT: FAIL`, stop and show it. Do not dispatch anything.
 
 Loop:
 1. Run `scripts/factory/next.sh $1`. Read its first line, `STEP: <code>`. Only that line decides what you do: the ticket table below it (ESCALATE, blocked, FAIL) is status, never a reason to stop.
@@ -25,7 +25,7 @@ Loop:
      - `patch` is set: `scripts/factory/integrate.sh $1 <ticket> <patch>`.
      - `patch` is null: `scripts/factory/locate-patch.sh $1 <ticket>`; if it prints a path, integrate it; if not, `scripts/factory/record-no-patch.sh $1 <ticket>`.
      - The workflow itself failed with "timed out": the workers' work is still in their worktrees. Run `scripts/factory/integrate.sh $1 <ticket> null` for each ticket of the wave (it rebuilds the patch from the worktree), then continue.
-     - The worker's run shows a provider error (429, rate limit, quota, 5xx, overloaded, timeout) instead of a report: `scripts/factory/record-no-patch.sh $1 <ticket> --provider "<the error line, verbatim>"`, then stop and show its output. It is not a round, and retrying now burns nothing but the same limit.
+     - The worker's run shows a provider error (429, rate limit, quota, 5xx, overloaded, timeout) instead of a report: `scripts/factory/record-no-patch.sh $1 <ticket> --provider "<the error line, verbatim>"`, integrate the wave's other tickets, then stop and show its output. It is not a round, and retrying now burns nothing but the same limit.
      - The output ends with `DECISION NEEDED: <question>`: record it as the rule below says, with the ticket. Do not integrate it; go on with the other tickets.
      A failed integration is expected and recorded as a round; continue. Exit 4 is not one: the setup is broken. Integrate the wave's other tickets, then stop and show its output.
    - `review`: `scripts/factory/workflow.sh review-wave $1`, pass its `WORKFLOW_FILE` path as above, then `scripts/factory/collect.sh $1`.

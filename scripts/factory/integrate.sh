@@ -115,6 +115,7 @@ fi
 # D80: a 3-way apply can still conflict (two tickets of a wave changed the
 # same lines). Never leave a conflicted tree: put the touched paths back as
 # HEAD has them and record a failed round, so the ticket rebuilds on HEAD.
+before="$(git write-tree)"
 if ! project_apply --3way --index "$patch" > "$(mktemp)" 2>&1; then
   root="$(git rev-parse --show-toplevel)"
   conflicted="$(git -C "$root" diff --name-only --diff-filter=U)"
@@ -140,11 +141,24 @@ fi
 mkdir -p "$dir/logs" "$dir/state"
 log="$dir/logs/$ticket-integrate.log"
 : > "$log"
+# D262: what the patch guard passed is what each check sees and what is
+# committed. A check can rewrite a tracked file (a snapshot, a fixture, or the
+# worker's own test doing it on purpose): it is put back, and named.
+ours=(-- . ":(exclude)${FACTORY_DIR}")
+passed="$(git write-tree)"
+put_back() {                 # <label>
+  local f; f="$({ git diff --name-only "$passed" "${ours[@]}"; git diff --cached --name-only "$passed" "${ours[@]}"; } | sort -u | paste -sd' ' -)"
+  [ -n "$f" ] || return 0
+  echo "  ! $1 changed tracked files, put back: $f" | tee -a "$log"
+  git restore --source="$passed" --staged --worktree "${ours[@]}" && git diff --quiet "$passed" "${ours[@]}" && return 0
+  echo "  ! they could not be put back" | tee -a "$log"; return 1
+}
 run_check() {                # <label> <command>
   [ -n "$2" ] || { echo "  - $1: not configured (.factory/commands.env)" | tee -a "$log"; return 0; }
   echo "  - $1: $2" | tee -a "$log"
   local rc=0; sandboxed check bash -c "$2" >>"$log" 2>&1 || rc=$?
-  cant_start "$rc" "$2"; return "$rc"
+  cant_start "$rc" "$2"; put_back "$1" || return 1
+  return "$rc"
 }
 nostart=""
 cant_start() { case "$1" in 126|127) nostart="$2" ;; esac; }
@@ -155,7 +169,8 @@ check_lint() {                # D62: only errors new against the baseline fail
   echo "  - lint: $FACTORY_LINT_CMD (new errors only, vs $FACTORY_LINT_BASELINE)" | tee -a "$log"
   local out rc=0; out="$(mktemp)"; run_lint "$out" 2>/dev/null || { rc=1; cant_start "${lint_rc:-}" "$FACTORY_LINT_CMD"; }
   [ "$rc" -eq 0 ] || lint_fail="$(sed -n '/^lint: new errors/,$p' "$out" | sed -n '2,6p' | sed 's/^ *//' | paste -sd ';' -)"
-  cat "$out" >> "$log"; rm -f "$out"; return "$rc"
+  cat "$out" >> "$log"; rm -f "$out"; put_back lint || return 1
+  return "$rc"
 }
 
 echo "Integrating $ticket on $(git rev-parse --short HEAD)"
@@ -170,7 +185,10 @@ Factory-Run: $run" -- . ":(exclude)${FACTORY_DIR}"
   # D256: what a person is asked to read stays small enough to read.
   bash "$here/pieces.sh" built "$feature" "$ticket"
 else
-  project_apply -R --index "$patch"
+  # D262: not `apply -R`: after a 3-way apply the patch's context is not the
+  # code's, and the reverse can fail. Each path it touched goes back as it was.
+  [ "$before" = "$passed" ] || git diff --name-only --no-renames -z "$before" "$passed" \
+    | GIT_LITERAL_PATHSPECS=1 git -C "$(git rev-parse --show-toplevel)" restore --source="$before" --staged --worktree --pathspec-from-file=- --pathspec-file-nul
   # D257: a command that can't start without the change either is the setup's.
   if [ -n "$nostart" ]; then
     rc=0; sandboxed check bash -c "$nostart" >/dev/null 2>&1 || rc=$?
