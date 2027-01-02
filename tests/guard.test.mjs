@@ -304,6 +304,20 @@ test("D101: agents don't write .factory/, context repos or approvals through bas
   assert.equal(sh("grep -n 'Contract approved' .scratch/m/spec.md"), null, "reading the line is fine");
   assert.equal(check({ tool: "bash", input: { command: "scripts/factory/human.sh approve m" }, cwd: workerWt })?.rule, "approval", "a worker never runs a human gate");
   assert.equal(check({ tool: "bash", input: { command: "scripts/factory/human.sh accept-size m 01-a why" }, cwd: workerWt })?.rule, "approval", "nor says a piece is small enough to review (D256)");
+  // The dispatcher runs the same scripts (factory <name> = scripts/factory/<name>.sh): another spelling of a person's step is the same step.
+  const ruleOf = (command, cwd) => check({ tool: "bash", input: { command }, cwd })?.rule ?? null;
+  for (const f of ["scripts/factory/factory.sh", "bash scripts/factory/factory.sh", "'/opt/pkg/scripts/factory/factory.sh'", "factory", "blit", "FACTORY_X=1 factory", "cd /tmp && blit", "/usr/local/bin/blit", "bash -c 'factory"]) {
+    const end = f.includes("-c '") ? "'" : "";
+    for (const sub of ["approve m", "amend m x", "decide m yes", "accept-unverified m ALL why", "accept-size m 01-a why"])
+      assert.equal(ruleOf(`${f} human ${sub}${end}`, workerWt), "approval", `worker should be blocked: ${f} human ${sub}`);
+    for (const cwd of [workerWt, proj]) {
+      assert.equal(ruleOf(`${f} merge m${end}`, cwd), "publish", `should block: ${f} merge`);
+      assert.equal(ruleOf(`${f} context release m${end}`, cwd), "context", `should block: ${f} context release`);
+    }
+  }
+  for (const cmd of ["factory next m", "scripts/factory/factory.sh status", "factory context check m", "blit verify m", "scripts/factory/self-check.sh m", "grep -rn 'factory human approve' docs", "grep -rn 'blit merge' docs", "git log --grep 'factory merge'", "echo 'the factory merge step'"])
+    for (const cwd of [workerWt, proj]) assert.equal(ruleOf(cmd, cwd), null, `should allow: ${cmd}`);
+  assert.equal(ruleOf("factory human approve m", proj), ruleOf("scripts/factory/human.sh approve m", proj), "the lead relays a person's word by either name");
   mkdirSync(join(proj, ".scratch", "m"), { recursive: true });
   writeFileSync(join(proj, ".scratch/m/spec.md"), "# Spec\n\n**Contract approved:** 2026-10-01 — by Human\n");
   const at = (tool, input) => check({ tool, input, cwd: proj });
