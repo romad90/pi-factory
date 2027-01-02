@@ -12,7 +12,9 @@
 #                                                  corrected since the mission forked (D198), in
 #                                                  .scratch/<mission>/proposed-rules.md; AGENTS.md unchanged
 #        scripts/factory/retro.sh rules-accept <mission>  copy the rules the person ticked there to
-#                                                  AGENTS.md under "## Project rules"
+#                                                  AGENTS.md under "## Project rules"; for a ticked
+#                                                  [lint candidate], print the command that starts
+#                                                  a fix for its check instead (D266)
 #
 # Why: a retro written by the lead from its own session sees only that session
 # (mission 4 on a real project: the retro covered the last day, missed the

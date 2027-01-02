@@ -251,7 +251,7 @@ In Pi, from the project: trust it once (that loads the command guard), then `/su
 | See where a mission is | `blit next <mission>`, or the read-only cockpit: `blit cockpit` |
 | Open the merge request | `blit mr <mission>` (title and description from `pr.md`) |
 | Write the retro, privately | `/skill:mission-retro`, then after the merge `scripts/factory/retro.sh close <mission>` |
-| Keep a correction as a project rule | after `retro.sh close`, edit and tick the drafts in `.scratch/<mission>/proposed-rules.md`, then `scripts/factory/retro.sh rules-accept <mission>` |
+| Keep a correction as a project rule | after `retro.sh close`, edit and tick the drafts in `.scratch/<mission>/proposed-rules.md`, then `scripts/factory/retro.sh rules-accept <mission>`. For a rule a tool can check, it offers a small fix instead of a sentence |
 | See where tokens and friction went | `blit tokens <mission>`, `blit frictions <mission>` |
 
 What stays manual, what is automatic and why, the full list of commands, troubleshooting and model notes: [the cheat sheet](CHEATSHEET.md).
