@@ -20,6 +20,9 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 // Command position: start, or after ; & | ( ` $( , then any wrappers.
 const CMDPOS = String.raw`(?:^|[;&|(\x60]|\$\()\s*(?:(?:sudo|nohup|exec|time|command|builtin|nice(?:\s+-n\s*\S+)?|timeout\s+\S+|xargs(?:\s+-\S+)*|env(?:\s+-\S+)*|\w+=\S*|(?:ba|z|da|k)?sh\s+-c)\s+)*`;
+// The dispatcher in command position: `factory <name>` (or blit, or factory.sh by its
+// path) runs scripts/factory/<name>.sh, so a rule on a script's name covers this spelling too.
+const DISPATCH = String.raw`${CMDPOS}(?:(?:ba|z|da|k)?sh\s+|\.\s+|source\s+)?(?:-\S+\s+)*["']?(?:[^\s"';&|]*\/)?(?:factory(?:\.sh)?|blit)["']?\s+`;
 // Bash commands that are never an agent's to run. Each: [rule, regex, reason].
 const BASH_RULES = [
   // Destruction outside the worktree, or of the repo itself
@@ -70,12 +73,14 @@ const BASH_RULES = [
   ["forge", new RegExp(`${CMDPOS}(?:\\S*\\/)?(?:gh|glab|hub)(?=\\s|$|[;&|)])`), "the forge's CLI (gh, glab, hub): the factory's scripts open and read pull requests, an agent never does"],
   // P36, D233: a person starts the merge train. Reading the script passes.
   ["publish", new RegExp(`${CMDPOS}(?:(?:ba|z|da|k)?sh\\s+|node\\s+|\\.\\s+|source\\s+)?(?:-\\S+\\s+)*["']?(?:[^\\s"';&|]*\\/)?factory\\/merge\\.(?:sh|mjs)\\b`), "merging pull requests (merge.sh is a person's command)"],
+  ["publish", new RegExp(`${DISPATCH}merge(?=[\\s"';&|)]|$)`), "merging pull requests (merge.sh is a person's command)"],
   // The guard itself
   ["guard", /FACTORY_GUARD\s*=/, "changing the guard"],
   // Context repos (D99): read them, never act in them. git there is analysed
   // below (gitCalls): only read-only subcommands pass.
   ["context", /(>>?|\btee\b|\bsed\s+[^;&|]*-i|\b(cp|mv|install|ln|chmod|chown|rm|touch|truncate|patch|rsync)\b)[^;&|]*\.factory\/context\b/, "changing a context repo (read-only: it changes through its own team)"],
   ["context", /\bcontext\.sh\b[^;&|]*\brelease\b/, "giving a context repo write permission back (the human's step)"],
+  ["context", new RegExp(`${DISPATCH}context\\b[^;&|]*\\brelease\\b`), "giving a context repo write permission back (the human's step)"],
   // The factory's own folder (D101): agents change it with no tool, bash included.
   ["paths", />>?\s*[^\s;&|]*\.factory(\/|\s|$)|\btee\b[^;&|]*\.factory(\/|\s|$)|\bsed\s+[^;&|]*-i[^;&|]*\.factory(\/|\s|$)|\b(cp|mv|install|ln|rsync)\b[^;&|]*\s[^\s;&|]*\.factory(\/[^\s;&|]*)?\s*($|[;&|)])|\b(chmod|chown|rm|touch|truncate)\b[^;&|]*\.factory(\/|\s|$)|\bdd\b[^;&|]*\bof=[^\s;&|]*\.factory\//, "writing into .factory/ (the factory's configuration and context repos)"],
   // Approvals are the human's (D101): a line counts only with its decisions.tsv
@@ -111,6 +116,7 @@ const WORKER_BASH_RULES = [
   ["network", new RegExp(`${CMDPOS}(?:\\S*\\/)?(python[\\d.]*|node|nodejs|ruby|perl|php|deno|bun)\\s+(?:-\\S+\\s+)*?(?:-c|-e|-E|--eval|-p|--print|-r\\s*\\S*\\s+-e)\\s[^;&|]*?(urllib|requests|http\\.client|httpx|aiohttp|socket|fetch\\s*\\(|https?:\\/\\/|Net::HTTP|LWP|axios|undici|net\\.connect|XMLHttpRequest|WebSocket|curl_)`), "network access through an interpreter from a worker"],
   // A worker never answers for the human (D101).
   ["approval", /\bhuman\.sh\s+(approve|amend|decide|accept-unverified|accept-size)\b/, "a worker running a human gate"],
+  ["approval", new RegExp(`${DISPATCH}human\\s+(approve|amend|decide|accept-unverified|accept-size)\\b`), "a worker running a human gate"],
   // D100: the linked dependency folders belong to the main checkout.
   ["deps", /(>>?|\btee\b|\bsed\s+-i|\b(cp|mv|rm|ln|chmod|chown|touch|patch|install|truncate)\b)[^;&|]*(^|[\s/"'])(node_modules|\.venv)\//, "changing the shared dependency folder (it is the main checkout's, linked into the worker)"],
 ];
