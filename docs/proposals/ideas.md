@@ -207,7 +207,7 @@ To check first: `oxlint` and `@oxlint/plugins` at matching versions on the work 
 
 ## From Warp's factory files and Port's PortCon write-ups (January 2027)
 
-Read on 2027-01-02: the captions of Warp's [factory walkthrough](https://youtu.be/xOApfT-zMQ0) (machine-made, the screen not seen), Warp's [core factory components](https://github.com/warpdotdev/factory-components) and [course checkpoints](https://github.com/warpdotdev-demos/warp-learn-factory-checkpoints), and articles from both blogs. Most of what they show is here under other names. Four ideas are not, in the order to try them. Each was checked against `develop` at 1.4.0-rc.182.
+Read on 2027-01-02: the captions of Warp's [factory walkthrough](https://youtu.be/xOApfT-zMQ0) (machine-made, the screen not seen), Warp's [core factory components](https://github.com/warpdotdev/factory-components) and [course checkpoints](https://github.com/warpdotdev-demos/warp-learn-factory-checkpoints), and articles from both blogs. Most of what they show is here under other names. Four ideas are not, in the order to try them. A Claude session compared each one with `develop` at 1.4.0-rc.182.
 
 | Idea | Source | What we have today | For us | Fits |
 |---|---|---|---|---|
@@ -220,12 +220,18 @@ What would show each one failed:
 
 - **Property tests.** On the next three missions that touch a parser, they find no defect the example tests missed, and add review rounds.
 - **Useless tests.** A person reads the first 20 findings and disagrees with more than a quarter.
-- **Parity.** On a seeded diff whose new entry point lacks a check its neighbour has, the reviewer misses it, or it raises findings on the clean version.
+- **Parity.** Seed a diff whose new entry point lacks a check its neighbour has. The reviewer misses it, or raises findings on the clean version.
 - **Merge risk.** Over ten drafts the two lines never change what the person reads first.
 
 To measure before deciding: Warp reports that one agent per stage cost much more than one agent for most of the work. Our reviewers and validators stay fresh and separate on purpose (D31, D32). The bench (D98) could compare the building steps only.
 
-Not taken: an agent that merges its own low-risk work (P44 stays rejected; 3 of 20 mission PRs were wrong after every gate, see the [December review](review-tactics-2026-12.md)); a model that picks the next stage from a prompt (`next.sh` decides, D91); the hosted platforms. Both vendors sell factories, so their figures are claims.
+Not taken:
+
+- An agent that merges its own low-risk work. P44 stays rejected: 3 of 20 mission PRs were wrong after every gate ([December review](review-tactics-2026-12.md)).
+- A model that picks the next stage from a prompt: `next.sh` decides (D91).
+- The hosted platforms.
+
+Both vendors sell factories, so their figures are claims.
 
 ## From our own manual labor (onboarding mission 4, October 2026)
 
