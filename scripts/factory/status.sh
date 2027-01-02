@@ -28,7 +28,7 @@ done
 # One mission → tab-separated lines node turns into JSON:
 #   S <step> / N <next> / H <1 if a human step> / O <branch holding the state>
 #   R <doing> <since> <tickets> <folder>   a run is working on it now
-#   P <limit> / p <piece> <lines>          the pieces a person reviews
+#   P <limit> <stop> / p <piece> <lines>          the pieces a person reviews
 #   K <file to keep it in> / C <file that has it>   a merged mission
 #   T <name> <num> <state> <round> <blocked by,> <covers,> <integrated marker>
 mission_lines() {
@@ -84,7 +84,7 @@ ticket_lines() {
       sizes="$at"$'\n'"$(bash "$here/pieces.sh" sizes "$f" 2>/dev/null || true)"
       [ -z "$kept" ] || printf '%s\n' "$sizes" > "$kept"
     fi
-    printf 'P\t%s\n' "$(review_limit)"; awk 'NR > 1 && NF { print "p\t" $0 }' <<<"$sizes"
+    printf 'P\t%s\t%s\n' "$(review_limit)" "$(review_stop)"; awk 'NR > 1 && NF { print "p\t" $0 }' <<<"$sizes"
   fi
 }
 

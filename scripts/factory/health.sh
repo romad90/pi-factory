@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deterministic code health, the measurable half of G5 (D50). Language-
 # agnostic metrics over the repo's source files, with a ratchet: a mission
-# may improve them, never make them worse. The code steward (G5) judges
+# may improve them, never make them worse. The report measures the code the
+# mission started from too: a baseline can be months old (D259). The code steward (G5) judges
 # what tools can't measure, with this report as evidence.
 #
 # Usage:
@@ -96,6 +97,14 @@ measure() {
   rm -f "$src" "$all"
 }
 
+# The same metrics on the code of a commit, read from a copy.
+measure_at() {                         # <commit>
+  local copy; copy="$(mktemp -d)"
+  git archive "$1" . | tar -x -C "$copy"
+  (cd "$copy" && git init -q && git add -Af . 2>/dev/null && measure /dev/null)
+  rm -rf "${copy:?}"
+}
+
 to_json() { awk 'BEGIN { printf "{" } { printf "%s\"%s\": %s", (NR > 1 ? ", " : ""), $1, $2 } END { print "}" }'; }
 baseline_value() {                     # <metric>
   [ -f "$FACTORY_HEALTH_BASELINE" ] || return 0
@@ -130,26 +139,30 @@ case "$cmd" in
     load_commands
     fail=0; rows=""
     [ -f "$FACTORY_HEALTH_BASELINE" ] || die "no $FACTORY_HEALTH_BASELINE: run scripts/factory/health.sh baseline on the default branch and commit it"
+    base_commit="$(mission_base "$feature")"
+    declare -A at_start=()
+    while read -r metric value; do at_start[$metric]="$value"; done < <(measure_at "$base_commit")
     while read -r metric value; do
+      start="${at_start[$metric]:-$value}"
       base="$(baseline_value "$metric")"; base="${base:-0}"
-      if [ "$value" -gt "$base" ] && [ "$metric" = deep_lines ]; then status="higher (a note, not a failure)"
-      elif [ "$value" -gt "$base" ]; then status="WORSE"; fail=1
-      elif [ "$value" -lt "$base" ]; then status="better"
+      if [ "$metric" != deep_lines ] && [ "$value" -gt "$base" ]; then status="WORSE"; fail=1
+      elif [ "$value" -gt "$start" ] && [ "$metric" = deep_lines ]; then status="higher (a note, not a failure)"
+      elif [ "$value" -gt "$start" ]; then status="higher (a note: still under the baseline)"
+      elif [ "$value" -lt "$start" ]; then status="better"
       else status="same"; fi
-      rows+="| $metric | $base | $value | $status |"$'\n'
+      rows+="| $metric | $base | $start | $value | $status |"$'\n'
     done < <(measure "$details")
     if [ -n "$FACTORY_LINT_CMD" ] && [ -f "$FACTORY_LINT_BASELINE" ]; then
       lint_out="$dir/health/lint.log"; sandboxed check bash -c "$FACTORY_LINT_CMD" > "$lint_out" 2>&1 || true
       new_lint="$(lint_new_errors "$lint_out" | grep -c . || true)"
       if [ "$new_lint" -gt 0 ]; then status="WORSE"; fail=1; else status="same"; fi
-      rows+="| lint_errors_new | 0 | $new_lint | $status |"$'\n'
+      rows+="| lint_errors_new | 0 | - | $new_lint | $status |"$'\n'
     fi
     tool="not configured (FACTORY_HEALTH_CMD)"
     if [ -n "${FACTORY_HEALTH_CMD:-}" ]; then
       if sandboxed check bash -c "$FACTORY_HEALTH_CMD" > "$dir/health/tool.log" 2>&1; then tool="PASS ($FACTORY_HEALTH_CMD)"
       else tool="FAIL ($FACTORY_HEALTH_CMD; log: $dir/health/tool.log)"; fail=1; fi
     fi
-    base_commit="$(mission_base "$feature")"
     changed="$(changed_code_files "$base_commit" HEAD)"
     {
       echo "# Health report: $feature"
@@ -157,8 +170,8 @@ case "$cmd" in
       echo "**Commit:** $(git rev-parse HEAD)"
       echo "**Mission base:** $base_commit"
       echo
-      echo "## Ratchet (repo-wide; may improve, never worsen; deep_lines is a note)"
-      echo "| Metric | Baseline | Now | Status |"; echo "|---|---|---|---|"
+      echo "## Ratchet (repo-wide; may improve, never worsen; the status compares with the mission's start; deep_lines is a note)"
+      echo "| Metric | Baseline | At the start | Now | Status |"; echo "|---|---|---|---|---|"
       printf '%s' "$rows"
       echo; echo "**Repo tool:** $tool"
       echo; echo "## Changed source files in this mission"

@@ -73,11 +73,12 @@ repo real
 ticket 01-a $'**Piece:** 1\n**Lines:** ~100'; ticket 02-b $'**Piece:** 1\n**Lines:** ~100'; ticket 03-c $'**Piece:** 1\n**Lines:** ~10' 02; ticket 04-d $'**Piece:** 2\n**Lines:** ~10' 02
 commit_state
 land 01-a src/one.txt 250 && [ "$(p sizes m | head -1)" = $'1\t250' ] && [ ! -e $m/state/too-big ] && t "an integration under the limit changes nothing" || fail "under" "$(cat "$work/land.log"; p sizes m)"
-land 02-b src/two.txt 200
-if [ "$(piece 01-a),$(piece 02-b),$(piece 03-c),$(piece 04-d)" = 1,2,2,3 ] && [ ! -e $m/state/too-big ] && grep -q $'02-b\tregroup.*factory (D256)' $m/decisions.tsv; then t "450 real lines: the second ticket starts a piece of its own with what is not built, later pieces move up, and it is logged"; else fail "regroup" "$(cat "$work/land.log"; grep -H Piece $m/issues/*)"; fi
+land 02-b src/two.txt 300
+if [ "$(piece 01-a),$(piece 02-b),$(piece 03-c),$(piece 04-d)" = 1,2,2,3 ] && [ ! -e $m/state/too-big ] && grep -q $'02-b\tregroup.*factory (D256)' $m/decisions.tsv; then t "550 real lines: the second ticket starts a piece of its own with what is not built, later pieces move up, and it is logged"; else fail "regroup" "$(cat "$work/land.log"; grep -H Piece $m/issues/*)"; fi
 [ -z "$(git status --porcelain)" ] && p plan m >/dev/null && t "the regrouped plan is committed and still passes" || fail "regrouped plan" "$(git status --short; p plan m)"
-land 04-d src/four.txt 435
-[ "$(cat $m/state/too-big)" = $'3\t435\t04-d' ] && out="$(next)" && [ "$(head -1 <<<"$out")" = "STEP: too-big" ] && grep -q '435 changed lines.*04-d' <<<"$out" && t "a ticket that is too big alone stops the mission for a person" || fail "too big" "$(cat "$work/land.log"; next)"
+land 04-d src/four.txt 500
+[ -z "$(FACTORY_REVIEW_MAX_LINES=417 p over m)" ] && [ -n "$(FACTORY_REVIEW_MAX_LINES=416 p over m)" ] && t "real code may go a fifth over the limit, and not one line more (D259)" || fail "a fifth over" "$(FACTORY_REVIEW_MAX_LINES=417 p over m)"
+[ "$(cat $m/state/too-big)" = $'3\t500\t04-d' ] && out="$(next)" && [ "$(head -1 <<<"$out")" = "STEP: too-big" ] && grep -q '500 changed lines.*04-d' <<<"$out" && t "a ticket that is too big alone stops the mission for a person" || fail "too big" "$(cat "$work/land.log"; next)"
 # D258: the cockpit shows them, and measures them once per commit.
 mkdir "$work/kept"; look() { FACTORY_STATUS_METRICS=0 FACTORY_STATUS_CACHE="$work/kept" bash "$s/status.sh" m --json | node -p 'JSON.parse(require("fs").readFileSync(0)).missions[0].pieces.list.map((p) => `${p.n}:${p.built ? "" : "~"}${p.lines}`).join()'; }
 a="$(look)"; sed -i.x $'s/^1\t/1\t9/' "$work/kept/m.sizes"; b="$(look)"; git commit -q --allow-empty -m "test: next"; c="$(look)"

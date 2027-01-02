@@ -48,6 +48,13 @@ FACTORY_ROUND_LIMIT="${FACTORY_ROUND_LIMIT:-3}"
 FACTORY_BEHAVIOR_PATHS_FILE="${FACTORY_BEHAVIOR_PATHS_FILE:-.factory/behavior-paths}"
 FACTORY_DOCS_RE="${FACTORY_DOCS_RE:-^(docs/|[^/]*\.md$)}"
 FACTORY_INSTRUMENT_DIR="${FACTORY_INSTRUMENT_DIR:-instrument}"  # hidden from workers (D21)
+# A worktree made by hand has no commands.env when git ignores it: no test
+# command, and no sandbox. It gets the main checkout's, as worktree-hook.mjs
+# gives it to a worker (D259).
+if [ -d .factory ] && [ ! -e .factory/commands.env ] && git check-ignore -q .factory/commands.env 2>/dev/null; then
+  main_env="$(git worktree list --porcelain | sed -n '1s/^worktree //p')/$(git rev-parse --show-prefix).factory/commands.env"
+  [ ! -f "$main_env" ] || ln -s "$main_env" .factory/commands.env 2>/dev/null || true
+fi
 # Tickets per wave (D27): environment first, then .factory/commands.env, else 4.
 # A gateway with a low request limit wants 1 or 2 (D58).
 if [ -z "${FACTORY_MAX_PARALLEL:-}" ] && [ -f .factory/commands.env ]; then
@@ -1143,6 +1150,8 @@ conf() { # conf NAME: environment first, then .factory/commands.env
 
 # The most changed lines a person is asked to review at once (D256); 0 is no limit.
 review_limit() { local l; l="$(conf FACTORY_REVIEW_MAX_LINES)"; printf '%s' "${l:-400}"; }
+# A plan aims for the limit; real code may go a fifth over it before a person is asked (D259).
+review_stop() { printf '%s' "$(($(review_limit) * 6 / 5))"; }
 
 # size_accepted <feature> <ticket>: why a person takes this ticket's piece over
 # the review limit (human.sh accept-size, D256); 1 when nobody did.
@@ -1300,7 +1309,7 @@ mission_base() {
   local first
   first="$(git log --reverse --format=%H -- "$(mission_dir "$1")" | awk 'NR == 1')"
   [ -n "$first" ] || { git rev-parse HEAD; return 0; }
-  git rev-parse "${first}^" 2>/dev/null || git rev-parse "$first"
+  git rev-parse -q --verify "${first}^" || git rev-parse "$first"
 }
 
 is_code_file()  { [[ "$1" =~ $FACTORY_CODE_RE ]] && ! [[ "$1" =~ $FACTORY_EXCLUDE_RE ]]; }

@@ -330,7 +330,7 @@ function atReview() {
     { ...base, name: "03-c", num: "03", title: "C", state: "blocked", round: 0, blockedBy: ["02"] }];
   Object.assign(m, { step: "review", human: false, mr: "", otherBranch: "", workers: [], needs: [], counts: { total: 3, review: 1, build: 1, blocked: 1 },
     running: { doing: "review-wave", tickets: ["01-a"], since: new Date().toISOString(), folder: "" }, behavior: { result: "PASS", round: null },
-    pieces: { limit: 400, list: [{ n: 1, lines: 310, built: true }, { n: 2, lines: 120, built: false }] },
+    pieces: { limit: 400, stop: 480, list: [{ n: 1, lines: 430, built: true }, { n: 2, lines: 120, built: false }] },
     interventions: { human: 6, redo: 3, auto: 0, target: 5 } });
   return s;
 }
@@ -341,7 +341,8 @@ test("a mission at work: what runs, what was sent back, which pieces to review, 
   assert.match(text, /Nothing\. The factory is reviewing 01/);
   assert.match(text, /01.*reviewed again: the sandbox refused a socket/);
   assert.match(text, /02.*round 1 failed.*the new test fails/);
-  assert.match(text, /Piece 1.*310.*Piece 2.*about 120/);
+  assert.match(text, /Piece 1.*430.*Piece 2.*about 120/);
+  assert.equal(await page.locator("#pieces .t-bad").count(), 0, "430 built lines are fine when the plan aims for 400 (D259)");
   assert.doesNotMatch(text, /No agent run seen|round \?|6\/5|your decision/i);
   assert.equal(await page.locator("#tickets .pill", { hasText: "waiting" }).count(), 1);
   assert.equal(await page.locator(".bar i").count(), 0, "0 of 3 pass: the bar is empty");
