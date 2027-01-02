@@ -33,6 +33,10 @@
 #      commits that aren't the mission's work, and how many files are its record.
 #      "Read it ticket by ticket" (D240) comes before it: each ticket's commits
 #      and their size.
+# Record: the agents' working files (tmp/) and the saved tickets (bench/) leave
+#      the branch before the push (D260). The whole record goes to the hidden ref
+#      refs/factory/<feature>, and full-record.tsv names its commit. They stay in
+#      the MR when that ref can't be pushed, or with FACTORY_REMOTE_CHECKPOINT=0.
 # Every description ends with "Cost" (D211): the mission's cost from the run
 #      archive, the role that cost most, and the multiple of the project's median.
 #   3. push options (title and target set); the description is printed to paste
@@ -44,7 +48,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 warn() { printf 'factory: %s\n' "$*" >&2; }
 
-case "${1:-}" in ""|-h|--help|help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
+case "${1:-}" in ""|-h|--help|help) sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; -*) die "unknown option $1 (mr.sh --help)" ;; esac
 feature="${1}"; shift
 draft=""; dry=""; local_why=""
 while [ $# -gt 0 ]; do
@@ -186,6 +190,29 @@ by_ticket() {
 }
 by_ticket >> "$desc" || true
 
+# D260: a person reviews the decisions, not 39,000 lines of agents' working files
+# and saved tickets (server-split). Those two folders leave the branch, once the
+# commit that holds them is safe on the hidden ref.
+RECORD_REF="refs/factory/$feature"
+lighten() {
+  local sha n
+  [ "$(conf FACTORY_REMOTE_CHECKPOINT)" != 0 ] || return 0
+  bash "$here/checkpoint.sh" "$feature" >/dev/null 2>&1 || return 0
+  n="$(git ls-files -- "$dir/tmp" "$dir/bench" | grep -c . || true)"
+  [ "$n" -gt 0 ] || return 0
+  sha="$(git rev-parse HEAD)"
+  if ! GIT_TERMINAL_PROMPT=0 git push -q origin "$sha:$RECORD_REF" >/dev/null 2>&1; then
+    warn "could not push $RECORD_REF to origin: $dir/tmp and $dir/bench stay in the MR"; return 0
+  fi
+  git rm -r -q --ignore-unmatch -- "$dir/tmp" "$dir/bench"
+  [ -f "$dir/full-record.tsv" ] || printf 'commit\tref\tfiles\n' > "$dir/full-record.tsv"
+  printf '%s\t%s\t%s\n' "$sha" "$RECORD_REF" "$n" >> "$dir/full-record.tsv"
+  git add -- "$dir/full-record.tsv"
+  git commit -q --author="$FACTORY_AUTHOR" -m "chore(factory): $feature working files left on $RECORD_REF" -m "Factory-Script: mr" -- "$dir"
+  echo "$n working files and saved tickets left out of the MR: they are on $RECORD_REF"
+}
+[ -n "$dry" ] || lighten
+
 # What else rides in this MR, said up front so nobody finds it after merging
 # (mission 5: setup commits and ~150 mission-record files the reviewer wasn't told about).
 also_in_mr() {
@@ -203,6 +230,9 @@ also_in_mr() {
   printf '\n## Also in this MR\n\n'
   [ -z "$others" ] || printf 'Commits that are not the mission'"'"'s work (setup, configuration), to review as such:\n%s\n\n' "$others"
   [ "${nscratch:-0}" -eq 0 ] || printf '%s of the %s changed files are the mission'"'"'s record under `%s/` (spec, contract, tickets, verdicts, decisions): the audit trail, not product code.\n' "$nscratch" "$nfiles" "$(mission_dir "$feature")"
+  # shellcheck disable=SC2016
+  [ ! -f "$dir/full-record.tsv" ] || printf '\nThe agents'"'"' working files (`tmp/`) and the saved tickets (`bench/`) are not in this MR. To read one that a verdict names: `git fetch origin %s`, then `git show <commit>:<path>`, with the commit %s.\n' \
+    "$RECORD_REF" "$(awk -F'\t' 'NR > 1 { printf "%s`%s`", (NR > 2 ? " or " : ""), $1 }' "$dir/full-record.tsv")"
   printf '\nMerge with **squash**%s: `%s` gets one commit; the detailed history stays here.\n' "$([ -n "$github" ] || echo ' (set on this MR)')" "$target"
 }
 also_in_mr >> "$desc" || true

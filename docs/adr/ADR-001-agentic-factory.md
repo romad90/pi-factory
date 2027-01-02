@@ -903,3 +903,11 @@ The log reads each verdict as it was at its commit: a reset writes round 1 again
 The health report compared a mission with a baseline that can be months old. A mission that only moved code showed 750 deep lines going to 72, and 14 debt markers going to 11. An older counter had written that baseline, and earlier missions had earned most of the rest. Measured the same way, it started at 131 and 11. Now the report measures the code the mission started from as well, and "better" means better than that. The baseline still decides what fails. A metric that went up under an old baseline passes, and the report says so.
 
 A worktree made by hand had no `commands.env` when git ignores that file. The sandbox switch is in it, so the mission ran without the sandbox and nothing said so. `lib.sh` now links the main checkout's file, as the hook does for a worker.
+
+**D260. A mission's PR carries its decisions, not its working files.** The PR of `server-split` had 1,142 changed lines of code and tests, and about 43,000 lines of record. Two folders made up 90% of the record: `tmp/`, where agents keep scripts and test output, and `bench/`, the saved tickets of D146. GitHub folds them, but a person still can't tell how big the change is. D128 and D146 put both in the PR on purpose: `tmp/` holds the evidence a verdict names.
+
+Now `mr.sh` pushes the whole record to `refs/factory/<mission>` (D202) before it opens the PR. Then it removes the two folders from the branch, in a commit of its own. `full-record.tsv` in the mission folder names the commit that still holds them, and the PR says how to read a file from it. The spec, design, tickets, verdicts and decisions stay in the PR. During the mission nothing changes: agents still find every file.
+
+`bench.sh` unpacks the saved tickets from that commit, and fetches the ref when the clone doesn't have it. A ticket reopened after the PR is captured again only if its outcome changed.
+
+If the ref can't be pushed, or `FACTORY_REMOTE_CHECKPOINT=0`, the two folders stay in the PR. This changes the known gap of D202: once a mission is merged with squash, the ref is the only lasting copy of its working files, so nothing may delete it (#246). Nobody has tested the ref on GitLab. Missions merged before this keep their files on the target branch.

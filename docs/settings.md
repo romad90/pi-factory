@@ -92,7 +92,7 @@ The headings follow the cheat sheet's sections.
 - `FACTORY_JUDGE_BIN` is one judge executable as a path, spaces allowed. When set, it replaces `FACTORY_JUDGE_CMD`.
 - `FACTORY_JUDGE_MODELS` lists the judge models for `score.sh`, space-separated. It defaults to the factory's judge roles.
 - `FACTORY_SCORE_SAMPLE` is how many runs per dimension `mr.sh` has judged when it keeps the mission's data. It defaults to `3`; `0` judges none. The sample is the same runs each time.
-- `FACTORY_REMOTE_CHECKPOINT` makes `factory run` push the mission's commits to `refs/factory/<mission>` on `origin` after each step. That ref is not a branch: it opens no pull request. It defaults to `1`; `0` pushes nothing before the draft PR. `factory restore <mission>` brings a mission back from it.
+- `FACTORY_REMOTE_CHECKPOINT` makes `factory run` push the mission's commits to `refs/factory/<mission>` on `origin` after each step. That ref is not a branch: it opens no pull request. It defaults to `1`; `0` pushes nothing before the draft PR. `factory restore <mission>` brings a mission back from it. When the PR opens, the agents' working files and the saved tickets stay on that ref and leave the PR (D260); with `0` they stay in the PR.
 - `FACTORY_SCHEDULER_PASSWORD` is the person's token on the scheduler's control plane. The control plane does not start without it. `factory enqueue` and `factory jobs` send it.
 - `FACTORY_SCHEDULER_RUNNERS` lists the runners the control plane accepts, as `name:token,name:token`. A runner's token names it.
 - `FACTORY_SCHEDULER_DB` is the control plane's SQLite file. It defaults to `store.db`; the image sets `/data/store.db`, on its volume.

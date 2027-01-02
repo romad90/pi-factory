@@ -2276,12 +2276,21 @@ esac
 GLAB
 chmod +x "$work/bin/glab"
 git branch -f production "$(bash -c '. scripts/factory/lib.sh; mission_base demo')"   # the target exists: "Also in this MR" can be computed
+mkdir -p $m/tmp; echo "the whole test output" > $m/tmp/review-01.log   # not committed yet: mr.sh does it
 FACTORY_SCORE_SAMPLE=0 FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" GLAB_LOG="$work/glab.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo >"$work/mr.log" 2>&1 || fail "mr glab" "$(cat "$work/mr.log")"
 git branch -D production >/dev/null
 git ls-remote --heads "$work/origin.git" "$cur" | grep -q . && grep -qx 'production' "$work/glab.log" && grep -qx 'test(demo): characterize the hello tools' "$work/glab.log" \
   && grep -q '^## Summary' "$work/glab.log" && ! grep -q '^# test' "$work/glab.log" && grep -q 'merge_requests/7' $m/mr.url \
   && grep -qx -- '--squash-before-merge' "$work/glab.log" && grep -q '^## Also in this MR' "$work/glab.log" && grep -q "mission's record under" "$work/glab.log" \
   && t "mr.sh pushes the branch and opens the MR with glab, squash on; heading becomes the title, the rest the description, plus what else rides in it (D86)" || fail "mr glab create" "$(cat "$work/mr.log" "$work/glab.log")"
+# D260: server-split's PR carried 39,000 lines of agents' working files and saved tickets for 1,142 of code.
+full="$(tail -1 $m/full-record.tsv 2>/dev/null | cut -f1)"; onref="$(git -C "$work/origin.git" ls-tree -r --name-only refs/factory/demo 2>/dev/null || true)"
+[ -z "$(git ls-files $m/tmp $m/bench)" ] && [ ! -e $m/tmp/review-01.log ] && [ -z "$(git status --porcelain -- $m)" ] && [ -n "$(git ls-files $m/full-record.tsv $m/spec.md)" ] \
+  && grep -q "$m/tmp/review-01.log$" <<<"$onref" && grep -q "$m/bench/01-hello/case.json$" <<<"$onref" && [ "$(git show "$full:./$m/tmp/review-01.log")" = "the whole test output" ] \
+  && grep -q "refs/factory/demo" "$work/glab.log" && grep -q "$full" "$work/glab.log" \
+  && t "mr.sh keeps tmp/ and bench/ out of the MR: the whole record is on the hidden ref, and the MR says where (D260)" || fail "light record" "full=$full $(git ls-files $m/tmp $m/bench; git status --short -- $m; cat "$work/mr.log")"
+before="$(git rev-parse HEAD)"; bash scripts/factory/checkpoint.sh demo >/dev/null
+[ "$(git rev-parse HEAD)" = "$before" ] && [ ! -e $m/bench ] && t "a checkpoint after the MR does not bring the saved tickets back (D260)" || fail "light record churn" "$(git show --stat HEAD | head)"
 # D240: the person reads one ticket's commit at a time, not the mission's record.
 i1="$(cat $m/state/01-hello.integrated)"; ln="$(git show --numstat --format= "$i1" -- . ":(exclude).scratch" | awk '{ n += $1 + $2 } END { print n }')"
 grep -q '^## Read it ticket by ticket' "$work/glab.log" && grep -qE "^\| 01-hello \| ([0-9a-f]{8}, )*${i1:0:8} \| [0-9]+ \| [0-9]+ \|$" "$work/glab.log" && [ "$ln" -gt 0 ] \
@@ -2311,6 +2320,8 @@ case "$1 $2" in
 esac
 GH
 chmod +x "$work/bin/gh"; git branch -f production "$(bash -c '. scripts/factory/lib.sh; mission_base demo')"
+printf '#!/bin/sh\ncase "$1" in refs/factory/*) exit 1 ;; esac\n' > "$work/origin.git/hooks/update"; chmod +x "$work/origin.git/hooks/update"
+mkdir -p $m/tmp; echo "a second round" > $m/tmp/review-02.log
 FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" GH_LOG="$work/gh.log" GLAB_LOG="$work/glab2.log" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >"$work/mr.log" 2>&1 || fail "mr gh" "$(cat "$work/mr.log")"
 git branch -D production >/dev/null
 grep -qx -- '--body-file' "$work/gh.log" && grep -qx -- '--draft' "$work/gh.log" && grep -qx 'test(demo): characterize the hello tools' "$work/gh.log" \
@@ -2318,6 +2329,9 @@ grep -qx -- '--body-file' "$work/gh.log" && grep -qx -- '--draft' "$work/gh.log"
   && grep -q 'pull/9' $m/mr.url && ! grep -qi 'gitlab' "$work/mr.log" \
   && [ "$(grep -c . "$work/gh.log.calls")" -ge 3 ] && ! grep -v -- '--repo o/p' "$work/gh.log.calls" | grep -q . \
   && t "mr.sh on a GitHub remote opens the PR with gh --body-file, no GitLab steps, every gh call on origin's repository (get-port-7)" || fail "mr gh create" "$(cat "$work/mr.log" "$work/gh.log")"
+[ "$(git show "HEAD:./$m/tmp/review-02.log")" = "a second round" ] && grep -q 'could not push refs/factory/demo' "$work/mr.log" \
+  && t "mr.sh: a remote that refuses the hidden ref keeps the whole record in the MR, and it is said (D260)" || fail "record, ref refused" "$(cat "$work/mr.log")"
+rm "$work/origin.git/hooks/update"
 # search-attrs-case: the archived metrics.json said "mr": null; mr.url was written 6 s after it.
 amj="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/archive/demo/metrics.json"
 node -e 'process.exit(/pull\/9/.test(require(process.argv[1]).mr || "") ? 0 : 1)' "$amj" \
@@ -2331,6 +2345,8 @@ sn="$(grep -c . $m/scores.tsv 2>/dev/null || echo 0)"
   && bash scripts/factory/retro.sh pack demo 2>/dev/null | sed -n '/^## Scores/,/^## /p' | grep -q 'silenced-check.*fail' \
   && t "mr.sh judges a sample of the mission's runs (score.sh, a judge of another family); metrics.json and the retro carry the scores (B15)" || fail "score by default" "$(cat "$work/mr.log" $m/scores.tsv "$amj" 2>&1)"
 FACTORY_JUDGE_BIN="$work/judge.sh" FACTORY_JUDGE_MODELS="gw/judge-1" FACTORY_DATA_DIR="$work/data" PATH="$work/bin:$PATH" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh demo --draft >/dev/null 2>&1 || true
+[ -z "$(git ls-files $m/tmp)" ] && [ "$(grep -c '' $m/full-record.tsv)" = 3 ] && git show "$(tail -1 $m/full-record.tsv | cut -f1):./$m/tmp/review-02.log" >/dev/null 2>&1 \
+  && t "mr.sh run again moves what a later round wrote, and lists both records (D260)" || fail "light record, again" "$(cat $m/full-record.tsv; git ls-files $m/tmp)"
 [ "$(grep -c . $m/scores.tsv)" = "$sn" ] && t "mr.sh run again judges no run twice: the sample is the same runs (B15)" || fail "score again" "$(cat $m/scores.tsv)"
 [ -z "$(git status --porcelain -- $m/scores.tsv)" ] && git cat-file -e "HEAD:./$m/scores.tsv" 2>/dev/null \
   && t "mr.sh commits the scores with the mission's state (ps-error-names-type: scores.tsv stayed untracked)" || fail "scores committed" "$(git status --short | head)"
@@ -3002,6 +3018,16 @@ grep -qE $'^runner--01-run\teasy\t[^\t]*\tyes\t-\t' .factory/bench/results/cap.t
   && t "bench run replays a captured case from its fork plus the earlier tickets' patch" || fail "bench run captured" "$out
 $(cat .factory/bench/results/cap.tsv 2>&1)"
 rm -rf .factory/bench
+# D260: the PR leaves the saved tickets on the hidden ref; the benchmark reads them from there, also in a clone that never had them.
+git init -q --bare "$work/rec-origin.git"; git remote add origin "$work/rec-origin.git"
+FACTORY_USAGE_DIRS="$work/none" FACTORY_SCORE_SAMPLE=0 GLAB_LOG="$work/glab3.log" PATH="$work/bin:$PATH" FACTORY_DATA_DIR="$work/data" FACTORY_MR_TARGET=production bash scripts/factory/mr.sh runner --draft > "$work/mr.log" 2>&1 || fail "mr runner" "$(cat "$work/mr.log")"
+out="$(bash scripts/factory/bench.sh run missions --config "$work/p1.json" --label rec --case runner--01-run 2>&1)" || fail "bench run recorded" "$out"
+[ ! -e $cap ] && grep -qE $'^runner--01-run\teasy\t[^\t]*\tyes\t-\t' .factory/bench/results/rec.tsv \
+  && t "bench run replays a ticket whose files left with the PR (D260)" || fail "bench recorded" "$out $(ls $cap 2>&1)"
+git clone -q --depth 1 --branch "$(git branch --show-current)" "file://$work/rec-origin.git" "$work/rec-clone"
+( cd "$work/rec-clone/$(git rev-parse --show-prefix)" && ! git cat-file -e "$(tail -1 .scratch/runner/full-record.tsv | cut -f1)" 2>/dev/null && bash scripts/factory/bench.sh list missions ) > "$work/rec.list" 2>&1 || true
+grep -qE '^runner--01-run[[:space:]]' "$work/rec.list" && t "bench list fetches the saved tickets a clone does not have (D260)" || fail "bench list recorded" "$(cat "$work/rec.list")"
+git remote remove origin; rm -rf .factory/bench; git reset -q --hard "$before"; rm -f .scratch/runner/pr.md .scratch/runner/mr.url
 int="$(git log --format='%H %s' | awk '$2 == "feat(runner):" && $3 == "01-run" { print $1 }' | tail -1)"
 bash scripts/factory/bench.sh add runner 01-run --area tooling --why "first ticket" >/dev/null
 c=.factory/bench/cases/runner--01-run
