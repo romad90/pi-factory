@@ -5,7 +5,7 @@
 // Prints the body of compare.md. Exit 0; 3 when results changed and no second
 // pair was given (run both sides again: a test that disagrees with itself is
 // unstable, not changed); 4 when a side printed no TAP.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { redact } from "./redact.mjs";
 
@@ -92,7 +92,7 @@ export function render({ rows, unstable, redBoth, same }) {
   return out.join("\n");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const sides = process.argv.slice(2).map((f) => readTap(readFileSync(f, "utf8")));
   if (sides.some((s) => s.size === 0)) process.exit(4);
   const result = compare(...sides);

@@ -11,7 +11,7 @@
 // PROMPTS_CHECK_PI_STARTED_MS sets pi's start time (tests); else it is read with ps
 // from the nearest ancestor process that is pi, and unknown without one.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,7 +86,7 @@ function piStartedMs() {
   return null;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [pkg, promptsDir] = process.argv.slice(2);
   if (!pkg || !promptsDir) { console.error("usage: prompts-check.mjs <package-root> <prompts-dir>"); process.exit(2); }
   const missing = missingPrompts(pkg, promptsDir);

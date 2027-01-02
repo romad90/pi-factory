@@ -34,7 +34,7 @@
 // path structure), the guard rule that refused it, the context it ran in. A
 // shape is useful only if the guard judges it as it judged the original:
 // "faithful" says so, and ingest builds fixtures from faithful cases only.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -388,7 +388,7 @@ function ingest(inbox, out) {
 }
 
 // --- main ------------------------------------------------------------------------------
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "export") {
     const [file, source, ...pp] = rest;
