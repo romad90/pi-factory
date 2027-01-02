@@ -73,30 +73,52 @@ HEADER=$'id\tmission\tticket\tsuite\tkind\trole\tdifficulty\tarea\tbase\trounds\
 cmd="${1:-}"; shift || true
 
 ensure_cases() { mkdir -p "$BENCH/cases"; [ -f "$CASES" ] || printf '%s\n' "$HEADER" > "$CASES"; }
+# D260: mr.sh leaves a mission's cases on refs/factory/<mission>; its
+# full-record.tsv names the commits. They are unpacked here, once, and read
+# like the cases still in a mission folder.
+RECORDED="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/bench/recorded/$(git rev-parse --show-prefix)"
+unpack_recorded() {
+  local f m sha ref _ ok
+  for f in "$FACTORY_DIR"/*/full-record.tsv; do
+    [ -f "$f" ] || continue
+    m="$(basename "$(dirname "$f")")"; ok="$RECORDED/$FACTORY_DIR/$m/unpacked.tsv"
+    ! cmp -s "$f" "$ok" || continue
+    mkdir -p "$(dirname "$ok")"
+    while IFS=$'\t' read -r sha ref _; do
+      [ "$sha" != commit ] || continue
+      git cat-file -e "$sha^{commit}" 2>/dev/null || GIT_TERMINAL_PROMPT=0 git fetch -q origin "$ref" >/dev/null 2>&1 || true
+      git cat-file -e "$sha^{commit}" 2>/dev/null || { echo "bench: the saved tickets of $m are left out: origin has no $ref with ${sha:0:12}" >&2; continue 2; }
+      [ -n "$(git ls-tree "$sha" -- "$FACTORY_DIR/$m/bench")" ] || continue
+      git archive "$sha" -- "$FACTORY_DIR/$m/bench" | tar -xf - -C "$RECORDED"
+    done < "$f"
+    cp "$f" "$ok"
+  done
+}
 # D146: the cases a run sees: those added by hand, then those every mission
 # captured on its own (a hand-added case with the same id wins).
 VIEW=""
 cases_view() {
   [ -z "$VIEW" ] || { printf '%s' "$VIEW"; return; }
   VIEW="$(git rev-parse --path-format=absolute --git-common-dir)/pi-factory/bench/cases-view.tsv"
-  mkdir -p "$(dirname "$VIEW")"
+  mkdir -p "$(dirname "$VIEW")"; unpack_recorded
   { if [ -f "$CASES" ]; then cat "$CASES"; else printf '%s\n' "$HEADER"; fi
-    node -e 'const fs=require("fs"),path=require("path");const [dir,cases]=process.argv.slice(1);
+    node -e 'const fs=require("fs"),path=require("path");const [cases,...dirs]=process.argv.slice(1);
       const have=new Set(fs.existsSync(cases)?fs.readFileSync(cases,"utf8").split("\n").slice(1).map(l=>l.split("\t")[0]):[]);
-      let ms=[];try{ms=fs.readdirSync(dir)}catch{}
+      for(const dir of dirs){let ms=[];try{ms=fs.readdirSync(dir)}catch{}
       for(const m of ms.sort()){const b=path.join(dir,m,"bench");let ts=[];try{ts=fs.readdirSync(b)}catch{continue}
         for(const t of ts.sort()){let c;try{c=JSON.parse(fs.readFileSync(path.join(b,t,"case.json"),"utf8"))}catch{continue}
-          if(have.has(c.id))continue;const o=c.outcome||{};
-          console.log([c.id,c.mission,c.ticket,c.suite,c.kind,c.role,c.difficulty,c.area||"",c.fork,o.rounds||0,o.first_pass?"yes":"no",o.escalated?"yes":"no",(c.why||"").replace(/\t/g," ")].join("\t"))}}' \
-      "$FACTORY_DIR" "$CASES"; } > "$VIEW"
+          if(have.has(c.id))continue;have.add(c.id);const o=c.outcome||{};
+          console.log([c.id,c.mission,c.ticket,c.suite,c.kind,c.role,c.difficulty,c.area||"",c.fork,o.rounds||0,o.first_pass?"yes":"no",o.escalated?"yes":"no",(c.why||"").replace(/\t/g," ")].join("\t"))}}}' \
+      "$CASES" "$FACTORY_DIR" "$RECORDED/$FACTORY_DIR"; } > "$VIEW"
   printf '%s' "$VIEW"
 }
 case_field() {   # case_field <id> <column name>
   awk -F'\t' -v id="$1" -v col="$2" 'NR == 1 { for (i = 1; i <= NF; i++) h[$i] = i; next } $1 == id { print $h[col]; exit }' "$(cases_view)"
 }
 case_dir() {     # the folder holding a case's issue.md and spec.md
-  if [ -d "$BENCH/cases/$1" ]; then echo "$BENCH/cases/$1"
-  else echo "$(mission_dir "$(case_field "$1" mission)")/bench/$(case_field "$1" ticket)"; fi
+  if [ -d "$BENCH/cases/$1" ]; then echo "$BENCH/cases/$1"; return; fi
+  local d; d="$(mission_dir "$(case_field "$1" mission)")/bench/$(case_field "$1" ticket)"
+  if [ -d "$d" ]; then echo "$d"; else echo "$RECORDED/$d"; fi
 }
 # The commit the ticket's worker started from: before its first integration
 # (integrate.sh commits "<type>(<mission>): <ticket>"), or its marker; empty
@@ -199,6 +221,7 @@ do_capture() {
     [ -f "$t" ] || continue; ticket="$(basename "$t" .md)"
     out="$(ticket_outcome "$mission" "$ticket")"; [ -n "$out" ] || continue
     read -r rounds first esc <<<"$out"
+    ! left_as_is "$dir" "$ticket" "$rounds" "$first" "$esc" || continue
     d="$dir/bench/$ticket"; mkdir -p "$d"
     if [ ! -f "$d/base.patch" ]; then
       first_int="$(ticket_first_int "$mission" "$ticket")"
@@ -222,6 +245,18 @@ do_capture() {
       const txt=JSON.stringify(c,null,2)+"\n";if(fs.existsSync(file)&&fs.readFileSync(file,"utf8")===txt)process.exit(0);fs.writeFileSync(file,txt)' \
       "$d/case.json" "$mission--$ticket" "$mission" "$ticket" "$fork" "$rounds" "$first" "$esc" "$dir/runs.tsv" "$(difficulty_of "$rounds" "$first" "$esc")"
   done
+}
+
+# 0 when a case left with the MR (D260) and the ticket's outcome is still the same.
+left_as_is() {   # <mission dir> <ticket> <rounds> <first> <esc>
+  local sha old
+  [ -f "$1/full-record.tsv" ] && [ ! -d "$1/bench/$2" ] || return 1
+  while read -r sha; do
+    old="$(git show "$sha:./$1/bench/$2/case.json" 2>/dev/null)" || continue
+    node -e 'const o=JSON.parse(process.argv[1]).outcome,[r,f,e]=process.argv.slice(2);
+      process.exit(o.rounds===Number(r)&&o.first_pass===(f==="yes")&&o.escalated===(e==="yes")?0:1)' "$old" "$3" "$4" "$5"; return
+  done < <(awk -F'\t' 'NR > 1 { l[NR] = $1 } END { for (i = NR; i > 1; i--) print l[i] }' "$1/full-record.tsv")   # newest first
+  return 1
 }
 
 # --- run ---------------------------------------------------------------------
