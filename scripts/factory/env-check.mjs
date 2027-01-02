@@ -56,7 +56,7 @@ try {
 // 2. Models: none missing, none floating.
 const agents = effectiveAgents();
 const unset = agents.filter((a) => !a.model || /[<>]/.test(a.model)).map((a) => a.name);
-if (unset.length) add(strict ? "bad" : "warn", "models", `no model on this machine for ${unset.join(", ")}: add them to ~/.pi-factory/models.json, then factory models apply --user`);
+if (unset.length) add(strict ? "bad" : "warn", "models", `no model on this machine for ${unset.join(", ")}: add them to ~/.pi-factory/models.json, then blit models apply --user`);
 else add("ok", "models", `every factory agent has a model (${agents.length})`);
 const FLOATING = /(^|[\/:._-])(latest|current|default|stable|preview)$/i;
 const floating = agents.filter((a) => a.model && FLOATING.test(a.model));

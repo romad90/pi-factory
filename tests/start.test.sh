@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# factory start (D254) and the key that expires during a mission (D253): a new
+# blit start (D254) and the key that expires during a mission (D253): a new
 # person's empty home, an internal repo that holds the factory and the team's
 # folder, and a gateway whose key changes. No model, no network but localhost.
 set -euo pipefail
@@ -96,7 +96,7 @@ start --login; [ "$(at)" = "$one" ] && t "a new version on the main branch chang
 git -C "$up" branch -f stable main; mkdir -p "$HOME/.pi-factory/running"; : > "$HOME/.pi-factory/running/$$"; start --login
 [ "$(at)" = "$one" ] && has 'a mission is running' && t "never updated under a running mission" || fail "update while running" "$out"
 mv "$HOME/.pi-factory/running/$$" "$HOME/.pi-factory/running/999999"; start --login
-[ "$rc" = 0 ] && [ "$(at)" = "$two" ] && has 'Factory 9.9.9 ready' && t "stable moved: updated, a dead mission's mark does not block it" || fail "update" "rc=$rc $out"
+[ "$rc" = 0 ] && [ "$(at)" = "$two" ] && has 'Blit 9.9.9 ready' && t "stable moved: updated, a dead mission's mark does not block it" || fail "update" "rc=$rc $out"
 git -C "$up" branch -f stable "$one"; start --login; [ "$(at)" = "$one" ] && t "stable moved back: everyone rolls back at the next start" || fail "rollback" "$out"
 git -C "$up" branch -f stable main; echo x >> "$work/mirror/pi-factory/README.md"; start --login
 [ "$rc" = 0 ] && [ "$(at)" = "$one" ] && has 'local changes' && t "a checkout with local changes is left alone, and still works" || fail "dirty mirror" "$out"

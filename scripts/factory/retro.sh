@@ -21,7 +21,7 @@
 #
 # Where retros go: ${FACTORY_DATA_DIR:-~/.pi-factory/data}/<repo>[-<project>]/retros/<mission>.md,
 # next to the mission's data pack (D103). Never the factory's own folder: it is a
-# public repository's mirror. `factory learn` reads them from there.
+# public repository's mirror. `blit learn` reads them from there.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -97,7 +97,7 @@ case "$cmd" in
       awk -F'\t' 'NR > 1 { printf "%s- %s %s (%s, judge %s): %s \"%s\"\n", ($7 == "fail" ? "0" : "1"), $6, $7, $3, $5, $2, substr($8, 1, 200) }' "$dir/scores.tsv" | sort | cut -c2-
     else echo "- none (mr.sh judges a sample; FACTORY_SCORE_SAMPLE=0 turns it off)"; fi
     echo
-    echo "## Request sizes (factory tokens)"
+    echo "## Request sizes (blit tokens)"
     echo '```'
     node "$here/tokens.mjs" "$arch" --top 8 2>/dev/null | head -40 || echo "(no archive)"
     echo '```'
@@ -119,7 +119,7 @@ case "$cmd" in
     out="$(data_dir)/retros"; mkdir -p "$out"
     cp "$src" "$out/$feature.md"
     bash "$here/metrics.sh" "$feature" --json > "$out/$feature.metrics.json" 2>/dev/null || rm -f "$out/$feature.metrics.json"
-    echo "retro: saved to $out/$feature.md (private: outside every repository; factory learn reads it)"
+    echo "retro: saved to $out/$feature.md (private: outside every repository; blit learn reads it)"
     ;;
   close)
     # P23: what the factory's gates could not see, once the team has reviewed and merged.

@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - name: shellcheck
         run: shellcheck -S warning scripts/factory/*.sh scripts/dev/*.sh tests/*.sh
-      - name: every script is executable (reset-ticket.sh wasn't, and /factory-rereview failed)
+      - name: every script is executable (reset-ticket.sh wasn't, and /blit-rereview failed)
         run: |
           bad="$(git ls-files -s 'scripts/*.sh' 'scripts/**/*.sh' | awk '$1 != "100755" { print $4 }')"
           [ -z "$bad" ] || { echo "not executable in git: $bad (git update-index --chmod=+x <file>)"; exit 1; }
@@ -46,7 +46,7 @@ jobs:
           npm i --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
           node --test tests/cockpit-ui.test.mjs tests/scheduler-cockpit-ui.test.mjs
-      - name: factory start on a new person's machine
+      - name: blit start on a new person's machine
         run: bash tests/start.test.sh
       - name: every piece stays small enough for a person to review (D256)
         run: bash tests/pieces.test.sh

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // A person's commands on the scheduler's control plane (P47 stage 1, D206).
 // The cockpit's page lists the jobs and takes an answer too (D215):
-//   factory enqueue <spec> [--repo <url>] [--mission <name>]   queue a mission
-//   factory jobs                                               every job and its state
-//   factory jobs answer <id> <words...>                        answer a job that waits for a person
-//   factory intake                                             one poll of the forge: queue a triage for each labelled issue (D214)
+//   blit enqueue <spec> [--repo <url>] [--mission <name>]   queue a mission
+//   blit jobs                                               every job and its state
+//   blit jobs answer <id> <words...>                        answer a job that waits for a person
+//   blit intake                                             one poll of the forge: queue a triage for each labelled issue (D214)
 // Settings, from the environment:
 //   FACTORY_SCHEDULER_URL       the control plane (default http://127.0.0.1:7400)
 //   FACTORY_SCHEDULER_PASSWORD  the person's token
@@ -48,7 +48,7 @@ if (cmd === "enqueue") {
     else if (args[i].startsWith("-")) die(`unknown option: ${args[i]}`);
     else spec = args[i];
   }
-  if (!spec) die("usage: factory enqueue <spec> [--repo <url>] [--mission <name>]");
+  if (!spec) die("usage: blit enqueue <spec> [--repo <url>] [--mission <name>]");
   let text; try { text = fs.readFileSync(spec, "utf8"); } catch { die(`no spec at ${spec}`); }
   mission ??= path.basename(spec) === "spec.md" ? path.basename(path.dirname(path.resolve(spec))) : path.basename(spec, ".md");
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(mission)) die(`"${mission}" is not a mission name (lowercase words and dashes): pass --mission <name>`);
@@ -65,7 +65,7 @@ if (cmd === "enqueue") {
   // GitHub with gh, any other origin as GitLab with glab (D221).
   // ponytail: a comment deleted after the label is not seen. An issue with more
   // than 100 comments, or 100 label and title events after the label, is skipped.
-  if (args.length) die("usage: factory intake [--every <seconds>]   (no option: one poll)");
+  if (args.length) die("usage: blit intake [--every <seconds>]   (no option: one poll)");
   const LABEL = "factory:triage";
   // D219: what the comment says for each class. The factory's own fixed words: no word
   // of the model or of the issue goes to the forge in the person's name.
@@ -187,11 +187,11 @@ if (cmd === "enqueue") {
   }
 } else if (cmd === "answer") {
   const [id, ...words] = args;
-  if (!/^\d+$/.test(id || "") || !words.length) die("usage: factory jobs answer <id> <words...>");
+  if (!/^\d+$/.test(id || "") || !words.length) die("usage: blit jobs answer <id> <words...>");
   const r = await call("POST", `/api/jobs/${id}/answer`, { answer: words.join(" ") });
   console.log(`answered: job ${r.job.id} is ${r.job.state}; a runner takes it at its next free slot`);
 } else if (cmd === undefined) {
   const { jobs, hold } = await call("GET", "/api/jobs");
   if (hold) console.log(`no new run starts: ${hold}`);
   console.log(jobs.length ? jobs.map(line).join("\n") : "no job");
-} else die(`unknown command: jobs ${cmd} (factory jobs, factory jobs answer <id> <words...>)`);
+} else die(`unknown command: jobs ${cmd} (blit jobs, blit jobs answer <id> <words...>)`);

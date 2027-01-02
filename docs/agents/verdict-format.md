@@ -31,7 +31,7 @@ Written by `/code-review` (per ticket), `/verify-behavior` (per mission) and lig
 Rules:
 
 - `PASS` means no `[blocking]` issue and every assertion in scope passes.
-- **Evidence or label (D40).** Every assertion line is `PASS — <evidence>`, `FAIL — <what>`, or `UNVERIFIED — <why>`. A PASS without evidence counts as unverified. For behavior, unverified assertions block G4 until proven or accepted by a human (`/factory-accept-unverified`), and the MR lists them as Known limits.
+- **Evidence or label (D40).** Every assertion line is `PASS — <evidence>`, `FAIL — <what>`, or `UNVERIFIED — <why>`. A PASS without evidence counts as unverified. For behavior, unverified assertions block G4 until proven or accepted by a human (`/blit-accept-unverified`), and the MR lists them as Known limits.
 - **Round and model are written by the factory (D38, D39).** `scripts/factory/collect.sh` numbers the round from the verdict history (`<stem>.r<N>.md`) and writes the model configured for the role. Whatever the agent wrote there is replaced. The gate rejects a verdict that wasn't recorded or was edited afterwards.
 - `**Brief:**` copies the `brief-id:` line of the task. The gate recomputes it for the role, ticket and commit: a PASS without a matching id means the reviewer wasn't dispatched with a generated, file-paths-only brief (D32).
 - Code verdicts review one integration commit (`.scratch/<feature>/state/<ticket>.integrated`); `**Commit:**` must equal it.

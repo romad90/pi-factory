@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// factory report (D102): everything a diagnosis needs, as one redacted text,
+// blit report (D102): everything a diagnosis needs, as one redacted text,
 // so a person helping you reads one block instead of screens of output.
 // Run from the project folder.
 //
-// Usage: factory report [--full]
+// Usage: blit report [--full]
 //   default   what is wrong or worth a look, and the facts needed to read it
 //             (about 40 lines: short enough to photograph or paste)
 //   --full    everything: every agent's model and route, commands.env, git status
@@ -27,7 +27,7 @@ const line = (s = "") => L.push(s);
 const branch = sh("git", ["branch", "--show-current"]);
 const prefix = sh("git", ["rev-parse", "--show-prefix"]).replace(/\/$/, "");
 const status = sh("git", ["status", "--porcelain"]).split("\n").filter(Boolean);
-line(`factory report ${new Date().toISOString().replace(/\.\d+Z$/, "Z")}${full ? " (full)" : ""}`);
+line(`blit report ${new Date().toISOString().replace(/\.\d+Z$/, "Z")}${full ? " (full)" : ""}`);
 line(`project: ${prefix || "(repository root)"} · branch ${branch || "(detached)"} · ${status.length ? `${status.length} uncommitted` : "clean"}`);
 const inst = read(join(PACKAGE_ROOT, ".factory/VERSION")).trim(), expect = read(".factory/VERSION").trim();
 const head = sh("git", ["-C", PACKAGE_ROOT, "rev-parse", "--short=12", "HEAD"]), recorded = read(".factory/package-sha").trim().slice(0, 12);
@@ -71,7 +71,7 @@ if (setup) {
   const decisions = (setup.match(/^## Decisions for you\n\n([\s\S]*?)(\n## |$)/m) || [, ""])[1].split("\n").filter((l) => /^\d+\./.test(l));
   line(`  setup ${date}: ${verdicts.map((v) => v.split(" ").slice(0, 2).join(" ")).join(", ") || "no rehearsal"}${decisions.length ? ` · ${decisions.length} decision(s) open` : ""}`);
   for (const d of decisions) line(`    ${d.replace(/\*\*/g, "").slice(0, 150)}`);
-} else line("  no setup report yet: factory setup");
+} else line("  no setup report yet: blit setup");
 
 // Missions: where each one stands (next.sh), at most 8.
 const missions = (() => { try { return readdirSync(".scratch", { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(".scratch", d.name, "spec.md"))).map((d) => d.name); } catch { return []; } })();

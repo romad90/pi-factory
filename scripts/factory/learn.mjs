@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// factory learn: what every mission on this machine taught, across projects,
+// blit learn: what every mission on this machine taught, across projects,
 // scrubbed so it can be shared. Reads the private data folder only
 // (${FACTORY_DATA_DIR:-~/.pi-factory/data}/<project>/retros/*.md and their
 // .metrics.json, written by retro.sh save), never a repository.

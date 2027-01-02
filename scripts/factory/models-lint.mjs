@@ -32,7 +32,7 @@ console.log("Factory models");
   try { name = JSON.parse(readFileSync("package.json", "utf8")).name; } catch {}
   if (name === "pi-factory" && existsSync("scripts/factory/models-lint.mjs") && !process.argv.includes("--template")) {
     console.log("  ! this is the factory's own folder, not a project: its template settings apply here, not yours.");
-    console.log("    Run factory models-lint in a project (or add --template to lint the template itself).");
+    console.log("    Run blit models-lint in a project (or add --template to lint the template itself).");
     process.exit(2);
   }
 }
@@ -76,7 +76,7 @@ for (const { file, fm, model, source } of agents) {
   if (perMachine) continue;
   if (!model) { bad(`${name}: no model (frontmatter or agentOverrides.${name}.model)`); continue; }
   const list = [model];
-  if (list.some(isPlaceholder)) { bad(`${name}: placeholder model ids left (${list.join(", ")}); set them per machine: factory models apply --user`); continue; }
+  if (list.some(isPlaceholder)) { bad(`${name}: placeholder model ids left (${list.join(", ")}); set them per machine: blit models apply --user`); continue; }
   if (source === "user" || source === "project") ok(`${name}: ${model} (from ${source} agentOverrides)`);
   models[name] = list;
 }

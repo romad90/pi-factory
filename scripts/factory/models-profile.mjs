@@ -127,7 +127,7 @@ if (cmd === "capture") {
   // The factory's own source is public and shared: one machine's models don't belong in it.
   let own = ""; try { own = JSON.parse(readFileSync("package.json", "utf8")).name || ""; } catch {}
   if (/(^|\/)pi-factory$/.test(own) && existsSync("scripts/factory/next.sh") && process.env.FACTORY_APPLY_IN_SOURCE !== "1") {
-    console.error("this is the factory's source: models here would be one machine's settings in a shared repo. Use: factory models apply --user (then sync-mirror applies it to the projects)");
+    console.error("this is the factory's source: models here would be one machine's settings in a shared repo. Use: blit models apply --user (then sync-mirror applies it to the projects)");
     process.exit(2);
   }
   if (!existsSync(profile)) { console.error(`no profile at ${profile} (create it with: capture, from a configured repo)`); process.exit(1); }

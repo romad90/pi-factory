@@ -32,7 +32,7 @@ test("a stuck ticket is one card: the question, the options with what each does,
   assert.equal(c.evidence[0].path, ".scratch/server-survives-bad-input/verdicts/03-x-code.r1.md");
   const suggested = c.options.filter((o) => o.suggested);
   assert.equal(suggested.length, 1);
-  assert.equal(suggested[0].command, `/factory-rereview server-survives-bad-input 03-x "<what changed since the review, or why it judged nothing>"`);
+  assert.equal(suggested[0].command, `/blit-rereview server-survives-bad-input 03-x "<what changed since the review, or why it judged nothing>"`);
   for (const o of c.options) assert.ok(o.effect, `${o.label} says what it does`);
 });
 
@@ -40,13 +40,13 @@ test("an open question shows its first line and the decide command", () => {
   const m = mission({ step: "decide", human: true, needs: [{ kind: "decide", text: "" }, { kind: "question", text: "# Q\n**Ticket:** 02-b\n\nKeep the old logger or swap it?\nmore" }] });
   const [c] = inbox({ missions: [m] });
   assert.equal(c.question, "Keep the old logger or swap it?");
-  assert.equal(c.options[0].command, `/factory-decide m "<your answer, and why>"`);
+  assert.equal(c.options[0].command, `/blit-decide m "<your answer, and why>"`);
 });
 
 test("every human step of next.sh gets a card with at least one option", () => {
   const steps = ["paused", "grill", "approve-strategy", "job-done", "verify-failed", "approve-conclusion", "handoff", "report", "approve", "approve-design", "decide", "approve-tickets", "coverage", "setup", "escalate", "blocked", "unverified", "pr"];
   for (const step of steps) {
-    const [c] = inbox({ missions: [mission({ step, human: true, next: `human: /factory-approve m ${step}. Then next.sh` })] });
+    const [c] = inbox({ missions: [mission({ step, human: true, next: `human: /blit-approve m ${step}. Then next.sh` })] });
     assert.ok(c, step);
     assert.ok(c.question && c.options.length, `${step}: question and options`);
   }
@@ -154,7 +154,7 @@ test("parseCritique reads the level from the heading or from the finding's first
 test("D124: a worker's question about installing suggests the person's dependency step", () => {
   const m = mission({ name: "deps-node-22", step: "decide", human: true, question: "**Ticket:** 01-tap\n\nSomeone has to run npm install and write package-lock.json: may I?" });
   const [c] = inbox({ missions: [m] });
-  assert.equal(c.options[0].command, `/factory-deps deps-node-22 "<what you changed>"`);
+  assert.equal(c.options[0].command, `/blit-deps deps-node-22 "<what you changed>"`);
   assert.equal(c.options.find((o) => o.suggested).label, "Change the dependencies yourself, then record it");
 });
 

@@ -38,4 +38,4 @@ P1 blocks or wastes a lot, P2 friction, P3 nice to have. Kind is one of: cost, i
 
 ## 4. Save it, then stop
 
-Run `scripts/factory/retro.sh save <mission>`. It copies the retro to this machine's data folder, outside every repository, where `factory learn` reads every project's retros. Never write a retro into the factory's own folder: it mirrors a public repository. Then show the human the findings table, and stop.
+Run `scripts/factory/retro.sh save <mission>`. It copies the retro to this machine's data folder, outside every repository, where `blit learn` reads every project's retros. Never write a retro into the factory's own folder: it mirrors a public repository. Then show the human the findings table, and stop.

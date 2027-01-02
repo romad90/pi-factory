@@ -210,7 +210,7 @@ const isAxisDispatch = (i, cwd = process.cwd()) => i.agent === "factory-review-a
   && Object.keys(i).every((k) => AXIS_ALLOWED.has(k) || k === "output" || k === "label")
   && (i.cwd === undefined || (typeof i.cwd === "string" && projectRoot(resolve(cwd, i.cwd)) === projectRoot(cwd) && resolve(cwd, i.cwd) === projectRoot(cwd)));
 
-// D263: with FACTORY_SANDBOX on, only `factory run` starts Pi in the sandbox
+// D263: with FACTORY_SANDBOX on, only `blit run` starts Pi in the sandbox
 // (sandbox.sh sets factory_in_sandbox). A mission wave started from any other Pi
 // would run its agents outside. Read as lib.sh does: commands.env wins. Not
 // covered, and said so in the cheat sheet: the light lane and bench runs.
@@ -531,13 +531,13 @@ export function check({ tool, input = {}, cwd = process.cwd() }) {
     // brief in its own words (D71); interrupt stops one.
     if (input.action !== undefined) {
       return READ_ACTIONS.has(input.action) ? null
-        : { rule: "lead", reason: `subagent action "${input.action}": factory agents get their brief from the factory's files (decisions go through /factory-decide); allowed actions: ${[...READ_ACTIONS].join(", ")}: blocked by the factory guard` };
+        : { rule: "lead", reason: `subagent action "${input.action}": factory agents get their brief from the factory's files (decisions go through /blit-decide); allowed actions: ${[...READ_ACTIONS].join(", ")}: blocked by the factory guard` };
     }
     input = withoutFreshOptions(input);
     const extra = Object.keys(input).filter((k) => !SUBAGENT_ALLOWED.has(k));
     if (typeof input.workflow === "string" && WORKFLOW_FILE.test(input.workflow) && !extra.length && input.async !== true)
       return !outsideSandbox(cwd, input.workflow) ? null
-        : { rule: "sandbox", reason: "FACTORY_SANDBOX is on, and this Pi runs outside the sandbox, so its agents would too. Stop, and tell the human to run the mission from a terminal: factory run <mission>: blocked by the factory guard" };
+        : { rule: "sandbox", reason: "FACTORY_SANDBOX is on, and this Pi runs outside the sandbox, so its agents would too. Stop, and tell the human to run the mission from a terminal: blit run <mission>: blocked by the factory guard" };
     if (isAxisDispatch(input, cwd)) return null;
     return { rule: "lead", reason: `factory agents start only from a generated workflow file: subagent({ workflow: "<the WORKFLOW_FILE path workflow.sh printed>", options: { context: "fresh" }, async: false })${extra.length ? `, without ${extra.join(", ")}` : ""}: blocked by the factory guard` };
   }
@@ -563,7 +563,7 @@ export function check({ tool, input = {}, cwd = process.cwd() }) {
       return blocked("secrets", "reaching Pi's agent folder (its auth.json and models.json hold the provider keys)");
     }
     if (APPROVAL_WORDS.test(n) && !/^\s*(grep|egrep|fgrep|rg|git\s+grep)\b/.test(n)) {
-      return blocked("approval", "writing an approval line (the human approves with /factory-approve, which logs it in decisions.tsv)");
+      return blocked("approval", "writing an approval line (the human approves with /blit-approve, which logs it in decisions.tsv)");
     }
     const hit = first(BASH_RULES);
     if (hit) return hit;
@@ -607,7 +607,7 @@ export function check({ tool, input = {}, cwd = process.cwd() }) {
   }
   if (tool === "write" || tool === "edit") {
     const line = addsApproval(input, abs);
-    if (line) return { rule: "approval", reason: `"${line}" is the human's to write (/factory-approve logs it in decisions.tsv): blocked by the factory guard` };
+    if (line) return { rule: "approval", reason: `"${line}" is the human's to write (/blit-approve logs it in decisions.tsv): blocked by the factory guard` };
   }
   if ((tool === "write" || tool === "edit") && /^\.factory\/context\//.test(r)) {
     return { rule: "context", reason: `${r} is in a context repo: read-only, it changes through its own team (D99): blocked by the factory guard` };

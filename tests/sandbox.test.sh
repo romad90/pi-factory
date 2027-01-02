@@ -119,7 +119,7 @@ allowed agents "use mktemp and ps" 'f="$(mktemp)" && d="$(mktemp -d)" && [ -f "$
 allowed check "use mktemp and write its reports" 'mktemp -d >/dev/null && mkdir coverage && echo x > coverage/x && echo FINE'
 # server-split: the mission in a worktree of its own, its dependencies linked into the copy that test on base makes.
 # On Linux the folders above an open one have a name inside, and nothing else in them.
-# A folder of its own (an install there), then a link to the main clone's, as `factory runner` makes it.
+# A folder of its own (an install there), then a link to the main clone's, as `blit runner` makes it.
 for how in folder link; do
   new_repo; mkdir node_modules; echo FINE > node_modules/tool; echo node_modules > .gitignore; git add .gitignore; git commit -qm i
   rm -rf "$secret/m"; git worktree add -q "$secret/m"; cp .factory/commands.env "$secret/m/.factory/"; mkdir -p "$secret/copy"

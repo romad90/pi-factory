@@ -66,7 +66,7 @@ echo "Installing the factory into $dst"
 # Template-owned: refreshed on every run.
 put_tree .pi/agents/factory template
 put_tree .pi/skills template
-for f in "$src"/.pi/prompts/factory*.md; do put ".pi/prompts/$(basename "$f")" template; done
+for f in "$src"/.pi/prompts/{blit,factory}*.md; do put ".pi/prompts/$(basename "$f")" template; done
 put_tree scripts/factory template
 put_tree .factory/briefs template
 put_tree .factory/skills-pin template

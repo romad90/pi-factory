@@ -25,7 +25,7 @@ if [ "${3:-}" = "--provider" ]; then
   err="${4:-provider error, no detail given}"
   bash "$here/pause.sh" "$feature" "provider error on $ticket, no round recorded: $err" >/dev/null
   echo "Not a round: the provider stopped $ticket ($err). Mission paused."
-  echo "When the provider is available again (rate limit reset, quota raised), start a new session and run: /factory $feature"
+  echo "When the provider is available again (rate limit reset, quota raised), start a new session and run: /blit $feature"
   exit 0
 fi
 

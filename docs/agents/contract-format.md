@@ -80,7 +80,7 @@ Rules:
 - A Then clause states what a Known fact of the spec establishes, or what the change creates. A detail the author only read in the code stays out.
 - A Known fact of the spec can carry its proof: a command in backticks after `$ `. The command exits 0 when the fact holds. Example: ``- The file has 28 assertions: `$ npm test 2>&1 | grep -q "total: 28"`.`` The pre-flight runs each one before the contract author starts. A fact that fails stops the mission.
 - `Kind: behavior` → checked by `/verify-behavior`, black box. `Kind: code` → checked by `/code-review` on its Spec axis.
-- Only the human writes the dated `**Contract approved:**` line (gate G1): `/factory-approve` adds it under `## Validation contract`. The skeleton has no line for it; leave no placeholder, the guard refuses one (D163).
+- Only the human writes the dated `**Contract approved:**` line (gate G1): `/blit-approve` adds it under `## Validation contract`. The skeleton has no line for it; leave no placeholder, the guard refuses one (D163).
 
 ## Example
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-word human gates (D43). Each command writes the line a human used to
 # type by hand, logs it to .scratch/<feature>/decisions.tsv, and checkpoints.
-# The lead runs them through /factory-approve, /factory-decide, /factory-amend.
+# The lead runs them through /blit-approve, /blit-decide, /blit-amend.
 #
 # Usage:
 #   human.sh approve           <feature> [note]        G1: the contract
@@ -50,14 +50,14 @@ if [ "$cmd" = job ]; then
   mkdir -p "$dir"
   printf '# Job: %s\n\n**Asked:** %s%s\n\n%s\n' "$feature" "$(date +%F)" "$(w="$(git config user.name 2>/dev/null || true)"; [ -n "$w" ] && printf ' by %s' "$w")" "$text" > "$dir/job.md"
   bash "$here/checkpoint.sh" "$feature" >/dev/null
-  echo "Job $feature recorded. The factory measures the code, then the architect proposes a strategy: /factory $feature"
+  echo "Job $feature recorded. The factory measures the code, then the architect proposes a strategy: /blit $feature"
   exit 0
 fi
 if [ "$cmd" = approve ] && [ "${1:-}" = strategy ] && [ -f "$dir/job.md" ]; then
   shift
   st="$dir/strategy.md"
-  [ -f "$st" ] || die "no strategy at $st yet: run /factory $feature"
-  if approved_by_human "$st" Strategy approve-strategy; then echo "The strategy is already approved: nothing to do. /factory $feature continues."; exit 0; fi
+  [ -f "$st" ] || die "no strategy at $st yet: run /blit $feature"
+  if approved_by_human "$st" Strategy approve-strategy; then echo "The strategy is already approved: nothing to do. /blit $feature continues."; exit 0; fi
   out="$(node "$here/strategy.mjs" check "$dir" "$FACTORY_DIR" "$feature" 2>&1)" || die "the strategy doesn't pass its check:"$'\n'"$out"
   who="$(approver)"; line="$(date +%F)${who:+ — by $who}${1:+ — $*}"
   tmp="$(mktemp)"
@@ -69,7 +69,7 @@ if [ "$cmd" = approve ] && [ "${1:-}" = strategy ] && [ -f "$dir/job.md" ]; then
   node "$here/strategy.mjs" create "$dir" "$FACTORY_DIR" "$feature" "strategy approved $line"
   while IFS=$'\t' read -r m _ _; do bash "$here/checkpoint.sh" "$m" >/dev/null; done < <(node "$here/strategy.mjs" list "$dir")
   bash "$here/checkpoint.sh" "$feature" >/dev/null
-  echo "Each mission starts at its contract: /factory $feature continues with the first."
+  echo "Each mission starts at its contract: /blit $feature continues with the first."
   exit 0
 fi
 [ -n "$light" ] || [ -f "$spec" ] || die "no spec at $spec"
@@ -117,7 +117,7 @@ case "$cmd" in
       bash "$here/checkpoint.sh" "$feature" >/dev/null
       echo "Tickets approved (${#list[@]} in issues/). Coverage (G2) runs next."
       for h in ${hand[@]+"${hand[@]}"}; do
-        echo "${h%%: *} changes only paths reserved for people (${h#*: }): no worker builds it. Make the change, commit it, then /factory-deliver $feature ${h%%: *} \"<what you did>\"."
+        echo "${h%%: *} changes only paths reserved for people (${h#*: }): no worker builds it. Make the change, commit it, then /blit-deliver $feature ${h%%: *} \"<what you did>\"."
       done
       exit 0
     fi
@@ -153,7 +153,7 @@ case "$cmd" in
       exit 0
     fi
     has_contract "$spec" || die "no validation contract in $spec yet"
-    # An approval counts once: a second /factory-approve of an approved contract
+    # An approval counts once: a second /blit-approve of an approved contract
     # (a lead relaying it again) logged a second decision and inflated the count.
     if contract_approved "$spec"; then
       echo "G1 is already approved (on $(approval_date "$spec" Contract)): nothing to do."; exit 0
@@ -196,7 +196,7 @@ case "$cmd" in
       echo "HELD: $ticket waits for an answer (state/$ticket.asked); continue the loop: every ticket and step that doesn't need it runs on, and next.sh asks the person when nothing else can run."
     else
       notify "Factory: $feature needs a decision" "$question"
-      echo "ASKED: question recorded in $q. Answer with: /factory-decide ${light:-$feature} <your answer, and why>"
+      echo "ASKED: question recorded in $q. Answer with: /blit-decide ${light:-$feature} <your answer, and why>"
     fi
     ;;
 

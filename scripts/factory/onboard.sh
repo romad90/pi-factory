@@ -44,7 +44,7 @@ note() { printf '  %s\n' "$*"; }
 # Copied by install-into.sh: those files must go first, or they shadow the package.
 copied=(scripts/factory .factory/briefs .factory/skills-pin .pi/agents/factory .pi/extensions/factory-guard.ts docs/factory)
 mapfile -t -O "${#copied[@]}" copied < <(grep '^docs/agents/' "$pkg/scripts/factory/package-links.txt")
-for f in "$pkg"/.pi/prompts/factory*.md; do copied+=(".pi/prompts/$(basename "$f")"); done
+for f in "$pkg"/.pi/prompts/{blit,factory}*.md; do copied+=(".pi/prompts/$(basename "$f")"); done
 for d in "$pkg"/.pi/skills/*/; do copied+=(".pi/skills/$(basename "$d")"); done
 tracked="$(git ls-files -- "${copied[@]}" | sed -n 1p)"
 if [ -n "$tracked" ]; then
@@ -77,7 +77,7 @@ blocks="$(awk -v have="$have" 'BEGIN { RS = "" } {
 } END { gsub(/  +/, " ", names); if (names != "") printf "NAMES:%s\n", names }' "$pkg/.factory/commands.env")"
 if [ -n "$blocks" ]; then
   [ -z "$(tail -c1 .factory/commands.env)" ] || printf '\n' >> .factory/commands.env
-  { printf '\n# Added by factory onboard (pi-factory %s): settings this file did not name yet, all commented.\n' "$version"
+  { printf '\n# Added by blit onboard (pi-factory %s): settings this file did not name yet, all commented.\n' "$version"
     sed '$d' <<<"$blocks"; } >> .factory/commands.env
   note ".factory/commands.env += commented:$(tail -1 <<<"$blocks" | sed 's/^NAMES://; s/ $//')"
 fi
@@ -131,17 +131,17 @@ if [ ! -f .factory/health-baseline.json ]; then
 fi
 unset_agents="$(node "$here/effective-models.mjs" | awk -F'\t' '$2 ~ /[<>]/ || $2 == "" { printf "%s%s", sep, $1; sep = ", " }')"
 if [ -n "$unset_agents" ]; then
-  note "models: no model on this machine for $unset_agents. Add them to ~/.pi-factory/models.json, then: factory models apply --user"
+  note "models: no model on this machine for $unset_agents. Add them to ~/.pi-factory/models.json, then: blit models apply --user"
 fi
 
 # D102: the project's commands, found and rehearsed as a worker would run them.
-if [ "$setup" -eq 1 ]; then echo; echo "factory setup runs this project's tests (twice, offline, credential variables unset) and its lint; --no-setup skips it."; node "$here/setup.mjs" || true; fi
+if [ "$setup" -eq 1 ]; then echo; echo "blit setup runs this project's tests (twice, offline, credential variables unset) and its lint; --no-setup skips it."; node "$here/setup.mjs" || true; fi
 
 # Only point at setup --write while the test or lint command is still empty.
 if grep -qE '^FACTORY_TEST_CMD=".+"' .factory/commands.env 2>/dev/null && grep -qE '^FACTORY_LINT_CMD=".+"' .factory/commands.env 2>/dev/null; then
   setup_next=""
 else
-  setup_next="the decisions in .factory/setup.md, then factory setup --write (it writes
+  setup_next="the decisions in .factory/setup.md, then blit setup --write (it writes
 the commands that passed into .factory/commands.env; run it again after each
 decision),"
 fi

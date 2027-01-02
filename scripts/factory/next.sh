@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reads a mission's files and prints its state and the next step.
-# The first output line is machine-readable for the lead (/factory):
+# The first output line is machine-readable for the lead (/blit):
 #   STEP: <code>
 # Codes (human steps marked *, they notify you):
 #   measure architect strategy-critic approve-strategy* mission job-done*   (a job, P22)
@@ -20,7 +20,7 @@ dir="$(mission_dir "$feature")"
 spec="$dir/spec.md"
 critique="$dir/contract-critique.md"
 # D101: an approval line with no human.sh row in decisions.tsv approves nothing.
-UNRECORDED="The approval line has no /factory-approve record in decisions.tsv (written by hand or by an agent): it does not count. Approve with /factory-approve."
+UNRECORDED="The approval line has no /blit-approve record in decisions.tsv (written by hand or by an agent): it does not count. Approve with /blit-approve."
 STATUS=""; HAND=""
 shopt -s nullglob
 
@@ -44,7 +44,7 @@ step() {                                  # <code> <human explanation>
 # D67: a misspelled name or a switched branch stops here, before any step.
 if ! why="$(mission_guard "$feature")"; then step blocked "$why"; fi
 # P32: a change made by hand since the last step is recorded before anything commits over it.
-# The cockpit and `factory status` only look (FACTORY_LOOK_ONLY, set by
+# The cockpit and `blit status` only look (FACTORY_LOOK_ONLY, set by
 # status.sh): they must not take a wave's marker or commit anything. Batch
 # 2026-12-01: a cockpit open on three running missions removed each marker
 # within two minutes, mid-wave.
@@ -83,15 +83,15 @@ if [ -f "$spec" ] && [ "$(verdict_field "$spec" Intent)" = refactor ]; then
 fi
 if [ -f "$dir/state/PAUSED.md" ]; then
   ra="$(sed -n 's/^\*\*Resume after:\*\* //p' "$dir/state/PAUSED.md")"
-  [ -z "$ra" ] || [ ! "$(date '+%F %H:%M')" \< "$ra" ] || step paused "a quota window: wait until $ra, then /factory $feature (nothing to do before; a run now fails the same way)"
+  [ -z "$ra" ] || [ ! "$(date '+%F %H:%M')" \< "$ra" ] || step paused "a quota window: wait until $ra, then /blit $feature (nothing to do before; a run now fails the same way)"
   step paused "resume: scripts/factory/pause.sh resume $feature (shows where it stopped), then next.sh again"
 fi
 if [ -f "$dir/state/open-question.md" ]; then
   STATUS="$(cat "$dir/state/open-question.md")"$'\n'
   qt="$(sed -n 's/^\*\*Ticket:\*\* //p' "$dir/state/open-question.md" | head -1)"
   rr=""; [ -n "$qt" ] && [ -n "$(ticket_marker "$feature" "$qt" 2>/dev/null)" ] \
-    && rr=" $qt is integrated: if its code is right and only its review must run again (a contract you amended, a FAIL no patch can change), /factory-rereview $feature $qt <why> sends it to review instead of build (F4)."
-  step decide "human: answer with /factory-decide $feature <your answer, and why>. Irreversible choices never default (D47).$rr"
+    && rr=" $qt is integrated: if its code is right and only its review must run again (a contract you amended, a FAIL no patch can change), /blit-rereview $feature $qt <why> sends it to review instead of build (F4)."
+  step decide "human: answer with /blit-decide $feature <your answer, and why>. Irreversible choices never default (D47).$rr"
 fi
 # P22, the architect step: a job (one line from a person) is measured by
 # scripts, planned by the architect, approved once, then run mission by mission.
@@ -117,7 +117,7 @@ if [ ! -f "$spec" ] && [ -f "$dir/job.md" ]; then
     if grep -q '^\[blocking\]\|^- \[blocking\]' "$crit"; then
       STATUS="The critic's blocking findings:"$'\n'"$(grep -E '^(- )?\[blocking\]' "$crit")"$'\n'
       rejected=("$dir"/state/strategy.rejected-*.md)
-      [ ${#rejected[@]} -lt 2 ] || step blocked "the critic blocked the strategy after two rewrites: read $st and $crit, then decide (fix job.md, edit the strategy, or approve it as it is with /factory-approve $feature strategy)"
+      [ ${#rejected[@]} -lt 2 ] || step blocked "the critic blocked the strategy after two rewrites: read $st and $crit, then decide (fix job.md, edit the strategy, or approve it as it is with /blit-approve $feature strategy)"
       step architect "scripts/factory/workflow.sh architect $feature (the strategy goes back to the architect with the critic's findings)"
     fi
   fi
@@ -125,7 +125,7 @@ if [ ! -f "$spec" ] && [ -f "$dir/job.md" ]; then
     hint=""; approval_unrecorded "$st" Strategy approve-strategy && hint=" $UNRECORDED"
     STATUS="$(sed -n '/^## Choice/,/^## Missions/p' "$st" | sed '$d')"$'\n'
     nb="$(grep -cE '^(- )?\[non-blocking\]' "$crit" 2>/dev/null || true)"; [ "${nb:-0}" -eq 0 ] || STATUS+="The critic left $nb non-blocking finding(s) in $crit."$'\n'
-    step approve-strategy "human, once: read $st (options, choice, missions, decisions for the team) and $crit, then /factory-approve $feature strategy. To change it: edit it, or delete it and run /factory $feature (the architect writes it again).$hint"
+    step approve-strategy "human, once: read $st (options, choice, missions, decisions for the team) and $crit, then /blit-approve $feature strategy. To change it: edit it, or delete it and run /blit $feature (the architect writes it again).$hint"
   fi
   STATUS="Missions of job $feature:"$'\n'
   next_m=""
@@ -146,9 +146,9 @@ fi
 # A mission written from a strategy starts after the one it builds on (P22).
 after="$(verdict_field "$spec" After)"
 if [ -n "$after" ] && [ "$after" != "-" ] && [ "$(verdict_field "$(mission_dir "$after")/verdicts/behavior.md" Result)" != PASS ]; then
-  step blocked "$feature builds on $after, which isn't validated yet: finish $after first (/factory $after), then /factory $feature on a branch that has its work"
+  step blocked "$feature builds on $after, which isn't validated yet: finish $after first (/blit $after), then /blit $feature on a branch that has its work"
 fi
-[ -f "$spec" ] || step grill "human, main session: /grill-with-docs, then /to-spec → $spec. Or give the factory a job instead: /factory-job <name> \"<what you want>\" (the architect plans it)"
+[ -f "$spec" ] || step grill "human, main session: /grill-with-docs, then /to-spec → $spec. Or give the factory a job instead: /blit-job <name> \"<what you want>\" (the architect plans it)"
 # D116: the mission on its own branch before any step writes its state.
 err="$(mktemp)"
 if ! out="$(mission_switch "$feature" "$spec" 2>"$err")"; then rm -f "$err"; step blocked "$out"; fi
@@ -156,7 +156,7 @@ sw="$(cat "$err")"; rm -f "$err"; [ -z "$sw" ] || STATUS+="${sw#factory: }"$'\n'
 
 # D140 (P31): a dependency mission's install runs before the contract, by a
 # script, so the author can run the new version. A person's hand commit
-# recorded with /factory-deps (D124) does the same and skips this step.
+# recorded with /blit-deps (D124) does the same and skips this step.
 if [ -n "$(install_commands "$spec")" ] && ! grep -q $'\tdeps\t' "$dir/decisions.tsv" 2>/dev/null; then
   step install "scripts/factory/install.sh $feature (the npm commands under ## Dependencies, install scripts off; commits the manifest and lockfile; no model)"
 fi
@@ -219,8 +219,8 @@ if investigation_applies "$spec"; then
   fi
   if ! conclusion_approved "$inv"; then
     hint=""; approval_unrecorded "$inv" Conclusion approve-conclusion && hint=" $UNRECORDED"
-    [ -z "$triage" ] || step approve-conclusion "human: the triage classes the issue as $class. Read $inv and $dir/issue.md${probe:+, and run $probe}, then /factory-approve $feature conclusion.$hint"
-    step approve-conclusion "human: read $inv (and the reproduction ticket, if any), then /factory-approve $feature conclusion, or edit the spec and next.sh again.$hint"
+    [ -z "$triage" ] || step approve-conclusion "human: the triage classes the issue as $class. Read $inv and $dir/issue.md${probe:+, and run $probe}, then /blit-approve $feature conclusion.$hint"
+    step approve-conclusion "human: read $inv (and the reproduction ticket, if any), then /blit-approve $feature conclusion, or edit the spec and next.sh again.$hint"
   fi
   if [ "$belongs" != here ]; then
     step handoff "human: the fix belongs in $belongs. Send $dir/finding-for-$belongs.md to that repo's team. This mission changes nothing here; it ends at this step"
@@ -275,7 +275,7 @@ if ! contract_approved "$spec"; then
   fi
   hint=""
   case "$level" in high|normal) hint=" Criticality $level: $level_why." ;; esac
-  [ "$(critique_blocking "$critique")" -gt 0 ] && hint="$hint The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /factory-amend $feature \"<change>\" for another round."
+  [ "$(critique_blocking "$critique")" -gt 0 ] && hint="$hint The critic used its $FACTORY_CONTRACT_ROUNDS rounds and still lists [blocking] findings (D140): approve with them on the record, or /blit-amend $feature \"<change>\" for another round."
   # D126: from the third round on, say which blocking findings name a wrong
   # change that would pass (deps-node-22: 6 critiques, 5 amendments, 63 min).
   shopt -s nullglob; am=("$(dirname "$spec")"/amendments/*.md); shopt -u nullglob
@@ -285,7 +285,7 @@ if ! contract_approved "$spec"; then
   fi
   approval_unrecorded "$spec" Contract approve && hint="$hint $UNRECORDED"
   who="$(verdict_field "$spec" Reviewer)"
-  step approve "G1, human${who:+ (and $who, who will review the MR)}: read the contract and $critique, then /factory-approve $feature (or /factory-amend $feature \"<change>\").$hint"
+  step approve "G1, human${who:+ (and $who, who will review the MR)}: read the contract and $critique, then /blit-approve $feature (or /blit-amend $feature \"<change>\").$hint"
 fi
 
 # D94: the shape of the code, approved before any ticket (feature, refactor).
@@ -301,7 +301,7 @@ if design_needed "$spec"; then
     who="$(verdict_field "$spec" Reviewer)"; hint=""
     [ "$level" != high ] || hint=" Criticality high: $level_why."
     approval_unrecorded "$design" Design approve-design && hint="$hint $UNRECORDED"
-    step approve-design "G1b, human${who:+ (and $who, who will review the MR)}: read $design, then /factory-approve $feature design. To change it, edit it or delete it and run next.sh (the designer writes it again).$hint"
+    step approve-design "G1b, human${who:+ (and $who, who will review the MR)}: read $design, then /blit-approve $feature design. To change it, edit it or delete it and run next.sh (the designer writes it again).$hint"
   fi
 fi
 
@@ -332,7 +332,7 @@ if [ -f "$dir/state/tickets.pending" ]; then
     exec bash "$0" "$feature"
   fi
   STATUS="$(cat "$dir/state/tickets.pending")"$'\n'"Tickets now: $(ls "$dir/issues" 2>/dev/null | tr '\n' ' ')"$'\n'"$plan"$'\n'
-  step approve-tickets "human: review .scratch/$feature/issues/ (edit, split or delete freely), then /factory-approve $feature tickets${rise:+. Criticality high: they name $rise, new since the contract}"
+  step approve-tickets "human: review .scratch/$feature/issues/ (edit, split or delete freely), then /blit-approve $feature tickets${rise:+. Criticality high: they name $rise, new since the contract}"
 fi
 # D99: an investigation's reproduction ticket alone doesn't replace the ticket writer.
 only_repro=1; for t in "${tickets[@]}"; do [[ "$(basename "$t")" == *-reproduce-* ]] || only_repro=0; done
@@ -347,7 +347,7 @@ fi
 
 load_commands
 if [ -z "$FACTORY_TEST_CMD" ] && [ "${FACTORY_ALLOW_NO_TESTS:-0}" != "1" ]; then
-  step setup "human: factory setup --write (finds and rehearses the test and lint commands, D102), or set FACTORY_TEST_CMD in .factory/commands.env yourself; then commit it. The factory never integrates without tests (D44)."
+  step setup "human: blit setup --write (finds and rehearses the test and lint commands, D102), or set FACTORY_TEST_CMD in .factory/commands.env yourself; then commit it. The factory never integrates without tests (D44)."
 fi
 
 # A review's verdict counts only once collect.sh records it (round, model,
@@ -382,7 +382,7 @@ if [ -f "$dir/state/too-big" ]; then
   big="$(bash "$here/pieces.sh" over "$feature" | head -1)"
   if [ -n "$big" ]; then
     IFS=$'\t' read -r bp bn bt <<<"$big"
-    step too-big "human: piece $bp has $bn changed lines, more than a person reviews at once; most of them come from $bt. Split it: scripts/factory/reset-ticket.sh $feature $bt --revert \"<why>\" takes its code back, then cut $dir/issues/$bt.md into smaller tickets before the next run. Or take it as it is: /factory-accept-size $feature $bt \"<why>\" (the PR shows your reason)."
+    step too-big "human: piece $bp has $bn changed lines, more than a person reviews at once; most of them come from $bt. Split it: scripts/factory/reset-ticket.sh $feature $bt --revert \"<why>\" takes its code back, then cut $dir/issues/$bt.md into smaller tickets before the next run. Or take it as it is: /blit-accept-size $feature $bt \"<why>\" (the PR shows your reason)."
   fi
   [ -n "${FACTORY_LOOK_ONLY:-}" ] || rm -f "$dir/state/too-big"
 fi
@@ -406,7 +406,7 @@ if [ ${#T_BUILD[@]} -gt 0 ]; then
   step build "scripts/factory/workflow.sh build-wave $feature (${#T_BUILD[@]} ticket(s)$extra), then integrate.sh per patch"
 fi
 # D142: nothing else can build or review: the oldest held question goes to the
-# person, as open-question.md (one at a time: /factory-decide answers it).
+# person, as open-question.md (one at a time: /blit-decide answers it).
 if [ ${#T_ASKED[@]} -gt 0 ]; then
   first="$(for n in "${T_ASKED[@]}"; do printf '%s\t%s\n' "$(sed -n 's/^\*\*Asked:\*\* //p' "$dir/state/$n.asked" | head -1)" "$n"; done | sort | head -1 | cut -f2)"
   if git ls-files --error-unmatch -- "$dir/state/$first.asked" >/dev/null 2>&1; then git mv -f -- "$dir/state/$first.asked" "$dir/state/open-question.md"
@@ -417,13 +417,13 @@ if [ ${#T_ASKED[@]} -gt 0 ]; then
 fi
 # B3: a ticket only a person may change (CI, hooks, the factory): never a worker.
 if [ ${#T_HAND[@]} -gt 0 ]; then
-  cmds="$(for n in "${T_HAND[@]}"; do printf '/factory-deliver %s %s "<what you did>"; ' "$feature" "$n"; done)"
+  cmds="$(for n in "${T_HAND[@]}"; do printf '/blit-deliver %s %s "<what you did>"; ' "$feature" "$n"; done)"
   step hand "human: ${T_HAND[*]} change(s) only paths reserved for people ($(for n in "${T_HAND[@]}"; do sed -n 's/^\*\*Files:\*\* //p' "$dir/state/$n.by-hand"; done | paste -sd';' - | sed 's/;/; /g')). Make the change, commit it, then ${cmds%; }."
 fi
 if [ ${#T_ESCALATE[@]} -gt 0 ]; then
   # examples-passwd-v3: the reviewer asked for an amendment, the person
   # amended, the contract wave applied it, and the lead stopped again for the
-  # /factory-rereview the stuck file itself names. An amendment written after
+  # /blit-rereview the stuck file itself names. An amendment written after
   # that stuck file is the person's answer: the review runs again by itself.
   # Once: the next stuck file would be newer than the amendment.
   for n in "${T_ESCALATE[@]}"; do
@@ -441,13 +441,13 @@ if [ ${#T_ESCALATE[@]} -gt 0 ]; then
     if grep -qsE '^two review(s| runs) ' "$dir/state/$n.stuck"; then
       p="$(grep -m1 '^- \[process\]' "$dir/state/$n.stuck" | cut -c3-400 || true)"
       why+="$n: two reviews could not finish${p:+. The reviewer: $p} (state/$n.stuck). "
-      advice+=" For $n, repair what stopped the review, then /factory-rereview $feature $n <what you changed>."; continue
+      advice+=" For $n, repair what stopped the review, then /blit-rereview $feature $n <what you changed>."; continue
     fi
     contract=1
     if [ -f "$dir/state/$n.stuck" ]; then why+="$n is stuck: $(head -1 "$dir/state/$n.stuck") (state/$n.stuck). "
     else why+="$n failed $FACTORY_ROUND_LIMIT rounds. "; fi
   done
-  [ -z "$contract" ] || advice="Usually the contract or spec is wrong: /factory-amend $feature \"<change>\", then /factory-rereview $feature <ticket> <why> for integrated code that stands.$advice"
+  [ -z "$contract" ] || advice="Usually the contract or spec is wrong: /blit-amend $feature \"<change>\", then /blit-rereview $feature <ticket> <why> for integrated code that stands.$advice"
   step escalate "human: $why${advice# }"
 fi
 if [ ${#T_BLOCKED[@]} -gt 0 ]; then
@@ -465,7 +465,7 @@ if [ "$r" != "PASS" ]; then
   verdict_is_fresh "$(verdict_field "$b" Commit)" \
     || step validate "fix tickets are built since the failing behavior verdict: scripts/factory/workflow.sh validate $feature"
   if [ -n "$n" ] && [ "$n" -ge "$FACTORY_ROUND_LIMIT" ]; then
-    step escalate "human: behavior still failing at round $n. Review the contract (/factory-amend)."
+    step escalate "human: behavior still failing at round $n. Review the contract (/blit-amend)."
   fi
   step behavior-fix "scripts/factory/workflow.sh tickets $feature fix-behavior (one fix ticket per finding in $b; you approve them, D25, D52)"
 fi
@@ -480,7 +480,7 @@ unverified_step() {                    # <verdict> <label>
     [[ "$accepted" == *" ALL "* || "$accepted" == *" $id "* ]] || missing+=" $id"
   done
   if [ -n "$missing" ]; then
-    step unverified "human: $2 PASS leaves${missing} unverified. Prove them, or /factory-accept-unverified $feature <ids|ALL> <why> to ship them as Known limits."
+    step unverified "human: $2 PASS leaves${missing} unverified. Prove them, or /blit-accept-unverified $feature <ids|ALL> <why> to ship them as Known limits."
   fi
 }
 unverified_step "$b" behavior
@@ -514,7 +514,7 @@ if [ -n "$(done_commands "$spec")" ]; then
   fi
   if [ "$(verdict_field "$vf" Result)" != PASS ]; then
     STATUS="$(sed -n '/^- `/,$p' "$vf")"$'\n'
-    step verify-failed "human: the done condition fails (above, and $vf). Either the work isn't done (fix tickets: scripts/factory/workflow.sh tickets $feature fix-health after adding the failure to verdicts/health.md as a finding), or the condition is wrong (/factory-amend $feature \"<new done condition>\"). Then next.sh again"
+    step verify-failed "human: the done condition fails (above, and $vf). Either the work isn't done (fix tickets: scripts/factory/workflow.sh tickets $feature fix-health after adding the failure to verdicts/health.md as a finding), or the condition is wrong (/blit-amend $feature \"<new done condition>\"). Then next.sh again"
   fi
 fi
 

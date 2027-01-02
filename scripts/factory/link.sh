@@ -31,7 +31,7 @@ while IFS= read -r rel; do
     continue
   fi
   if [ -e "$rel" ] && [ ! -L "$rel" ]; then
-    echo "  kept $rel: a copy, not a link (factory onboard --migrate removes the copied factory files)"; continue
+    echo "  kept $rel: a copy, not a link (blit onboard --migrate removes the copied factory files)"; continue
   fi
   mkdir -p "$(dirname "$rel")"
   ln -sfn "$want" "$rel"; made=$((made + 1))

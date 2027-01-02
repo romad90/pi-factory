@@ -155,7 +155,7 @@ case "$cmd" in
       done
       out+="$(printf '  %-6s %-6s %s' "$p" "~$sum" "$list")"$'\n'
       if [ "$limit" != 0 ] && [ "$sum" -gt "$limit" ] && ! accepted "$p"; then
-        echo "VIOLATION  piece $p: about $sum changed lines, and a person reviews at most $limit (FACTORY_REVIEW_MAX_LINES): split it ($list), or a person takes it as it is: /factory-accept-size $feature ${list%%,*} \"<why>\""; bad=1
+        echo "VIOLATION  piece $p: about $sum changed lines, and a person reviews at most $limit (FACTORY_REVIEW_MAX_LINES): split it ($list), or a person takes it as it is: /blit-accept-size $feature ${list%%,*} \"<why>\""; bad=1
       fi
     done
     for name in "${names[@]}"; do

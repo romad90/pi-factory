@@ -11,7 +11,7 @@
 // Review comments are candidate recall misses, never counted as misses on
 // their own: a comment can be a preference, a question, a typo. Each one is a
 // line the human labels by replacing "[ ]" with "[miss]" (the factory's
-// reviewers should have caught it) or "[ok]" (not a miss). `factory learn`
+// reviewers should have caught it) or "[ok]" (not a miss). `blit learn`
 // counts the labels: recall misses per mission, the input P23 needs.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 

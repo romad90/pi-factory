@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // B8: the prompts (slash commands) the factory's docs name, checked against
 // .pi/prompts, and against the pi process this runs under. In deps-node-22
-// the CHEATSHEET named /factory-deps and pi had no such command: the session
+// the CHEATSHEET named /blit-deps and pi had no such command: the session
 // was started before the prompt was added, and pi reads prompts at start.
 //
 // Usage: node prompts-check.mjs <package-root> <prompts-dir>
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 // Where people read the commands: not the ADR or proposals, which keep history.
 const DOCS = ["CHEATSHEET.md", "README.md", "docs", "docs/agents"];
-const NAMED = /`\/(factory(?:-[a-z]+)*)[ `]/g;
+const NAMED = /`\/((?:blit|factory)(?:-[a-z]+)*)[ `]/g;
 
 const mdFiles = (dir) => {
   try { return readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => join(dir, f)); } catch { return []; }

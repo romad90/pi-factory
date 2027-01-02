@@ -3,7 +3,7 @@
 # up to date and loaded in Pi, this mode's models, a key that works, the
 # project onboarded.
 #
-# Usage: factory start [<mode>] [--login]
+# Usage: blit start [<mode>] [--login]
 #   <mode>    which models and which key: a name with a models profile. Two are
 #             usual: localuser (your own key, the models Pi reaches with it) and
 #             gateway (a gateway with its own model list). Kept until changed.
@@ -35,7 +35,7 @@ updated="${FACTORY_START_UPDATED:-}"; unset FACTORY_START_UPDATED
 mode=""; login=0
 while [ $# -gt 0 ]; do case "$1" in
   --login) login=1 ;;
-  -*) echo "start: unknown option $1 (usage: factory start [<mode>] [--login])" >&2; exit 2 ;;
+  -*) echo "start: unknown option $1 (usage: blit start [<mode>] [--login])" >&2; exit 2 ;;
   *) mode="$1" ;;
 esac; shift; done
 
@@ -77,7 +77,7 @@ update() {
     && [ "$(cat "$home/last-stable" 2>/dev/null)" != "$old" ]; then say "not updated: $top has commits origin does not have"; return 0; fi
   git -C "$top" checkout -q --detach "$new" || { say "not updated: git could not move $top to $ref"; return 0; }
   printf '%s\n' "$new" > "$home/last-stable"
-  [ -f "$here/start.sh" ] || { git -C "$top" checkout -q --detach "$old"; say "not updated: $ref has no factory start; still at $(cat "$pkg/.factory/VERSION")"; return 0; }
+  [ -f "$here/start.sh" ] || { git -C "$top" checkout -q --detach "$old"; say "not updated: $ref has no blit start; still at $(cat "$pkg/.factory/VERSION")"; return 0; }
   say "factory: now $(cat "$pkg/.factory/VERSION")"
   local args=(); [ -z "$mode" ] || args+=("$mode"); [ "$login" = 0 ] || args+=(--login)
   FACTORY_START_UPDATED=1 exec bash "$here/start.sh" ${args[@]+"${args[@]}"}
@@ -101,7 +101,7 @@ fi
 [ -n "$mode" ] || mode="$(cat "$home/mode" 2>/dev/null || true)"
 [ -n "$mode" ] || mode="$(setting FACTORY_MODE)"
 modes="$(for f in "$home"/modes/*.json "$team"/modes/*.json; do [ -f "$f" ] && basename "$f" .json; done | sort -u | paste -sd' ' - || true)"
-[ -n "$mode" ] || not_ready "choose a mode: factory start <mode> (${modes:-none yet: add modes/<mode>.json to $home or $team})"
+[ -n "$mode" ] || not_ready "choose a mode: blit start <mode> (${modes:-none yet: add modes/<mode>.json to $home or $team})"
 [[ "$mode" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || not_ready "not a mode name: $mode"
 profile="$(find_file "modes/$mode.json")" || not_ready "no models for the mode '$mode' (there are: ${modes:-none})"
 # apply writes into the profile it is given: a copy, so the team's file, and
@@ -123,7 +123,7 @@ rc=0; said="$(check)" || rc=$?
 if [ "$rc" = 1 ] && renew_key; then rc=0; said="$(check)" || rc=$?; [ "$rc" != 0 ] || say "key: renewed"; fi
 case "$rc" in
   0) ;;
-  1) not_ready "the key is refused. Renew it, then: factory start
+  1) not_ready "the key is refused. Renew it, then: blit start
 $said" ;;
   3) not_ready "the gateway does not answer (network, VPN?)
 $said" ;;
@@ -131,12 +131,12 @@ $said" ;;
 esac
 
 version="$(cat "$pkg/.factory/VERSION")"
-if [ "$login" = 1 ]; then printf 'Factory %s ready, mode %s.\n' "$version" "$mode"; exit 0; fi
+if [ "$login" = 1 ]; then printf 'Blit %s ready, mode %s.\n' "$version" "$mode"; exit 0; fi
 
 # --- 4. the project -------------------------------------------------------------
 manifest() { local f; for f in package.json pyproject.toml setup.py go.mod Cargo.toml pom.xml build.gradle build.gradle.kts composer.json Gemfile; do [ ! -f "$1/$f" ] || return 0; done; return 1; }
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1 || [ "$(cd -P . && pwd)" = "$pkg" ]; then
-  printf 'Factory %s ready, mode %s. Go to a project folder and run it again to work there.\n' "$version" "$mode"; exit 0
+  printf 'Blit %s ready, mode %s. Go to a project folder and run it again to work there.\n' "$version" "$mode"; exit 0
 fi
 if [ ! -f .factory/VERSION ]; then
   manifest . || not_ready "this folder is not a project (no package.json, pyproject.toml, go.mod...). In a monorepo, go to the project's own folder"
@@ -160,5 +160,5 @@ fi
 todo=""
 grep -qE '^FACTORY_TEST_CMD=".+"' .factory/commands.env 2>/dev/null || todo="no test command found: the factory can't prove its work without one"
 if [ -f package.json ] && [ ! -d node_modules ] && grep -qE '"(dev)?[dD]ependencies"' package.json; then todo="dependencies are not installed: npm ci"; fi
-[ -z "$todo" ] || not_ready "$todo. Then: factory start${log:+ (what setup found: .factory/setup.md)}"
-printf 'Factory %s ready, mode %s. Open pi here and say what you want:\n  /factory-job <name> "<what you want>"\n' "$version" "$mode"
+[ -z "$todo" ] || not_ready "$todo. Then: blit start${log:+ (what setup found: .factory/setup.md)}"
+printf 'Blit %s ready, mode %s. Open pi here and say what you want:\n  /blit-job <name> "<what you want>"\n' "$version" "$mode"

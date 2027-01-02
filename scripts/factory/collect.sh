@@ -124,7 +124,7 @@ for v in "$dir"/verdicts/*-code.md; do
       # with no FAIL line ended collect.sh here, and run.sh said it failed).
       amend="$(grep -E '^- \[amendment\]' "$dir/state/$ticket.not-run-verdict.md" | head -4 || true)"
       if [ -n "$amend" ]; then
-        { printf 'the reviewer says the contract must change before any code can pass; amend it (/factory-amend), then /factory-rereview:\n%s\n' "$amend"
+        { printf 'the reviewer says the contract must change before any code can pass; amend it (/blit-amend), then /blit-rereview:\n%s\n' "$amend"
           grep -E '^- [A-Z]+-[A-Z0-9-]+: FAIL' "$dir/state/$ticket.not-run-verdict.md" | head -4 || true; } > "$dir/state/$ticket.stuck"
         printf '  %-40s asks to amend the contract: escalated, see state/%s.stuck\n' "$(basename "$v")" "$ticket"
       elif [ "$k" -ge 2 ]; then

@@ -51,7 +51,7 @@ function ticketCard(m, t, why) {
   if (t.integrated) options.push({
     label: "Review it again",
     effect: "Its integrated code stands. The verdict is set aside, no round is counted, and the ticket goes back to review.",
-    command: `/factory-rereview ${m.name} ${t.name} ${q("<what changed since the review, or why it judged nothing>")}`,
+    command: `/blit-rereview ${m.name} ${t.name} ${q("<what changed since the review, or why it judged nothing>")}`,
     suggested: true,
   });
   options.push({
@@ -63,7 +63,7 @@ function ticketCard(m, t, why) {
   options.push({
     label: "Amend the contract",
     effect: "When the ticket asks for the wrong thing: the contract author changes it, you approve it again (G1).",
-    command: `/factory-amend ${m.name} ${q("<the change>")}`,
+    command: `/blit-amend ${m.name} ${q("<the change>")}`,
     suggested: false,
   });
   return {
@@ -82,8 +82,8 @@ const STEPS = {
       // D124: a worker asking to install or change a manifest: a person does it, then records it.
       ...(/install|dependenc|package\.json|lock ?file|package-lock/i.test(m.question || "") ? [{ label: "Change the dependencies yourself, then record it",
         effect: "Workers never install (D65). Commit the change (manifest and lockfile), then record it: reviewers count those files as delivered, and test-on-base skips a base that can't run with the new packages.",
-        command: `/factory-deps ${m.name} ${q("<what you changed>")}`, suggested: true }] : []),
-      { label: "Answer", effect: "Recorded in decisions.tsv; the factory carries on from where it stopped. Irreversible choices never default (D47).", command: `/factory-decide ${m.name} ${q("<your answer, and why>")}`, suggested: !/install|dependenc|package\.json|lock ?file|package-lock/i.test(m.question || "") }],
+        command: `/blit-deps ${m.name} ${q("<what you changed>")}`, suggested: true }] : []),
+      { label: "Answer", effect: "Recorded in decisions.tsv; the factory carries on from where it stopped. Irreversible choices never default (D47).", command: `/blit-decide ${m.name} ${q("<your answer, and why>")}`, suggested: !/install|dependenc|package\.json|lock ?file|package-lock/i.test(m.question || "") }],
     evidence: [{ label: "open-question.md", text: (m.question || "").slice(0, 600), path: `${m.factoryDir || ".scratch"}/${m.name}/state/open-question.md` }] }),
   approve: (m) => {
     // The critique's findings are the evidence; a blocking one makes Amend the suggestion.
@@ -104,29 +104,29 @@ const STEPS = {
     return { title: "Contract (G1)",
       question: `Approve the contract of ${m.name}?${round > 1 ? ` Round ${round}.` : ""} ${m.contract?.total ?? "?"} assertions; the critic found ${blocking} blocking and ${(c?.findings || []).length - blocking} non-blocking problem${(c?.findings || []).length - blocking === 1 ? "" : "s"}.`,
       options: [
-        { label: "Approve", effect: `The tickets are written next; you approve them before any build.${blocking ? " Approving accepts the open findings; it is recorded." : ""}`, command: `/factory-approve ${m.name}`, suggested: !amend && !open.length },
-        { label: "Amend", effect: `The contract author rewrites it with your change, the critic reads it again, you approve again.${blocking ? " Answer the blocking findings in your change." : ""}`, command: `/factory-amend ${m.name} ${q("<the change>")}`, suggested: amend }],
+        { label: "Approve", effect: `The tickets are written next; you approve them before any build.${blocking ? " Approving accepts the open findings; it is recorded." : ""}`, command: `/blit-approve ${m.name}`, suggested: !amend && !open.length },
+        { label: "Amend", effect: `The contract author rewrites it with your change, the critic reads it again, you approve again.${blocking ? " Answer the blocking findings in your change." : ""}`, command: `/blit-amend ${m.name} ${q("<the change>")}`, suggested: amend }],
       evidence };
   },
   "approve-tickets": (m) => !(m.tickets?.length || m.counts?.total) ? { title: "Tickets", question: `${m.name} has no ticket yet: the ticket writer is still working, or it stopped before it wrote one.`,
-    options: [{ label: "If nothing is working on it, run the mission again", effect: "The ticket writer starts over.", command: `factory run ${m.name}`, suggested: true }] } : ({ title: "Tickets", question: `Approve the ${m.counts?.total ?? ""} tickets of ${m.name}? Edit, split or delete them first if you like.`.replace("  ", " "),
+    options: [{ label: "If nothing is working on it, run the mission again", effect: "The ticket writer starts over.", command: `blit run ${m.name}`, suggested: true }] } : ({ title: "Tickets", question: `Approve the ${m.counts?.total ?? ""} tickets of ${m.name}? Edit, split or delete them first if you like.`.replace("  ", " "),
     evidence: (m.tickets || []).map((t) => ({ label: t.num || t.name, text: `${t.title || t.name}${t.size ? ` · size ${t.size}` : ""}${t.covers?.length ? ` · covers ${t.covers.join(", ")}` : ""}${t.blockedBy?.length ? ` · after ${t.blockedBy.join(", ")}` : ""}`,
       path: `${m.factoryDir || ".scratch"}/${m.name}/issues/${t.name}.md` })),
-    options: [{ label: "Approve", effect: "Workers start on the tickets with no blocker.", command: `/factory-approve ${m.name} tickets`, suggested: true },
+    options: [{ label: "Approve", effect: "Workers start on the tickets with no blocker.", command: `/blit-approve ${m.name} tickets`, suggested: true },
       { label: "Edit, then approve", effect: "Change the files under issues/ yourself; the coverage check (G2) runs again.", command: "", suggested: false }] }),
   coverage: (m) => ({ title: "Coverage (G2)", question: "The ticket plan fails its check: an assertion no ticket covers, or a piece too big to review.",
     options: [{ label: "Fix the tickets", effect: "Add the missing ids to '## Covers', or split the piece; G2 runs again.", command: "", suggested: true },
-      { label: "Amend the contract", effect: "If an assertion should go, the contract changes and you approve it again.", command: `/factory-amend ${m.name} ${q("<the change>")}`, suggested: false }] }),
+      { label: "Amend the contract", effect: "If an assertion should go, the contract changes and you approve it again.", command: `/blit-amend ${m.name} ${q("<the change>")}`, suggested: false }] }),
   setup: () => ({ title: "Project setup", question: "The factory has no test command for this project, and never integrates without tests (D44).",
-    options: [{ label: "Find and rehearse the commands", effect: "Writes .factory/commands.env after running them; commit it.", command: "factory setup --write", suggested: true }] }),
+    options: [{ label: "Find and rehearse the commands", effect: "Writes .factory/commands.env after running them; commit it.", command: "blit setup --write", suggested: true }] }),
   unverified: (m) => ({ title: "Unverified assertions", question: "A gate passed but left assertions unproven.",
     options: [{ label: "Prove them", effect: "Add a test or a check; the gate runs again.", command: "", suggested: true },
-      { label: "Ship them as known limits", effect: "Listed under Known limits in the MR.", command: `/factory-accept-unverified ${m.name} ${q("<ids|ALL>")} ${q("<why>")}`, suggested: false }] }),
+      { label: "Ship them as known limits", effect: "Listed under Known limits in the MR.", command: `/blit-accept-unverified ${m.name} ${q("<ids|ALL>")} ${q("<why>")}`, suggested: false }] }),
   "too-big": (m) => {
-    const t = (String(m.next).match(/\/factory-accept-size \S+ (\S+)/) || [])[1] || "<ticket>";
+    const t = (String(m.next).match(/\/(?:blit|factory)-accept-size \S+ (\S+)/) || [])[1] || "<ticket>";
     return { title: "Too big to review", question: "A piece grew past what a person can review at once.",
       options: [{ label: "Split it", effect: "Takes the ticket's code back; cut the ticket into smaller ones before the next run.", command: `scripts/factory/reset-ticket.sh ${m.name} ${t} --revert ${q("<why>")}`, suggested: true },
-        { label: "Take it as it is", effect: "The MR shows your reason.", command: `/factory-accept-size ${m.name} ${t} ${q("<why>")}`, suggested: false }] };
+        { label: "Take it as it is", effect: "The MR shows your reason.", command: `/blit-accept-size ${m.name} ${t} ${q("<why>")}`, suggested: false }] };
   },
   pr: (m) => ({ title: "Ready for the MR", question: `${m.name} passed its gates. Open the merge request?`,
     options: [{ label: "Write the evidence, open the MR", effect: "/pr writes pr.md; mr.sh opens the MR and records mr.url, which closes the mission.", command: `/pr`, suggested: true },
@@ -139,7 +139,7 @@ function stepCard(m) {
   const make = STEPS[m.step];
   const base = make ? make(m) : {
     title: m.step, question: m.next,
-    options: [{ label: "Do what the factory asks", effect: "", command: (String(m.next).match(/\/factory-[a-z-]+[^.;]*|scripts\/factory\/[\w-]+\.sh[^.;,]*/) || [""])[0].trim(), suggested: true }],
+    options: [{ label: "Do what the factory asks", effect: "", command: (String(m.next).match(/\/(?:blit|factory)-[a-z-]+[^.;]*|scripts\/factory\/[\w-]+\.sh[^.;,]*/) || [""])[0].trim(), suggested: true }],
   };
   const evidence = [...(base.evidence || []), ...pathEvidence(m).filter((e) => !(base.evidence || []).some((b) => b.path === e.path))];
   return { id: `${m.name}:step:${m.step}`, mission: m.name, kind: m.step, ticket: "", ...base, evidence, factorySays: m.next, since: lastEvent(m) };

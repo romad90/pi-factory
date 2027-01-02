@@ -18,4 +18,4 @@ GIT_TERMINAL_PROMPT=0 git fetch -q origin "refs/factory/$feature" 2>/dev/null ||
 git worktree add -q -b "mission/$feature" "$dir" FETCH_HEAD
 prefix="$(git rev-parse --show-prefix)"
 echo "Restored mission '$feature' at $(git rev-parse --short FETCH_HEAD) in $dir"
-echo "NEXT: cd $dir${prefix:+/${prefix%/}} && factory link && factory run $feature"
+echo "NEXT: cd $dir${prefix:+/${prefix%/}} && blit link && blit run $feature"

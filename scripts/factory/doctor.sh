@@ -3,8 +3,8 @@
 # CI covers the repo itself (skills pin, models, gates); this covers the laptop.
 #
 # Usage: scripts/factory/doctor.sh            full check (after install, model changes)
-#        scripts/factory/doctor.sh --quick [mission] [--lead]   (--lead: asked by /factory, D263)
-#                                             pre-flight before every /factory run (D46);
+#        scripts/factory/doctor.sh --quick [mission] [--lead]   (--lead: asked by /blit, D263)
+#                                             pre-flight before every /blit run (D46);
 #                                             with a mission, also its name and branch (D67)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -21,7 +21,7 @@ cache_warnings() {
 }
 
 # B8: every prompt the docs name exists, and pi was started after the prompts
-# changed (pi reads them at start): /factory-deps was documented and unknown.
+# changed (pi reads them at start): /blit-deps was documented and unknown.
 prompts_check() {
   local pkg pd out
   pkg="$(cd -P "$here/../.." && pwd)"
@@ -47,9 +47,9 @@ if [ "${1:-}" = "--quick" ]; then
   if sandbox_on; then
     if out="$(sandboxed agents true 2>&1)"; then
       v="$("${FACTORY_SRT_BIN:-srt}" --version 2>/dev/null || true)"
-      # D263: srt starts here, but a /factory lead's own agents are not in it.
-      if [ "${3:-}" = --lead ]; then bad "sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. Run the mission from a terminal: factory run ${2:-<mission>}"
-      else ok "sandbox: with factory run, agents and the project's commands run in srt ${v:-?}"; fi
+      # D263: srt starts here, but a /blit lead's own agents are not in it.
+      if [ "${3:-}" = --lead ]; then bad "sandbox: FACTORY_SANDBOX is on, and agents started from this Pi run outside it. Run the mission from a terminal: blit run ${2:-<mission>}"
+      else ok "sandbox: with blit run, agents and the project's commands run in srt ${v:-?}"; fi
       [ "$v" = "$SRT_VERSION" ] || printf '  ! srt is %s, the factory was tried with %s\n' "${v:-unknown}" "$SRT_VERSION"
     else bad "sandbox: ${out:-srt could not start}"; fi
   fi
@@ -61,14 +61,14 @@ if [ "${1:-}" = "--quick" ]; then
   inst="$(cat "$FACTORY_PACKAGE_ROOT/.factory/VERSION" 2>/dev/null || true)"; expect="$(cat .factory/VERSION 2>/dev/null || true)"
   if [ -n "$inst" ] && [ -n "$expect" ] && [ "$inst" != "$expect" ]; then
     case "$(version_cmp "$inst" "$expect")" in
-      -1) bad "installed factory $inst is older than this project expects ($expect): upgrade the package, then factory link" ;;
-      1) printf '  - installed factory %s, project expects %s: factory onboard moves the project up (its own MR)\n' "$inst" "$expect" ;;
+      -1) bad "installed factory $inst is older than this project expects ($expect): upgrade the package, then blit link" ;;
+      1) printf '  - installed factory %s, project expects %s: blit onboard moves the project up (its own MR)\n' "$inst" "$expect" ;;
     esac
   fi
   if [ -f .factory/package-sha ] && head="$(git -C "$FACTORY_PACKAGE_ROOT" rev-parse HEAD 2>/dev/null)" && [ "$head" != "$(cat .factory/package-sha)" ]; then
-    printf '  - this machine runs factory %s, CI runs %s (.factory/package-sha): factory onboard records the new one\n' "${head:0:12}" "$(head -c 12 .factory/package-sha)"
+    printf '  - this machine runs factory %s, CI runs %s (.factory/package-sha): blit onboard records the new one\n' "${head:0:12}" "$(head -c 12 .factory/package-sha)"
   fi
-  if [ -L scripts/factory ]; then bash "$FACTORY_LIB_DIR/link.sh" --check >/dev/null 2>&1 && ok "linked to the factory package ($FACTORY_PACKAGE_ROOT)" || bad "factory links missing or stale: factory link"; fi
+  if [ -L scripts/factory ]; then bash "$FACTORY_LIB_DIR/link.sh" --check >/dev/null 2>&1 && ok "linked to the factory package ($FACTORY_PACKAGE_ROOT)" || bad "factory links missing or stale: blit link"; fi
   if [ -n "${2:-}" ]; then
     if why="$(mission_guard "$2")"; then ok "mission $2 on branch $(git branch --show-current)"; else bad "$why"; fi
   fi

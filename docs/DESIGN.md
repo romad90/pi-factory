@@ -32,7 +32,7 @@ Two constraints shape everything: it runs **from one laptop** under a **shared, 
 ## 3. The loop: scripts decide, the lead relays
 
 ```
-/factory <feature> → next.sh prints STEP: <code> → the lead acts → repeat
+/blit <feature> → next.sh prints STEP: <code> → the lead acts → repeat
 ```
 
 `next.sh` reads the mission's files and prints one step. Machine steps (`contract`, `build`, `review`, `validate`, `health`, `steward`…) run a script or a generated workflow; human steps (`approve`, `decide`, `approve-tickets`, `unverified`, `pr`…) stop the loop and notify you.
@@ -46,8 +46,8 @@ Two constraints shape everything: it runs **from one laptop** under a **shared, 
 | Spec | You grill the idea and write `spec.md` | The spec decides what value is; a model guessing it optimizes the wrong thing. |
 | Contract | An author writes `VAL-AREA-NNN` assertions (Given / When / Then) | Checkable statements, not prose, so every later judge checks the same thing. |
 | Critique | A critic from another family attacks it, with a domain checklist | Mission 1's critic caught a missing cap and a contradictory assertion before any code. |
-| Approval | `/factory-approve` writes a dated line | The definition of done is yours; a one-word command keeps it cheap without making it implicit (D43). |
-| Amendment | `/factory-amend "<change>"` removes approval and reruns author + critic | Contracts are wrong sometimes; the fix goes through the same scrutiny, never a quiet edit (D7). |
+| Approval | `/blit-approve` writes a dated line | The definition of done is yours; a one-word command keeps it cheap without making it implicit (D43). |
+| Amendment | `/blit-amend "<change>"` removes approval and reruns author + critic | Contracts are wrong sometimes; the fix goes through the same scrutiny, never a quiet edit (D7). |
 
 ## 5. Building
 
@@ -89,7 +89,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 |---|---|
 | One-word gates: approve, decide, amend, accept-unverified, approve tickets (D43) | Approvals typed by hand into files got skipped or mangled; a command writes the line, logs it, checkpoints. |
 | A mission's code is planned in pieces a person can review, 400 changed lines at most with tests, and measured again once built (`pieces.sh`, D256) | Four of 33 missions ended in a change over 400 lines, and nothing said so before the end. A person who can't read a change approves it unread. |
-| The contract converges without you: the author applies the critic's blocking findings, 2 critic rounds at most; a dependency mission installs and commits first (D140) | In four measured missions each critic round stopped at G1 until a person typed `/factory-amend`, and a person ran every dependency install by hand (D124). |
+| The contract converges without you: the author applies the critic's blocking findings, 2 critic rounds at most; a dependency mission installs and commits first (D140) | In four measured missions each critic round stopped at G1 until a person typed `/blit-amend`, and a person ran every dependency install by hand (D124). |
 | Gates approve themselves when clean, per project (`FACTORY_AUTO_APPROVE`): G1 when the critic's last round has no blocking finding or its rounds are used, the design when it names exactly the contract IDs (D243), tickets when their Covers equal the contract IDs; the PR opens as a draft; each approval is a `decisions.tsv` row by `factory (auto)` (D141) | About 44 of 50 measured hours were the mission waiting for a person, mostly at approvals whose outcome the record already showed. The draft PR keeps the merge with you. |
 | What a flagged mission still asks depends on its criticality: low, normal or high, from its intent, the paths it names and what it breaks for callers (D245) | One switch for every mission either asked about small fixes or let a risky contract through unread. |
 | One way to ask: any agent ends with `DECISION NEEDED:`; a ticket's question is held while other work can run, and asked only when nothing else can (D142) | Agents that asked the supervisor inside a workflow got "Supervisor unavailable" (5 of 8 retros), and one ticket's question stopped the whole mission. |
@@ -99,7 +99,7 @@ The codebase is what the team uses to bring value to customers, so every mission
 | The reviewer judges the mission's diff from the mission base; a FAIL the reviewer marks `**Cause:** process` is not a build round and goes back to review (D142) | A reviewer failed a file a later round had edited, and a review that couldn't finish cost a ticket one of its three rounds (6 of 8 retros). |
 | A mission stops for you at its cost cap, between waves (`FACTORY_MAX_COST`, D248) | Nothing stopped one mission for its cost: the step limit counts steps, and the day's cap (D207) holds back only new queued runs. |
 | Agents and the project's commands can run in a sandbox (`FACTORY_SANDBOX=srt`, D252, D255) | The guard reads command lines, and a script an agent writes gets past it (D101). The operating system does not read: it refuses. |
-| With the sandbox on, the guard refuses a mission wave started outside it (D263) | `/factory` started its agents outside while the pre-flight said they were inside. `factory run` starts them in it. |
+| With the sandbox on, the guard refuses a mission wave started outside it (D263) | `/blit` started its agents outside while the pre-flight said they were inside. `blit run` starts them in it. |
 | Pre-flight and automatic checkpoints (D46) | A dropped VPN produced seven errors instead of one message; checkpoints were typed about ten times per mission. |
 
 The full table of what is manual, what is automatic and why is in [the cheat sheet §1](../CHEATSHEET.md#1-who-does-what-manual-automatic-and-why).

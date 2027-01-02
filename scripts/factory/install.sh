@@ -36,7 +36,7 @@ done <<<"$cmds"
 while IFS= read -r c; do
   read -ra a <<<"$c"
   echo "+ $c --ignore-scripts"
-  npm "${a[@]:1}" --ignore-scripts || die "\`$c\` failed: fix the command under ## Dependencies, or make the change by hand and record it (/factory-deps)"
+  npm "${a[@]:1}" --ignore-scripts || die "\`$c\` failed: fix the command under ## Dependencies, or make the change by hand and record it (/blit-deps)"
 done <<<"$cmds"
 files="$(changed | sort -u)"
 [ -n "$files" ] || die "the install changed no manifest or lockfile: is the version already there?"

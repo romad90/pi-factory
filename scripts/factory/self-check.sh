@@ -55,7 +55,7 @@ draft=""
 # commits commands.env; the worktree hook links it (D65), so a missing file
 # here is a setup fault to report, never a pass.
 if [ ! -f .factory/commands.env ]; then
-  printf 'no .factory/commands.env in %s: lint, tests and the extra check would not run. The worktree hook links it from the main checkout; check that it exists there (factory setup --write).\n' "$PWD" > "$tmp/setup.out"
+  printf 'no .factory/commands.env in %s: lint, tests and the extra check would not run. The worktree hook links it from the main checkout; check that it exists there (blit setup --write).\n' "$PWD" > "$tmp/setup.out"
   fail setup "$tmp/setup.out"
 fi
 if ticket="$(worker_ticket "$feature")"; then draft="$(draft_patch "$feature" "$ticket")"; mkdir -p "$(dirname "$draft")"; fi

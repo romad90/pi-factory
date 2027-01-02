@@ -3,7 +3,7 @@
 // the total, the role that cost most, and the total as a multiple of the
 // median of this project's other archived missions. Above 2x the median it
 // also names the single most expensive run. The numbers come from the run
-// archive (run.json usage.cost), the same source as `factory tokens`.
+// archive (run.json usage.cost), the same source as `blit tokens`.
 //
 // Usage: node mission-cost.mjs <archive-root> <mission> [--md] [--shown-as <path of the archive root>]
 //   default: one line (the notification, mr.sh --dry-run); --md: the PR's section.

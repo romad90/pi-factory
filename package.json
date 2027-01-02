@@ -11,6 +11,7 @@
     "software-factory"
   ],
   "bin": {
+    "blit": "scripts/factory/factory.sh",
     "factory": "scripts/factory/factory.sh"
   },
   "pi": {
