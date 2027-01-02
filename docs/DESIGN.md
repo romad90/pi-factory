@@ -162,6 +162,7 @@ The factory builds and maintains bots, APIs, front ends and batch jobs, in any l
 | Self-check saves a draft patch (D73) | A worktree can be removed before anyone salvages it. Saving the change at every self-check means a timeout loses at most the work since the last check. |
 | Only the `STEP:` line moves the lead (D74) | A table of statuses invites interpretation; one machine-readable line doesn't. |
 | Reviewers dispatch axes, fixes can ask (D75) | A guard that refuses the one call a brief asks for turns every review into a question for the human. |
+| A correction a tool can check becomes a check, not a sentence (D266) | A sentence in `AGENTS.md` can be missed, and every agent pays to read it. `rules-accept` offers a fix for the check; the person starts it. |
 | The fix lane limits added lines (D76) | Deleting duplication is the safest change; counting it as risk blocks the wrong thing. |
 | Every run records its model (D77) | Models change mid-mission; metrics have to say which model did the work, not only which judged it. |
 | The worker's check is recorded, then enforced (D78) | A hand-over without a passing self-check costs a whole round; first make it visible, then make it impossible. |

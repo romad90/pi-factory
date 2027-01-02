@@ -4072,7 +4072,7 @@ grep -q '^blit report ' <<<"$out" && grep -q 'reviewer: gw/judge-latest' <<<"$ou
   && t "blit report: one redacted text (models and routes, commands, setup, pre-flight), kept out of the repository" || fail "report" "$out"
 rm -f "$PI_CODING_AGENT_DIR/models.json" "$PI_CODING_AGENT_DIR/settings.json"
 
-# B16 (D198): a person's correction becomes a proposed project rule, never a
+# B16 (D198), D266: a person's correction becomes a proposed project rule, never a
 # written one. The record: after a mission forked, a person's commit on the
 # default branch made a test read a doc with CRLF turned into LF (a Windows
 # checkout); 23 missions later AGENTS.md still held only the onboarding pointer.
@@ -4114,6 +4114,22 @@ out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true
 cmp -s AGENTS.md "$work/agents-before.md" && grep -q 'none ticked' <<<"$out" \
   && t "rules-accept with nothing ticked leaves AGENTS.md alone" || fail "rules accept none" "$out"
 sed -i.bak 's/^- \[ \] read the guide with LF line endings on Windows/- [x] Read a text file in a test with CRLF turned into LF: Windows checkouts have CRLF/' $pr && rm -f $pr.bak
+# D266: with its label, the ticked rule is offered as a fix for a check. The
+# printed command is run as a person would paste it, quotes and $ in the rule included.
+sed -i.bak "s/^\(- \[x\] .*\): Windows checkouts have CRLF/\1: it's \$HOME \`x\`/" $pr && rm -f $pr.bak; cp $pr "$work/labelled.md"
+out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true
+offer="$(sed -n 's/^  To build the check, run: //p' <<<"$out")"
+cmp -s AGENTS.md "$work/agents-before.md" && [ ! -e .scratch/light ] && grep -q "^scripts/factory/fix.sh start check-$hand '" <<<"$offer" \
+  && t "rules-accept offers a fix for a ticked [lint candidate], and writes and starts nothing (D266)" || fail "rules check offer" "$out"$'\n'"$(cat AGENTS.md)"
+(eval "bash $root/$offer") >"$work/offer.log" 2>&1 || true
+grep -qF "it's \$HOME \`x\` (from $hand" ".scratch/light/check-$hand/request.md" && ! grep -q 'lint candidate' ".scratch/light/check-$hand/request.md" \
+  && t "the offered command starts the fix with the rule word for word (D266)" || fail "rules check start" "$(cat "$work/offer.log")"
+out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true
+rm -f $pr; FACTORY_MR_TARGET=main bash "$root/scripts/factory/retro.sh" rules demo >/dev/null 2>&1 || true
+grep -q "check-$hand is already started" <<<"$out" && ! grep -q 'To build the check' <<<"$out" && grep -q '^- none' $pr \
+  && t "a correction whose check is started is not offered or proposed again (D266)" || fail "rules check again" "$out"$'\n'"$(cat $pr)"
+git rm -rq .scratch/light; git commit -qm "chore: drop the fix" -m "Factory-Script: test"
+sed "s/: it's .HOME .x./: Windows checkouts have CRLF/; s/ \[lint candidate\]$//" "$work/labelled.md" > $pr   # the person deletes the label
 out="$(bash "$root/scripts/factory/retro.sh" rules-accept demo 2>&1)" || true; bash "$root/scripts/factory/retro.sh" rules-accept demo >/dev/null 2>&1 || true
 grep -q '^## Agentic factory' AGENTS.md && [ "$(grep -c '^## Project rules$' AGENTS.md)" = 1 ] \
   && [ "$(grep -c "^- Read a text file in a test with CRLF turned into LF: Windows checkouts have CRLF (from $hand" AGENTS.md)" = 1 ] \

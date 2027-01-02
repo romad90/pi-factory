@@ -12,12 +12,16 @@
 // proposals to it. print writes the same list on stdout and nothing else.
 // accept copies the lines the person ticked (- [x]) to AGENTS.md under
 // "## Project rules". Nothing reaches AGENTS.md before that.
+// A ticked line that still ends with [lint candidate] is not copied (D266): a
+// tool can check it, so accept prints the fix-lane command that starts the
+// check. The person runs it, or deletes the label to keep the sentence.
 //
 // What counts as a correction:
 // - a commit on the target branch since the mission forked from it that no
 //   mission made: no Factory-Script trailer, no bot author, not a mission's
 //   own squash (it touches the factory folder, or its scope names a mission),
-//   not the factory's own files only, not already cited in AGENTS.md;
+//   not the factory's own files only, not already cited in AGENTS.md, with no
+//   check started for it in the fix lane;
 // - a decisions.tsv row a person answered, other than an approval.
 // At most three are proposed, one line each, citing their source.
 import { execFileSync } from "node:child_process";
@@ -36,14 +40,29 @@ const git = (...a) => { try { return execFileSync("git", a, { encoding: "utf8", 
 const one = (s) => String(s || "").replace(/\s+/g, " ").trim();
 const plain = (s) => one(s).replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, "").replace(/\s*\(#\d+\)$/, "");
 const read = (f) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
+const LABEL = /\s*\[lint candidate\]\s*$/;
+// The fix that builds a correction's check: named after the commit, so an edited draft keeps its name.
+const checkSlug = (sha) => `check-${sha.slice(0, 8)}`;
+const started = (slug) => existsSync(path.join(path.dirname(dir), "light", slug, "request.md"));
+const sh = (s) => `'${s.replace(/'/g, "'\\''")}'`;
 
 if (cmd === "accept") {
   const text = read(file);
   if (!text) { console.error(`factory: no ${file}: retro.sh close ${mission} proposes the rules first`); process.exit(2); }
   const ticked = text.split("\n").filter((l) => /^- \[[xX]\] /.test(l)).map((l) => `- ${l.replace(/^- \[[xX]\] /, "").trim()}`);
   if (!ticked.length) { console.log(`rules: none ticked in ${file}, ${agents} unchanged (tick a rule with - [x] to keep it)`); process.exit(0); }
+  const checks = ticked.filter((l) => LABEL.test(l)).map((l) => l.replace(/^- /, "").replace(LABEL, ""));
+  for (const rule of checks) {
+    const sha = (rule.match(/\(from ([0-9a-f]{8}) "/) || [])[1];
+    const slug = sha ? checkSlug(sha) : `check-${rule.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "")}`;
+    if (started(slug)) { console.log(`check: ${slug} is already started in the fix lane`); continue; }
+    const ask = `Add a check that fails when this mistake comes back: ${rule}. Use the project's own linter, tests or CI. Show that it fails on a wrong example and passes on the code as it is.`;
+    console.log(`check: a tool can check this rule, so it is not written to ${agents}: ${rule}\n  To build the check, run: scripts/factory/fix.sh start ${slug} ${sh(ask)}\n  To keep the sentence instead, delete [lint candidate] from its line in ${file} and run rules-accept again.`);
+  }
+  const sentences = ticked.filter((l) => !LABEL.test(l));
+  if (!sentences.length) process.exit(0);
   let a = read(agents);
-  const fresh = ticked.filter((l) => !a.includes(l));
+  const fresh = sentences.filter((l) => !a.includes(l));
   if (!fresh.length) { console.log(`rules: the ticked rules are already in ${agents}`); process.exit(0); }
   const h = a.search(/^## Project rules[ \t]*$/m);
   if (h < 0) a = `${a.replace(/\s*$/, "")}${a.trim() ? "\n\n" : ""}## Project rules\n\n${fresh.join("\n")}\n`;
@@ -85,7 +104,7 @@ else {
     if (scope && missions.has(scope)) continue;
     const files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--relative", sha).split("\n").filter(Boolean);
     if (!files.length || files.some((f) => f.startsWith(`${factoryDir}/`)) || files.every((f) => owned.test(f))) continue;
-    if (cited.includes(sha.slice(0, 7))) continue;
+    if (cited.includes(sha.slice(0, 7)) || started(checkSlug(sha))) continue;
     // A squash of several commits lists them as "* subject" lines: those are the corrections.
     const bullets = String(body || "").split("\n").filter((l) => /^\* \S/.test(l)).map((l) => plain(l.slice(2)));
     const draft = bullets.length ? bullets.join("; ") : plain(subject);
@@ -106,7 +125,7 @@ for (const row of tsv) {
 
 const out = [];
 out.push(`# Proposed project rules: ${mission}`, "");
-out.push("Drafted by retro.sh from what a person corrected: commits on the target branch that no mission made, and decisions a person answered. Rewrite a draft as the rule the project should keep, tick it (`- [x]`), then run `scripts/factory/retro.sh rules-accept " + mission + "`: only ticked lines go to AGENTS.md, under `## Project rules`. A [lint candidate] is a rule a tool could check: a lint rule or a test is better than a sentence (D17).", "");
+out.push("Drafted by retro.sh from what a person corrected: commits on the target branch that no mission made, and decisions a person answered. Rewrite a draft as the rule the project should keep, tick it (`- [x]`), then run `scripts/factory/retro.sh rules-accept " + mission + "`: only ticked lines go to AGENTS.md, under `## Project rules`. A [lint candidate] is a rule a tool could check, and a check is better than a sentence (D17): tick it, and rules-accept prints the command that starts a small fix for the check. Delete the label to keep the sentence instead.", "");
 for (const n of notes) out.push(`Note: ${n}`, "");
 if (!candidates.length) out.push("- none: no correction by a person since the mission began");
 for (const c of candidates.slice(0, MAX)) out.push(`- [ ] ${c}`);
